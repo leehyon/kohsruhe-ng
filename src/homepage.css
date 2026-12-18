@@ -469,6 +469,15 @@ h1 em {
   gap: 4px;
   letter-spacing: 0.065em;
 }
+.filters {
+  display: flex;
+  gap: 1em;
+  flex-wrap: wrap;
+  text-transform: uppercase;
+}
+.filters b {
+  color: var(--yellow);
+}
 .readout {
   color: #bac2ce;
   margin: 0;
@@ -575,7 +584,7 @@ h1 em {
 .knob {
   display: grid;
   place-items: center;
-  grid-template-rows: 48px auto auto;
+  grid-template-rows: 48px auto;
   min-width: 62px;
   gap: 1px;
   position: relative;
@@ -591,13 +600,6 @@ h1 em {
   stroke: var(--case-ink);
   stroke-width: 1.5;
   pointer-events: none;
-}
-.dial-value {
-  font-size: 9px;
-  background: var(--ledge);
-  color: var(--case-ink);
-  border: 1px solid var(--rivet);
-  padding: 1px 3px;
 }
 .dial {
   position: relative;

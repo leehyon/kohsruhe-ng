@@ -5,6 +5,7 @@ import { CHANNELS, formatNumber, MOMENTS, NO_RESULTS, POSTS, searchArchive } fro
 import type { ArchivePost } from './archive';
 import ArchiveFeed from './archive-feed.vue';
 import CityTrace from './city-trace.vue';
+import EmptyYear from './empty-year.vue';
 import MapSurround from './map-surround.vue';
 
 const channel = ref(0);
@@ -22,15 +23,21 @@ const recent = ref<HTMLElement>();
 const home = ref<HTMLButtonElement>();
 const channelName = computed(() => CHANNELS[channel.value].name);
 const hasQuery = computed(() => Boolean(search.value.trim()));
-const years = [...new Set(POSTS.flatMap(({ year }) => year === undefined ? [] : [year]))]
+const publishedYears = new Set(POSTS.flatMap(({ year }) => year === undefined ? [] : [year]));
+const years = [...new Set([2022, 2023, 2024, 2025, 2026, ...publishedYears])]
   .sort((a, b) => b - a);
+const selectedYear = computed<number | undefined>(() => years[yearIndex.value - 1]);
+const emptyYear = computed(() => {
+  const year = selectedYear.value;
+  return year !== undefined && !publishedYears.has(year) ? year : undefined;
+});
 const topics = [...new Set(POSTS.map(({ channel }) => channel))].sort((a, b) => a - b);
 const dials = [
   { label: 'Year', index: yearIndex, options: ['ALL', ...years.map(String)] },
   { label: 'Topic', index: topicIndex, options: ['ALL', ...topics.map((id) => CHANNELS[id].name)] },
 ];
 const matches = computed(() => searchArchive(
-  search.value, years[yearIndex.value - 1], topics[topicIndex.value - 1],
+  search.value, selectedYear.value, topics[topicIndex.value - 1],
 ));
 const frequency = computed(() =>
   `CH ${formatNumber(channel.value)} · ${channelName.value.toUpperCase()}`,
@@ -210,10 +217,16 @@ onUnmounted(() => {
                   <div class="frequency">
                     <span>KOHSRUHE · PREVIEW</span><span aria-live="polite">{{ frequency }}</span>
                   </div>
-                  <p class="readout" aria-live="polite">
+                  <div class="filters" aria-live="polite">
+                    <span v-for="dial in dials" :key="dial.label">
+                      {{ dial.label }} <b>{{ dial.options[dial.index.value] }}</b>
+                    </span>
+                  </div>
+                  <EmptyYear v-if="emptyYear !== undefined" :year="emptyYear" />
+                  <p v-else class="readout" aria-live="polite">
                     {{ matches.length }} {{ matches.length === 1 ? 'match' : 'matches' }} · Moments excluded
                   </p>
-                  <div id="term-results">
+                  <div v-if="emptyYear === undefined" id="term-results">
                     <button
                       v-for="post in matches"
                       :key="post.id"
@@ -265,7 +278,6 @@ onUnmounted(() => {
                     @keydown.end.prevent="dial.index.value = dial.options.length - 1"
                   ><span class="needle"></span></button>
                   <span>{{ dial.label }}</span>
-                  <strong class="dial-value">{{ dial.options[dial.index.value] }}</strong>
                 </div>
               </div>
               <div class="presets" role="group" aria-label="Channel presets">
