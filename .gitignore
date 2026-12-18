@@ -3,3 +3,4 @@ dist/
 .vite-ssg-temp/
 playwright-report/
 test-results/
+.env*.local

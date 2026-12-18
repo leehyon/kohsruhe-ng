@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
 
 import { CHANNELS, formatNumber, MOMENTS, NO_RESULTS, POSTS, searchArchive } from './archive';
 import type { ArchivePost } from './archive';
@@ -10,6 +10,7 @@ import EmptyYear from './empty-year.vue';
 import FollowFrame from './follow-frame.vue';
 import MapSurround from './map-surround.vue';
 
+const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
 const channel = ref(0);
 const powered = ref(true);
 const night = ref(false);
@@ -374,8 +375,12 @@ onUnmounted(() => {
           </section>
           <section v-else class="band">
             <div class="section-head">
-              <h2>{{ channelName }}</h2><span class="meta">PREVIEW</span>
+              <h2>{{ channelName }}</h2><span v-if="channelName !== 'Footprints'" class="meta">PREVIEW</span>
             </div>
+            <template v-if="channelName === 'Footprints'">
+              <Footprints :night="night" />
+              <p class="meta">SAMPLE POSTS</p>
+            </template>
             <ArchiveFeed :posts="channelPosts" @open="openPost" />
           </section>
         </div>

@@ -23,7 +23,18 @@ npm run dev
 - CRT 的 YEAR 和 TOPIC 旋钮筛选公开静态档案及搜索结果，不改变频道列表。当前选择显示在屏幕内。点击、轻触或用方向键切换，Home 键恢复 `ALL`。
 - YEAR 预留 2022–2026 年，并包含档案中其他已核实的年份；无日期的演示条目仅在 `ALL` 下显示。整年没有文章时显示缓慢漂移的旅行者号探测器与 `NO SIGNAL · 年份`，开启减少动态效果时画面静止。仅因主题或关键词无匹配时显示普通搜索提示。
 - 搜索匹配公开静态样例的频道名（含中文别名）、标题与摘要。Moments 只出现在时间线，不进入 CRT 档案或搜索。
-- 没有接入 Memos、AI、D1/R2 或其他动态服务。后续边界见[设计决策记录](docs/decisions/kohsruhe-decision-records.md)。
+- 没有接入 Memos、AI 或 D1/R2。后续边界见[设计决策记录](docs/decisions/kohsruhe-decision-records.md)。
+
+## Footprints
+
+进入 Footprints 频道才加载[公开足迹](src/footprints.json)。来源为[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并，保留每次到访的日期和原文备注。可按地点或年份查找；列表不依赖高德。下方的文章仍是样例。
+
+启用交互地图需要同时准备以下两项：
+
+1. 在高德控制台申请 **Web 端（JS API）** Key，限制允许的站点域名。将公开的 JS Key 设为构建环境变量 `VITE_AMAP_KEY`，或在未跟踪的 `.env.local` 中设置，重启开发服务器或重新构建。该值会出现在浏览器中。
+2. 按[高德安全代理文档](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)配置同源 `/_AMapService`：优先将 `/v4/map/styles` 转至 `webapi.amap.com`，其余代理路径转至 `restapi.amap.com`，去掉固定前缀并由服务端追加 `jscode`。安全密钥只存于代理服务端，**不要**放进 `VITE_*`、客户端文件或版本库。静态构建本身不提供代理，本地联调也需通过已配置代理的同源入口访问。
+
+未设置 Key 时不请求 SDK；加载失败时显示提示并保留列表。地图采用高德 JS API 2.0 [官方灰色和暗色底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)，不修改高德 Logo 或版权。点选标记或列表可查看全部到访记录，Fit all 恢复全图。首页外围区域图和 TRACE 不依赖高德。
 
 ## 外层地图
 
