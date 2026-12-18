@@ -4,11 +4,11 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { formatNumber } from './archive';
 
 const CITIES = [
-  { name: 'Shexian (Anhui)', lat: 29.87, lon: 118.42, dx: -30, dy: 16 },
-  { name: 'Guangzhou', lat: 23.13, lon: 113.26, dx: -14, dy: 5 },
-  { name: 'Dalian', lat: 38.91, lon: 121.61, dx: -14, dy: -17 },
-  { name: 'Karlsruhe', lat: 49.01, lon: 8.40, dx: 14, dy: -5 },
-  { name: 'Shanghai', lat: 31.23, lon: 121.47, dx: -32, dy: -9 },
+  { name: 'Shexian (Anhui)', label: 'SHX', lat: 29.87, lon: 118.42, dx: -30, dy: 16 },
+  { name: 'Guangzhou', label: 'CAN', lat: 23.13, lon: 113.26, dx: -14, dy: 5 },
+  { name: 'Dalian', label: 'DLC', lat: 38.91, lon: 121.61, dx: -14, dy: -17 },
+  { name: 'Karlsruhe', label: 'KAR', lat: 49.01, lon: 8.40, dx: 14, dy: -5 },
+  { name: 'Shanghai', label: 'SHA', lat: 31.23, lon: 121.47, dx: -32, dy: -9 },
 ] as const;
 const LAST_STOP = CITIES[4];
 const LONGITUDES = [20, 40, 60, 80, 100, 120];
@@ -44,7 +44,7 @@ onUnmounted(() => observer?.disconnect());
 <template>
   <figure class="chart">
     <figcaption class="map-label">
-      <span>TRACE · 5 CITIES</span><span>LAST STOP <b>{{ LAST_STOP.name.toUpperCase() }}</b></span>
+      <span>TRACE · 5 CITIES</span><span>LAST STOP <b>{{ LAST_STOP.label }}</b></span>
     </figcaption>
     <svg
       id="trace"
@@ -89,7 +89,7 @@ onUnmounted(() => observer?.disconnect());
         />
         <rect
           v-if="city === LAST_STOP"
-          :x="city.dx - 77" :y="city.dy - 11" width="82" height="15"
+          :x="city.dx - 45" :y="city.dy - 11" width="50" height="15"
           fill="var(--yellow)" stroke="#17150c"
         />
         <text
@@ -98,7 +98,7 @@ onUnmounted(() => observer?.disconnect());
           :x="city.dx"
           :y="city.dy"
           :text-anchor="city.dx > 0 ? 'start' : 'end'"
-        >{{ formatNumber(index + 1) }} {{ city.name }}</text>
+        >{{ formatNumber(index + 1) }} {{ city.label }}</text>
       </g>
       <text x="34" :y="height - 24">LAST STOP</text>
       <text x="34" :y="height - 10">{{ LAST_STOP.lat.toFixed(1) }}°N {{ LAST_STOP.lon.toFixed(1) }}°E</text>

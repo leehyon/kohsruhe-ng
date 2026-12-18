@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 test('prerenders the homepage and five-city TRACE without JavaScript', async ({ browser }) => {
-  const page = await browser.newPage({ javaScriptEnabled: false });
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 900 },
+  });
   try {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/five cities/);
@@ -11,8 +14,9 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
         'Shexian (Anhui), Guangzhou, Dalian, Karlsruhe, Shanghai.',
     );
     await expect(page.locator('#trace .city')).toHaveText([
-      '01 Shexian (Anhui)', '02 Guangzhou', '03 Dalian', '04 Karlsruhe', '05 Shanghai',
+      '01 SHX', '02 CAN', '03 DLC', '04 KAR', '05 SHA',
     ]);
+    await expect(page.locator('.map-label')).toContainText('LAST STOP SHA');
     await expect(page.locator('#recent .entry')).toHaveCount(5);
     await expect(page.getByText('Sample posts · Clock shows your local time')).toBeVisible();
   } finally {
@@ -91,6 +95,23 @@ test('exposes direct touch navigation without horizontal overflow', async ({ pag
       await expect(shortcuts).toBeHidden();
     }
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (width === 320) {
+      await expect.poll(() => page.locator('#trace').evaluate((trace) => {
+        const map = trace.getBoundingClientRect();
+        const labels = Array.from(trace.querySelectorAll('.city'), (label) =>
+          label.getBoundingClientRect(),
+        );
+        return labels.every((label, index) =>
+          label.width > 0 && label.height > 0 &&
+          label.left >= map.left && label.right <= map.right &&
+          label.top >= map.top && label.bottom <= map.bottom &&
+          labels.slice(index + 1).every((other) =>
+            label.right <= other.left || label.left >= other.right ||
+            label.bottom <= other.top || label.top >= other.bottom,
+          ),
+        );
+      })).toBe(true);
+    }
   }
 
   await page.setViewportSize({ width: 390, height: 900 });
