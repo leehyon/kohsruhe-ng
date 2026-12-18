@@ -1,0 +1,22 @@
+# Kohsruhe
+
+Kohsruhe 的首页预览由 Vue 3 + Vite SSG 构建。英文界面和五城 TRACE 沿用定稿原型；Shanghai 是轨迹的最后一站，并不表示现居地。
+
+## 本地运行
+
+需要 Node.js 20.19+（20.x）或 22.12+ 及 npm。
+
+```shell
+npm ci
+npm run dev
+```
+
+使用 `npm run build` 执行类型检查并预渲染首页。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录，无需 Worker 脚本或 SSR 服务器。此分支没有创建或部署 Cloudflare 资源。
+
+执行 `npx playwright install chromium` 安装测试浏览器后，运行 `npm run build` 和 `npm test`，验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。
+
+## 预览范围
+
+- 频道与样例摘要在首页内切换；不生成独立内容页，也没有迁移旧站正文。状态栏时间来自访客设备。
+- 搜索匹配公开静态样例的频道名（含中文别名）、标题与摘要。Moments 只出现在时间线，不进入搜索。
+- 没有接入 Memos、AI、D1/R2 或其他动态服务。后续边界见[设计决策记录](docs/decisions/kohsruhe-decision-records.md)。
