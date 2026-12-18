@@ -11,15 +11,27 @@ const channel = ref(0);
 const powered = ref(true);
 const night = ref(false);
 const story = ref<ArchivePost>();
+let storyTrigger: HTMLButtonElement | undefined;
 const search = ref('');
 const clock = ref('');
+const yearIndex = ref(0);
+const topicIndex = ref(0);
 const searchField = ref<HTMLInputElement>();
 const records = ref<HTMLElement>();
 const recent = ref<HTMLElement>();
 const home = ref<HTMLButtonElement>();
 const channelName = computed(() => CHANNELS[channel.value].name);
 const hasQuery = computed(() => Boolean(search.value.trim()));
-const matches = computed(() => searchArchive(search.value));
+const years = [...new Set(POSTS.flatMap(({ year }) => year === undefined ? [] : [year]))]
+  .sort((a, b) => b - a);
+const topics = [...new Set(POSTS.map(({ channel }) => channel))].sort((a, b) => a - b);
+const dials = [
+  { label: 'Year', index: yearIndex, options: ['ALL', ...years.map(String)] },
+  { label: 'Topic', index: topicIndex, options: ['ALL', ...topics.map((id) => CHANNELS[id].name)] },
+];
+const matches = computed(() => searchArchive(
+  search.value, years[yearIndex.value - 1], topics[topicIndex.value - 1],
+));
 const frequency = computed(() =>
   `CH ${formatNumber(channel.value)} · ${channelName.value.toUpperCase()}`,
 );
@@ -30,10 +42,6 @@ const path = computed(() => {
 const channelPosts = computed(() => POSTS.filter((post) => post.channel === channel.value));
 const latestPosts = POSTS.slice(0, 5);
 const presets = CHANNELS.slice(0, 4);
-const dials = [
-  { name: 'Previous', label: 'PREV', offset: -1 },
-  { name: 'Next', label: 'NEXT', offset: 1 },
-];
 let timer: number | undefined;
 
 function reveal(element = records.value, block: ScrollLogicalPosition = 'start') {
@@ -60,8 +68,13 @@ async function tune(index: number, revealChannel = false) {
   }
 }
 
-function step(offset: number) {
-  void tune((channel.value + offset + CHANNELS.length) % CHANNELS.length);
+function dialAngle(index: number, count: number) {
+  return -125 + (250 * index) / Math.max(1, count - 1);
+}
+
+function stepDial(dial: (typeof dials)[number], offset: number) {
+  const count = dial.options.length;
+  dial.index.value = (dial.index.value + offset + count) % count;
 }
 
 async function showLatest() {
@@ -70,7 +83,10 @@ async function showLatest() {
   reveal(recent.value);
 }
 
-async function openPost(post: ArchivePost) {
+async function openPost(post: ArchivePost, trigger?: Event) {
+  storyTrigger = trigger?.currentTarget instanceof HTMLButtonElement
+    ? trigger.currentTarget
+    : undefined;
   story.value = post;
   await nextTick();
   reveal();
@@ -80,7 +96,8 @@ async function closePost() {
   const previous = story.value?.id;
   story.value = undefined;
   await nextTick();
-  reveal(records.value?.querySelector<HTMLButtonElement>(`[data-post="${previous}"]`)
+  reveal((storyTrigger?.isConnected && !storyTrigger.closest('[inert]') ? storyTrigger : undefined)
+    ?? records.value?.querySelector<HTMLButtonElement>(`[data-post="${previous}"]`)
     ?? records.value, 'nearest');
 }
 
@@ -189,33 +206,21 @@ onUnmounted(() => {
             </div>
             <div class="hood">
               <div class="glass">
-                <div id="screen" :inert="!powered">
+                <div id="screen" :inert="!powered" :aria-hidden="powered ? undefined : true">
                   <div class="frequency">
                     <span>KOHSRUHE · PREVIEW</span><span aria-live="polite">{{ frequency }}</span>
                   </div>
                   <p class="readout" aria-live="polite">
-                    <template v-if="hasQuery">
-                      {{ matches.length }} {{ matches.length === 1 ? 'match' : 'matches' }} · Moments excluded
-                    </template>
-                    <template v-else>Choose a channel or search the archive.</template>
+                    {{ matches.length }} {{ matches.length === 1 ? 'match' : 'matches' }} · Moments excluded
                   </p>
-                  <nav v-if="!hasQuery" class="term-list" aria-label="CRT channels">
-                    <button
-                      v-for="(item, index) in CHANNELS"
-                      :key="item.name"
-                      type="button"
-                      :aria-current="current(index)"
-                      @click="tune(index, true)"
-                    >{{ item.name }}</button>
-                  </nav>
-                  <div v-else id="term-results">
+                  <div id="term-results">
                     <button
                       v-for="post in matches"
                       :key="post.id"
                       class="term-hit"
                       lang="zh-CN"
                       type="button"
-                      @click="openPost(post)"
+                      @click="openPost(post, $event)"
                     >{{ post.title }}</button>
                     <p v-if="!matches.length" class="readout">{{ NO_RESULTS }}</p>
                   </div>
@@ -236,19 +241,31 @@ onUnmounted(() => {
               </div>
             </div>
             <div class="controls">
-              <div class="knobs" :style="{ '--turn': `${-137 + channel * 30}deg` }">
+              <div class="knobs" role="group" aria-label="Archive filters">
                 <div v-for="dial in dials" :key="dial.label" class="knob">
+                  <svg class="ticks" viewBox="0 0 48 48" aria-hidden="true">
+                    <line
+                      v-for="(option, index) in dial.options"
+                      :key="option"
+                      x1="24" y1="1" x2="24" :y2="index === dial.index.value ? 6 : 4"
+                      :transform="`rotate(${dialAngle(index, dial.options.length)} 24 24)`"
+                    />
+                  </svg>
                   <button
                     class="dial"
                     type="button"
-                    :aria-label="`${dial.name} channel`"
-                    :title="`${dial.name} channel`"
+                    :aria-label="`${dial.label}: ${dial.options[dial.index.value]}`"
+                    :title="`Next ${dial.label.toLowerCase()} filter`"
+                    :style="{ '--turn': `${dialAngle(dial.index.value, dial.options.length)}deg` }"
                     :disabled="!powered"
-                    @click="step(dial.offset)"
-                    @keydown.left.prevent="step(-1)"
-                    @keydown.right.prevent="step(1)"
+                    @click="stepDial(dial, 1)"
+                    @keydown.left.prevent="stepDial(dial, -1)"
+                    @keydown.right.prevent="stepDial(dial, 1)"
+                    @keydown.home.prevent="dial.index.value = 0"
+                    @keydown.end.prevent="dial.index.value = dial.options.length - 1"
                   ><span class="needle"></span></button>
                   <span>{{ dial.label }}</span>
+                  <strong class="dial-value">{{ dial.options[dial.index.value] }}</strong>
                 </div>
               </div>
               <div class="presets" role="group" aria-label="Channel presets">

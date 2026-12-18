@@ -436,12 +436,7 @@ h1 em {
   overflow: hidden;
   border: 2px solid #070b13;
   border-radius: 20px / 23px;
-  background: radial-gradient(
-    ellipse at 48% 43%,
-    #192e60,
-    #0d193a 64%,
-    #070d20
-  );
+  background: #0b0c10;
   color: #eee6d0;
   box-shadow: inset 0 0 26px 8px #0009;
 }
@@ -465,6 +460,8 @@ h1 em {
   justify-content: end;
   font: 14px/21px var(--mono);
   text-shadow: 0 0 4px #f6e5bb6e;
+  background: radial-gradient(ellipse at 48% 43%, #192e60, #0d193a 64%, #070d20);
+  box-shadow: inherit;
 }
 .frequency {
   display: flex;
@@ -476,15 +473,6 @@ h1 em {
   color: #bac2ce;
   margin: 0;
 }
-.term-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 9px;
-  min-height: 106px;
-  align-content: start;
-  margin: 5px 0;
-}
-.term-list button,
 .term-hit {
   text-align: left;
   min-width: 0;
@@ -493,18 +481,14 @@ h1 em {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.term-list button::before,
 .term-hit::before {
   content: "› ";
-  color: var(--yellow);
-}
-.term-list button:hover,
-.term-list button[aria-current] {
   color: var(--yellow);
 }
 #term-results {
   margin: 5px 0;
   max-height: 142px;
+  min-height: 0;
   overflow: auto;
 }
 .term-hit {
@@ -541,11 +525,34 @@ h1 em {
 .prompt input::placeholder {
   color: #bac2ce;
 }
-.off .glass {
-  background: #0b0c10;
-}
 .off #screen {
   visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .off #screen {
+    animation: tube-collapse 320ms ease-in both;
+  }
+}
+@keyframes tube-collapse {
+  0% {
+    visibility: visible;
+  }
+  57% {
+    transform: scale(0.94, 0.008);
+    background: #cce4ff;
+    box-shadow: 0 0 10px #dcecff;
+  }
+  86% {
+    transform: scale(0.01, 0.008);
+    background: #fff;
+    box-shadow: 0 0 8px #fff;
+    opacity: 1;
+  }
+  100% {
+    visibility: hidden;
+    transform: scale(0.01, 0.008);
+    opacity: 0;
+  }
 }
 .controls {
   display: flex;
@@ -568,9 +575,29 @@ h1 em {
 .knob {
   display: grid;
   place-items: center;
-  gap: 3px;
+  grid-template-rows: 48px auto auto;
+  min-width: 62px;
+  gap: 1px;
+  position: relative;
   font-size: 10px;
   letter-spacing: 0.065em;
+  text-transform: uppercase;
+}
+.ticks {
+  position: absolute;
+  top: 0;
+  width: 48px;
+  height: 48px;
+  stroke: var(--case-ink);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.dial-value {
+  font-size: 9px;
+  background: var(--ledge);
+  color: var(--case-ink);
+  border: 1px solid var(--rivet);
+  padding: 1px 3px;
 }
 .dial {
   position: relative;
@@ -592,7 +619,7 @@ h1 em {
 .dial::before {
   content: "";
   position: absolute;
-  inset: -5px;
+  inset: -6px;
 }
 .needle {
   position: absolute;
@@ -610,6 +637,8 @@ h1 em {
 }
 .presets {
   display: flex;
+  border: 1px solid var(--rivet);
+  padding: 2px;
 }
 .key,
 .direct button,
@@ -900,10 +929,6 @@ footer {
     line-height: 21px;
     padding: 10px 11px;
   }
-  .term-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-height: 0;
-  }
   .controls {
     gap: 5px;
     padding-inline: 5px;
@@ -911,10 +936,7 @@ footer {
   }
   .knobs {
     gap: 7px;
-  }
-  .dial {
-    width: 33px;
-    height: 33px;
+    flex-basis: 100%;
   }
   .presets .key {
     min-height: 44px;

@@ -12,7 +12,7 @@ export const CHANNELS = [
 ] as const;
 
 type PublicChannelId = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
-type SamplePost = { channel: PublicChannelId; title: string; excerpt: string };
+type SamplePost = { channel: PublicChannelId; year?: number; title: string; excerpt: string };
 
 export type ArchivePost = SamplePost & { id: number };
 
@@ -26,26 +26,31 @@ export const MOMENTS = [
 const SAMPLES: SamplePost[] = [
   {
     channel: 3,
+    year: 2026,
     title: '从 Cusdis 到 Remark42：博客评论系统迁移记',
     excerpt: '换一套评论系统，旧留言要怎么带走？从迁移前的备份，到迁移后逐条核对回复关系。',
   },
   {
     channel: 2,
+    year: 2026,
     title: '周报 #13 记一次失败的小红书起号经历',
     excerpt: '回看一次没能持续下去的尝试：最初想写给谁看，又是从哪一步开始偏离的？',
   },
   {
     channel: 4,
+    year: 2026,
     title: '嵌入式系统的可预测性',
     excerpt: '如果一项任务大多数时候只用一毫秒，偶尔却要十毫秒，该用哪个数字来安排下一项任务？',
   },
   {
     channel: 2,
+    year: 2026,
     title: '周报 #10 智能家居和 Vibe Coding 的尝试',
     excerpt: '从一盏灯的开关开始，想想哪些家务值得交给自动化。',
   },
   {
     channel: 4,
+    year: 2026,
     title: '第一性原理理解 LLM',
     excerpt: '从预测下一个词元开始，拆解一段文字如何变成模型的输入。',
   },
@@ -77,17 +82,20 @@ const SAMPLES: SamplePost[] = [
 ];
 
 export const POSTS: ArchivePost[] = SAMPLES.map((post, index) => ({ ...post, id: index + 1 }));
-export const NO_RESULTS = 'No matches. Try “Weekly” or “LLM”.';
+export const NO_RESULTS = 'No matches. Try a different search or set the dials to ALL.';
 
 export function formatNumber(value: number) {
   return String(value).padStart(2, '0');
 }
 
-export function searchArchive(query: string) {
+export function searchArchive(query: string, year?: number, topic?: PublicChannelId) {
   const term = query.trim().toLowerCase();
-  if (!term) return [];
 
-  return POSTS.filter(({ channel, title, excerpt }) => {
+  return POSTS.filter(({ channel, year: published, title, excerpt }) => {
+    if (year !== undefined && published !== year) return false;
+    if (topic !== undefined && channel !== topic) return false;
+    if (!term) return true;
+
     const { name, alias } = CHANNELS[channel];
     return [name, alias, title, excerpt].join(' ').toLowerCase().includes(term);
   });

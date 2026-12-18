@@ -25,6 +25,7 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
 });
 
 test('synchronizes channels, power and theme after hydration', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -34,18 +35,18 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   });
   await page.goto('/');
   await expect(page.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
-  const previous = page.getByRole('button', { name: 'Previous channel' });
-  await previous.click();
+  await page.getByRole('navigation', { name: 'Channels', exact: true })
+    .getByRole('button', { name: 'Threads' }).click();
   await expect(page.getByText('CH 09 · THREADS')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Channels', exact: true })
     .getByRole('button', { name: 'Threads' })).toHaveAttribute('aria-current', 'page');
-  await previous.press('ArrowRight');
+  await page.getByRole('button', { name: 'Kohsruhe home' }).click();
   await expect(page.getByText('CH 00 · HOME')).toBeVisible();
 
   const power = page.getByRole('button', { name: 'CRT power' });
   await power.click();
   await expect(power).toHaveAttribute('aria-pressed', 'false');
-  await expect(previous).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Year: ALL' })).toBeDisabled();
   await expect(page.locator('#screen')).toBeHidden();
   await page.getByRole('button', { name: 'Search the public archive' }).click();
   await expect(power).toHaveAttribute('aria-pressed', 'true');
@@ -58,6 +59,77 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   await dayMode.click();
   await expect(page.locator('#surround text')).toHaveText('SCHEMATIC / DAY');
   expect(errors).toEqual([]);
+});
+
+test('dials intersect archive filters without changing the channel feed', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 900 }, hasTouch: true });
+  try {
+    await page.goto('/');
+    const hits = page.locator('#term-results .term-hit');
+    await expect(hits).toHaveCount(10);
+    await page.getByRole('button', { name: 'Year: ALL' }).tap();
+    const year = page.getByRole('button', { name: 'Year: 2026' });
+    await expect(year).toBeVisible();
+    await expect(hits).toHaveCount(5);
+    await page.getByRole('button', { name: 'Topic: ALL' }).press('ArrowRight');
+    await expect(hits).toHaveCount(2);
+    const weekly = page.getByRole('button', { name: 'Topic: Weekly' });
+    await expect(weekly).toBeVisible();
+    await expect(page.locator('#recent .entry')).toHaveCount(5);
+    await page.getByRole('searchbox').fill('vibe');
+    await expect(hits).toHaveCount(1);
+    await expect(hits.first()).toContainText('周报 #10');
+    await expect(page.getByRole('heading', { name: 'Search results · 1' })).toBeVisible();
+    await weekly.press('End');
+    await expect(hits).toHaveCount(0);
+    await expect(page.locator('#term-results')).toContainText('No matches.');
+    await page.getByRole('button', { name: 'Topic: Threads' }).press('Home');
+    await expect(hits).toHaveCount(1);
+    await page.getByRole('searchbox').clear();
+    await year.press('Home');
+    await expect(hits).toHaveCount(10);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  } finally {
+    await page.close();
+  }
+});
+
+test('CRT folds to a line then a point and recovers after rapid toggles', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await expect(page.locator('time')).toBeVisible();
+  const power = page.getByRole('button', { name: 'CRT power' });
+  const screen = page.locator('#screen');
+  const caseBounds = await page.locator('.machine').boundingBox();
+  await power.evaluate(async (button) => {
+    button.click();
+    await Promise.resolve();
+    const picture = document.querySelector('#screen')!;
+    const animation = picture.getAnimations()[0];
+    animation.pause();
+    animation.currentTime = 190;
+  });
+  await expect(screen).toHaveAttribute('inert', '');
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  const line = (await screen.boundingBox())!;
+  expect(line.width).toBeGreaterThan(100);
+  expect(line.height).toBeLessThan(5);
+  await screen.evaluate((node) => { node.getAnimations()[0].currentTime = 280; });
+  expect((await screen.boundingBox())!.width).toBeLessThan(10);
+  expect(await page.locator('.machine').boundingBox()).toEqual(caseBounds);
+  await screen.evaluate((node) => { node.getAnimations()[0].finish(); });
+  await expect(screen).toBeHidden();
+  await power.click();
+  await expect(screen).toBeVisible();
+  await expect(screen).not.toHaveAttribute('inert', '');
+  await power.evaluate(async (button) => {
+    for (let i = 0; i < 3; i++) {
+      button.click();
+      await new Promise(requestAnimationFrame);
+    }
+  });
+  await expect(screen).toBeHidden();
+  await expect(power).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('excludes Moments from search and restores results after reading', async ({ page }) => {
