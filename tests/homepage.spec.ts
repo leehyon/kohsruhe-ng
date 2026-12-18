@@ -214,35 +214,33 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test('renders local Karlsruhe layers and readable credits outside the window', async ({ page }) => {
-  const external: string[] = [];
+test('renders the inline Karlsruhe schematic in both themes', async ({ page }) => {
+  const resources: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).hostname !== '127.0.0.1') external.push(request.url());
+    const url = new URL(request.url());
+    if (url.pathname === '/karlsruhe.svg' || url.hostname !== '127.0.0.1') {
+      resources.push(request.url());
+    }
   });
   for (const width of [320, 390, 621, 1366]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     const map = page.locator('#surround');
-    await expect.poll(() => map.evaluate((svg) => {
-      const layers = svg.querySelectorAll('use');
-      return layers.length > 0 && Array.from(layers).every((layer) => layer.getBBox().width > 0);
-    })).toBe(true);
-    const wood = map.locator('use[href$="#wood"]');
-    const day = await wood.evaluate((layer) => getComputedStyle(layer).fill);
+    const rings = map.locator('circle').first();
+    await expect(rings).toBeVisible();
+    const day = await rings.evaluate((layer) => getComputedStyle(layer).stroke);
     await page.getByRole('button', { name: 'Switch to night mode' }).click();
-    await expect(wood).not.toHaveCSS('fill', day);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const credits = page.locator('.credits');
-    for (const name of ['OpenStreetMap', 'OpenMapTiles']) {
-      await expect(credits.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+    await expect(rings).not.toHaveCSS('stroke', day);
+    await expect(page.locator('.credits')).toHaveCount(0);
+    if (width <= 620) {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const hub = (await map.locator('circle').last().boundingBox())!;
+      const win = (await page.locator('.win').boundingBox())!;
+      expect(hub.y).toBeGreaterThanOrEqual(win.y + win.height);
+      expect(hub.y + hub.height).toBeLessThanOrEqual(900);
     }
-    const box = (await credits.boundingBox())!;
-    const win = (await page.locator('.win').boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.y).toBeGreaterThanOrEqual(win.y + win.height);
   }
-  expect(external).toEqual([]);
+  expect(resources).toEqual([]);
 });
 
 test('dials intersect archive filters without changing the channel feed', async ({ browser }) => {
