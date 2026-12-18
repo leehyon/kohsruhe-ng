@@ -5,8 +5,10 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
   try {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/five cities/);
-    await expect(page.getByRole('img', { name: /places I lived for over a year/i })).toHaveAccessibleName(
-      'Places I lived for over a year, in order: Shexian (Anhui), Guangzhou, Dalian, Karlsruhe, Shanghai.',
+    const trace = page.getByRole('img', { name: /places I lived for over a year/i });
+    await expect(trace).toHaveAccessibleName(
+      'Places I lived for over a year, in order: ' +
+        'Shexian (Anhui), Guangzhou, Dalian, Karlsruhe, Shanghai.',
     );
     await expect(page.locator('#trace .city')).toHaveText([
       '01 Shexian (Anhui)', '02 Guangzhou', '03 Dalian', '04 Karlsruhe', '05 Shanghai',
@@ -46,14 +48,15 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   await expect(page.getByRole('searchbox')).toBeFocused();
 
   await page.getByRole('button', { name: 'Switch to night mode' }).click();
-  await expect(page.getByRole('button', { name: 'Switch to day mode' })).toHaveAttribute('aria-pressed', 'true');
+  const dayMode = page.getByRole('button', { name: 'Switch to day mode' });
+  await expect(dayMode).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#surround text')).toHaveText('SCHEMATIC / NIGHT');
-  await page.getByRole('button', { name: 'Switch to day mode' }).click();
+  await dayMode.click();
   await expect(page.locator('#surround text')).toHaveText('SCHEMATIC / DAY');
   expect(errors).toEqual([]);
 });
 
-test('searches static posts but not Moments, and restores the result after reading', async ({ page }) => {
+test('excludes Moments from search and restores results after reading', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Search the public archive' }).click();
   const prompt = page.getByRole('searchbox');
