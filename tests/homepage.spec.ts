@@ -132,6 +132,51 @@ test('pauses rotation on hover, focus, offscreen and reduced motion', async ({ p
   await expect(next.locator('.noise')).toHaveCount(0);
 });
 
+test('one follow frame tracks hover, presses, keyboard focus and changing labels', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const frame = page.locator('.lockf.on');
+  const next = page.locator('.activity-next');
+  await expect(next).toBeEnabled();
+  await page.locator('.location').hover();
+  await expect(frame).toHaveCount(1);
+  await expect(frame).toHaveText('Location');
+  await expect(frame).toHaveCSS('pointer-events', 'none');
+  await expect(frame).toHaveCSS('transition-duration', '0s');
+  await next.hover();
+  await expect(frame).toHaveText('Activity 1/9 · Click for another');
+  const bounds = (await next.locator('.activity-pair:visible').boundingBox())!;
+  await expect.poll(() => frame.boundingBox()).toEqual({
+    x: bounds.x - 4, y: bounds.y - 4, width: bounds.width + 8, height: bounds.height + 8,
+  });
+  await page.mouse.down();
+  expect((await frame.boundingBox())!.width).toBe(bounds.width + 2);
+  await page.mouse.up();
+  await expect(frame).toHaveText('Activity 2/9 · Click for another');
+  await page.mouse.move(2, 2);
+  await expect(frame).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.lead button').first()).toBeFocused();
+  await expect(frame).toHaveText('Channel 01');
+  await page.keyboard.press('Tab');
+  await expect(frame).toHaveText('Channel 02');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => {
+    const box = await frame.boundingBox();
+    const link = await page.locator('.lead button').nth(1).boundingBox();
+    return box && link && Math.abs(box.y - link.y + 4);
+  }).toBeLessThan(1);
+  const year = page.getByRole('button', { name: 'Year: ALL' });
+  await year.focus();
+  await expect(frame).toHaveText('Year · ALL');
+  await year.press('ArrowRight');
+  await expect(frame).toHaveText('Year · 2026');
+  await page.locator('#recent .entry').first().click();
+  await expect(frame).toHaveCount(0);
+});
+
 test('synchronizes channels, power and theme after hydration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors: string[] = [];
@@ -176,6 +221,7 @@ test('dials intersect archive filters without changing the channel feed', async 
     const hits = page.locator('#term-results .term-hit');
     await expect(hits).toHaveCount(10);
     await page.getByRole('button', { name: 'Year: ALL' }).tap();
+    await expect(page.locator('.lockf.on')).toHaveCount(0);
     const year = page.getByRole('button', { name: 'Year: 2026' });
     await expect(year).toBeVisible();
     await expect(hits).toHaveCount(5);

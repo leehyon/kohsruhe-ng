@@ -96,13 +96,14 @@ onUnmounted(() => {
 
 <template>
   <h1 class="activity-heading">
-    Leehyon, in <span class="location">Putuo, Shanghai</span>, is
+    Leehyon, in <span class="location" data-lock="Location">Putuo, Shanghai</span>, is
     <button
       ref="button"
       class="activity-next"
       type="button"
       :aria-label="`${ACTIVITIES[active][0]} ${ACTIVITIES[active][1]}.`"
       aria-description="Show next activity"
+      :data-lock="`Activity ${active + 1}/${ACTIVITIES.length} · Click for another`"
       :disabled="!ready"
       @click="nextActivity"
     >

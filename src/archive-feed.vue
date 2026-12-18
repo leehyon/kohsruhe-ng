@@ -17,6 +17,7 @@ defineEmits<{ open: [post: ArchivePost] }>();
       type="button"
       class="entry"
       :data-post="post.id"
+      :data-lock="`Post ${formatNumber(post.id)} · ${CHANNELS[post.channel].name}`"
       @click="$emit('open', post)"
     >
       <span class="meta">{{ formatNumber(post.id) }}</span>

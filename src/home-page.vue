@@ -7,6 +7,7 @@ import ActivityHeading from './activity-heading.vue';
 import ArchiveFeed from './archive-feed.vue';
 import CityTrace from './city-trace.vue';
 import EmptyYear from './empty-year.vue';
+import FollowFrame from './follow-frame.vue';
 import MapSurround from './map-surround.vue';
 
 const channel = ref(0);
@@ -149,9 +150,11 @@ onUnmounted(() => {
 <template>
   <div class="site" :class="{ night }">
     <MapSurround :night="night" />
+    <FollowFrame />
     <header class="status">
       <button
-        ref="home" class="logo" type="button" aria-label="Kohsruhe home" @click="tune(0, true)"
+        ref="home" class="logo" type="button" aria-label="Kohsruhe home" data-lock="Home"
+        @click="tune(0, true)"
       >KOHSRUHE</button>
       <nav id="desktop" aria-label="Channels">
         <button
@@ -159,11 +162,15 @@ onUnmounted(() => {
           :key="item.name"
           type="button"
           :aria-current="current(index + 1)"
+          :data-lock="`Channel ${formatNumber(index + 1)}`"
           @click="tune(index + 1, true)"
         >{{ item.name }}</button>
       </nav>
       <span class="preview cell push">PREVIEW</span>
-      <button class="cell" type="button" aria-label="Search the public archive" @click="focusSearch">
+      <button
+        class="cell" type="button" aria-label="Search the public archive" data-lock="Search · /"
+        @click="focusSearch"
+      >
         / &gt;_
       </button>
       <span class="cell">LOCAL <time v-if="clock">{{ clock }}</time><span v-else>--:--:--</span></span>
@@ -172,6 +179,7 @@ onUnmounted(() => {
         type="button"
         :aria-label="night ? 'Switch to day mode' : 'Switch to night mode'"
         :aria-pressed="night"
+        :data-lock="night ? 'Day mode' : 'Night mode'"
         @click="night = !night"
       >{{ night ? '☾ NIGHT' : '☀ DAY' }}</button>
     </header>
@@ -184,6 +192,7 @@ onUnmounted(() => {
           :key="item.name"
           type="button"
           :aria-current="current(index)"
+          :data-lock="`Channel ${formatNumber(index)}`"
           @click="tune(index, true)"
         >{{ item.name }}</button>
       </nav>
@@ -193,9 +202,13 @@ onUnmounted(() => {
             <ActivityHeading />
             <p class="lead">
               I’ve lived in each for over a year. Read my
-              <button class="link" type="button" @click="tune(1, true)">moments</button>,
-              <button class="link" type="button" @click="tune(2, true)">weekly updates</button>
-              and <button class="link" type="button" @click="showLatest">latest posts</button>.
+              <button type="button" class="link" data-lock="Channel 01" @click="tune(1, true)">
+                moments</button>,
+              <button type="button" class="link" data-lock="Channel 02" @click="tune(2, true)">
+                weekly updates
+              </button>
+              and <button type="button" class="link" data-lock="Latest posts" @click="showLatest">
+                latest posts</button>.
             </p>
             <CityTrace />
           </div>
@@ -232,6 +245,7 @@ onUnmounted(() => {
                       v-for="post in matches"
                       :key="post.id"
                       class="term-hit"
+                      :data-lock="`Post ${formatNumber(post.id)}`"
                       lang="zh-CN"
                       type="button"
                       @click="openPost(post, $event)"
@@ -244,6 +258,7 @@ onUnmounted(() => {
                       ref="searchField"
                       v-model="search"
                       type="search"
+                      data-lock="Search archive"
                       placeholder="Search the archive…"
                       aria-label="Search public posts, excluding Moments"
                       autocomplete="off"
@@ -269,7 +284,7 @@ onUnmounted(() => {
                     class="dial"
                     type="button"
                     :aria-label="`${dial.label}: ${dial.options[dial.index.value]}`"
-                    :title="`Next ${dial.label.toLowerCase()} filter`"
+                    :data-lock="`${dial.label} · ${dial.options[dial.index.value]}`"
                     :style="{ '--turn': `${dialAngle(dial.index.value, dial.options.length)}deg` }"
                     :disabled="!powered"
                     @click="stepDial(dial, 1)"
@@ -286,6 +301,7 @@ onUnmounted(() => {
                   v-for="(item, index) in presets"
                   :key="item.name"
                   class="key"
+                  :data-lock="`Channel ${formatNumber(index)}`"
                   type="button"
                   :aria-current="current(index)"
                   :disabled="!powered"
@@ -294,6 +310,7 @@ onUnmounted(() => {
               </div>
               <button
                 id="power" class="key" type="button" aria-label="CRT power"
+                :data-lock="powered ? 'Power off' : 'Power on'"
                 :aria-pressed="powered" @click="powered = !powered"
               >PWR</button>
             </div>
@@ -302,7 +319,7 @@ onUnmounted(() => {
 
         <div id="records" ref="records" tabindex="-1">
           <section v-if="story" class="band">
-            <button type="button" class="back link" @click="closePost">
+            <button type="button" class="back link" data-lock="Back" @click="closePost">
               ← Back to {{ hasQuery ? 'search results' : channelName }}
             </button>
             <article>
@@ -314,7 +331,9 @@ onUnmounted(() => {
           <section v-else-if="hasQuery" class="band">
             <div class="section-head">
               <h2>Search results · {{ matches.length }}</h2>
-              <button type="button" class="link" @click="clearSearch">Clear ×</button>
+              <button type="button" class="link" data-lock="Clear search" @click="clearSearch">
+                Clear ×
+              </button>
             </div>
             <ArchiveFeed :posts="matches" @open="openPost" />
           </section>
@@ -322,7 +341,9 @@ onUnmounted(() => {
             <section class="band">
               <div class="section-head">
                 <h2>Moments</h2>
-                <button type="button" class="link" @click="tune(1, true)">All moments →</button>
+                <button type="button" class="link" data-lock="Channel 01" @click="tune(1, true)">
+                  All moments →
+                </button>
               </div>
               <div class="timeline">
                 <span class="meta">Moments · Preview</span><p lang="zh-CN">{{ MOMENTS[0] }}</p>
@@ -331,6 +352,7 @@ onUnmounted(() => {
                 <button
                   v-for="(item, index) in CHANNELS"
                   :key="item.name" type="button" :aria-current="current(index)"
+                  :data-lock="`Channel ${formatNumber(index)}`"
                   @click="tune(index, true)"
                 >{{ item.name }}</button>
               </nav>
