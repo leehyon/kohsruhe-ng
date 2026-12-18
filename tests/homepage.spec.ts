@@ -222,7 +222,7 @@ test('renders the offline Karlsruhe regional map in both themes', async ({ page 
       resources.push(request.url());
     }
   });
-  for (const width of [320, 390, 621, 1366]) {
+  for (const width of [320, 390, 621, 1366, 1550, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     const map = page.locator('#surround');
@@ -239,8 +239,14 @@ test('renders the offline Karlsruhe regional map in both themes', async ({ page 
     await expect(marker).toBeInViewport({ ratio: 1 });
     const city = (await marker.boundingBox())!;
     const win = (await page.locator('.win').boundingBox())!;
-    if (width <= 620) expect(city.y).toBeGreaterThanOrEqual(win.y + win.height);
-    else expect(city.x + city.width).toBeLessThanOrEqual(win.x);
+    if (width <= 620) {
+      expect(city.y).toBeGreaterThanOrEqual(win.y + win.height);
+    } else {
+      expect(city.x + city.width).toBeLessThanOrEqual(win.x);
+      const extent = (await map.locator('svg').boundingBox())!;
+      expect(extent.x).toBeLessThanOrEqual(0);
+      expect(extent.x + extent.width).toBeGreaterThanOrEqual(width);
+    }
   }
   expect(resources).toEqual([]);
 });

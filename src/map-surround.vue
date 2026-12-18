@@ -6,7 +6,7 @@ defineProps<{ night: boolean }>();
 
 <template>
   <div id="surround" aria-hidden="true">
-    <svg viewBox="-500 -500 1000 1000" fill="none" stroke-linejoin="round">
+    <svg viewBox="-600 -550 2400 1100" fill="none" stroke-linejoin="round">
       <defs>
         <!-- Half-degree intervals, aligned to 8.5 E / 49 N. -->
         <pattern id="graticule" x="23.6" y="3.6" width="118" height="180" patternUnits="userSpaceOnUse">
@@ -49,13 +49,13 @@ defineProps<{ night: boolean }>();
 }
 svg {
   position: absolute;
-  /* Keep the projection origin in the middle of the left window gutter. */
+  /* Karlsruhe lies one quarter of the way across the full regional extent. */
   left: clamp(16px, 25% - 290px, 12%);
   top: 50%;
-  transform: translate(-50%, -50%);
-  width: max(60vw, 100vh);
-  height: max(60vw, 100vh);
-  overflow: visible;
+  transform: translate(-25%, -50%);
+  --projection-unit: max(.06vw, .1vh);
+  width: calc(2400 * var(--projection-unit));
+  height: calc(1100 * var(--projection-unit));
 }
 .map-key {
   position: absolute;
@@ -82,8 +82,7 @@ svg {
   svg {
     left: 50%;
     top: calc(100% - 78px);
-    width: max(760px, 110vh);
-    height: max(760px, 110vh);
+    --projection-unit: max(.76px, .11vh);
   }
   .map-key {
     inset: auto 0 6px;
