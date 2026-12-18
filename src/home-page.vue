@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 
 import { CHANNELS, formatNumber, MOMENTS, NO_RESULTS, POSTS, searchArchive } from './archive';
 import type { ArchivePost } from './archive';
+import ActivityHeading from './activity-heading.vue';
 import ArchiveFeed from './archive-feed.vue';
 import CityTrace from './city-trace.vue';
 import EmptyYear from './empty-year.vue';
@@ -189,7 +190,7 @@ onUnmounted(() => {
       <main>
         <section class="hero" aria-label="Kohsruhe home">
           <div class="intro">
-            <h1>Kohsruhe,<span>my journal from</span><em>five cities</em> I’ve<span>called home.</span></h1>
+            <ActivityHeading />
             <p class="lead">
               I’ve lived in each for over a year. Read my
               <button class="link" type="button" @click="tune(1, true)">moments</button>,

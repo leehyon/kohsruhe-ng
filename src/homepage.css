@@ -180,22 +180,6 @@ button.cell:hover {
   flex-direction: column;
   min-width: 0;
 }
-h1 {
-  font:
-    600 clamp(32px, 3.15vw, 40px)/1.1 "Segoe UI",
-    system-ui,
-    sans-serif;
-  letter-spacing: -0.025em;
-  margin: 0;
-}
-h1 span {
-  display: block;
-}
-h1 em {
-  font-style: normal;
-  text-decoration: underline 2px var(--rule);
-  text-underline-offset: 0.14em;
-}
 .lead {
   color: var(--muted);
   font-size: 15px;
@@ -892,9 +876,6 @@ footer {
   }
   .band {
     padding: 22px 13px;
-  }
-  h1 {
-    font-size: 34px;
   }
   .lead {
     margin-top: 16px;

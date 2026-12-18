@@ -7,7 +7,11 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
   });
   try {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/five cities/);
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveAccessibleName(
+      'Leehyon, in Putuo, Shanghai, is going to bed early doomscrolling.',
+    );
+    await expect(heading.locator('s:visible')).toHaveCSS('text-decoration-line', 'line-through');
     const trace = page.getByRole('img', { name: /places I lived for over a year/i });
     await expect(trace).toHaveAccessibleName(
       'Places I lived for over a year, in order: ' +
@@ -22,6 +26,73 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
   } finally {
     await page.close();
   }
+});
+
+test('cycles all nine activities without moving TRACE or the CRT', async ({ page }) => {
+  const lines = [
+    'going to bed early doomscrolling.',
+    'running playing video games.',
+    'writing code reviewing AI-generated code.',
+    'reading books asking AI to read them.',
+    'learning new things installing new tools.',
+    'touching grass touching keycaps.',
+    'fixing bugs creating new ones.',
+    'being productive customizing the terminal.',
+    'living in the future debugging the present.',
+  ];
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [320, 390, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const next = page.getByRole('heading', { level: 1 }).getByRole('button');
+    const trace = page.locator('.chart');
+    const crt = page.locator('.machine');
+    await expect(next).toBeEnabled();
+    const traceBounds = await trace.boundingBox();
+    const crtBounds = await crt.boundingBox();
+    for (const line of lines) {
+      await expect(next).toHaveAccessibleName(line);
+      expect(await next.evaluate((button) => {
+        const pair = button.querySelector('.activity-pair:not([aria-hidden])')!;
+        const range = document.createRange();
+        range.selectNodeContents(pair);
+        const box = button.getBoundingClientRect();
+        return Array.from(range.getClientRects()).every(({ left, right, bottom }) =>
+          left >= box.left - 1 && right <= box.right + 1 && bottom <= box.bottom + 1,
+        );
+      }), `${width}px: ${line}`).toBe(true);
+      expect(await trace.boundingBox()).toEqual(traceBounds);
+      expect(await crt.boundingBox()).toEqual(crtBounds);
+      await next.press('Enter');
+    }
+    await expect(next).toHaveAccessibleName(lines[0]);
+    await expect(page.getByRole('button', { name: 'Pause rotation' })).toHaveCount(0);
+  }
+});
+
+test('rotates automatically, pauses on request and respects reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await page.goto('/');
+  const next = page.getByRole('heading', { level: 1 }).getByRole('button');
+  const pause = page.getByRole('button', { name: 'Pause rotation' });
+  await expect(pause).toBeVisible();
+  await expect(next).toHaveAccessibleName('going to bed early doomscrolling.');
+  await page.clock.runFor(6800);
+  await expect(next).toHaveAccessibleName('running playing video games.');
+  await pause.click();
+  await page.clock.fastForward(14000);
+  await expect(next).toHaveAccessibleName('running playing video games.');
+  await page.getByRole('button', { name: 'Resume rotation' }).click();
+  await page.clock.fastForward(7000);
+  await expect(next).toHaveAccessibleName('writing code reviewing AI-generated code.');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(pause).toHaveCount(0);
+  await page.clock.fastForward(14000);
+  await expect(next).toHaveAccessibleName('writing code reviewing AI-generated code.');
+  await next.click();
+  await expect(next).toHaveAccessibleName('reading books asking AI to read them.');
+  await expect(next.locator('.activity-correction:visible')).toHaveCSS('animation-name', 'none');
 });
 
 test('synchronizes channels, power and theme after hydration', async ({ page }) => {
