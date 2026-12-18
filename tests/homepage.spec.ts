@@ -105,7 +105,8 @@ test('empty years differ from filtered misses and retain the search', async ({ p
   await dial.press('End');
   for (const year of [2022, 2023, 2024, 2025]) {
     await expect(dial).toHaveAccessibleName(`Year: ${year}`);
-    await expect(scene).toHaveText(`No posts in ${year} yet.`);
+    await expect(scene).toHaveText(`NO SIGNAL · ${year}`);
+    expect(await scene.ariaSnapshot()).not.toContain('404');
     await expect(page.locator('#screen .filters')).toContainText(String(year));
     await dial.press('ArrowLeft');
   }
@@ -114,7 +115,7 @@ test('empty years differ from filtered misses and retain the search', async ({ p
   await prompt.fill('missing');
   await expect(page.locator('#term-results')).toContainText('No matches.');
   await dial.click();
-  await expect(scene.locator('.astronaut')).toHaveCSS('animation-name', 'none');
+  await expect(scene.locator('.voyager')).toHaveCSS('animation-name', 'none');
   const power = page.getByRole('button', { name: 'CRT power' });
   await power.click();
   await expect(scene).toBeHidden();
@@ -131,9 +132,9 @@ test('CRT folds to a line then a point and recovers after rapid toggles', async 
   await page.goto('/');
   await expect(page.locator('time')).toBeVisible();
   await page.getByRole('button', { name: 'Year: ALL' }).press('End');
-  const astronaut = page.locator('.astronaut');
-  await expect(astronaut).toHaveCSS('animation-play-state', 'running');
-  expect(await astronaut.evaluate((node) => node.getAnimations().length)).toBeGreaterThan(0);
+  const voyager = page.locator('.voyager');
+  await expect(voyager).toHaveCSS('animation-play-state', 'running');
+  expect(await voyager.evaluate((node) => node.getAnimations().length)).toBeGreaterThan(0);
   const power = page.getByRole('button', { name: 'CRT power' });
   const screen = page.locator('#screen');
   const caseBounds = await page.locator('.machine').boundingBox();
@@ -155,7 +156,7 @@ test('CRT folds to a line then a point and recovers after rapid toggles', async 
   expect(await page.locator('.machine').boundingBox()).toEqual(caseBounds);
   await screen.evaluate((node) => { node.getAnimations()[0].finish(); });
   await expect(screen).toBeHidden();
-  await expect(astronaut).toBeHidden();
+  await expect(voyager).toBeHidden();
   await power.click();
   await expect(screen).toBeVisible();
   await expect(screen).not.toHaveAttribute('inert', '');
