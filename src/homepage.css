@@ -15,9 +15,9 @@
   --case-ink: #28251e;
   --edge: #38352d;
   --yellow: #f2e02a;
-  --map: #85817a;
-  --roads: #ded7c3;
-  --water: #5d5e60;
+  --map: #d2cfc6;
+  --roads: #8a8579;
+  --water: #bdbcb6;
   --mono: Consolas, ui-monospace, monospace;
 }
 .night {
@@ -33,9 +33,9 @@
   --rivet: #141412;
   --case-ink: #e7e1d3;
   --edge: #090909;
-  --map: #161719;
-  --roads: #666766;
-  --water: #090a0d;
+  --map: #121314;
+  --roads: #4b5056;
+  --water: #0c0d0e;
   color-scheme: dark;
 }
 body {

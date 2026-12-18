@@ -231,14 +231,16 @@ test('renders local Karlsruhe layers and readable credits outside the window', a
     const day = await wood.evaluate((layer) => getComputedStyle(layer).fill);
     await page.getByRole('button', { name: 'Switch to night mode' }).click();
     await expect(wood).not.toHaveCSS('fill', day);
-    if (width <= 620) await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const credits = page.locator('.credits');
-    await expect(credits.getByRole('link', { name: /OpenStreetMap/ })).toBeInViewport();
+    for (const name of ['OpenStreetMap', 'OpenMapTiles']) {
+      await expect(credits.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+    }
     const box = (await credits.boundingBox())!;
     const win = (await page.locator('.win').boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.y >= win.y + win.height || box.y + box.height <= win.y).toBe(true);
+    expect(box.y).toBeGreaterThanOrEqual(win.y + win.height);
   }
   expect(external).toEqual([]);
 });
