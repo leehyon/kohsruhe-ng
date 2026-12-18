@@ -25,7 +25,7 @@ const rings = [83, 147, 232, 326, 438, 575, 734, 897];
         <path stroke="var(--mark)" d="M0 6V0H6 M180 0H186V6 M0 166V172H6 M180 172H186V166" />
       </pattern>
     </defs>
-    <g transform="translate(931 775)">
+    <g transform="translate(931 775) scale(.9)">
       <path fill="var(--grass)" d="M-1020 -860H1020V-320L0 0 -1020 -210Z" />
       <path fill="var(--wood)" d="M-980 -810H980L820 -535 0 0 -780 -400Z" />
       <path
