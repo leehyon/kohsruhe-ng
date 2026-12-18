@@ -2,9 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { loadAMap, mapKey, type TravelMap } from './amap';
+import ChannelHeading from './channel-heading.vue';
 import places from './footprints.json';
 
-const props = defineProps<{ night: boolean; channel: string }>();
+const props = defineProps<{ night: boolean; channel: number }>();
 const style = computed(() => `amap://styles/${props.night ? 'dark' : 'grey'}`);
 const thisYear = new Date().getFullYear();
 const recorded = new Set(places.flatMap(({ visits }) => visits.map(({ date }) => Number(date.slice(0, 4)))));
@@ -158,14 +159,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="section-head">
-    <span class="number">{{ channel }}</span>
-    <h2>Footprints</h2>
-    <span class="scale" aria-hidden="true"></span>
-    <span class="count" aria-live="polite">
-      {{ visible.length }} {{ visible.length === 1 ? 'place' : 'places' }}
-    </span>
-  </div>
+  <ChannelHeading :channel="channel">
+    {{ visible.length }} {{ visible.length === 1 ? 'place' : 'places' }}
+  </ChannelHeading>
   <div class="years" role="group" aria-label="Visit year">
     <button
       v-for="option in years" :key="option.label" type="button"
@@ -208,34 +204,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.number, .count, .years {
-  font: 13px/1.4 var(--mono);
-}
-.number {
-  padding: 0 5px;
-  border: 1px solid var(--rule);
-}
-.scale {
-  flex: 1;
-  height: 8px;
-  align-self: center;
-  border-bottom: 1px solid var(--rule);
-  background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 16px);
-}
-.count {
-  text-transform: uppercase;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.count::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin: 0 6px 2px 0;
-  background: var(--ink);
-}
 .years {
+  font: 13px/1.4 var(--mono);
   display: flex;
   flex-wrap: wrap;
   margin: 17px 0 16px 1px;

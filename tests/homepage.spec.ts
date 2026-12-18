@@ -385,6 +385,31 @@ test('excludes Moments from search and restores results after reading', async ({
   await expect(prompt).toBeFocused();
 });
 
+test('channel headings match navigation and keep the year controls in Footprints', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.route('https://webapi.amap.com/**', (route) => route.abort());
+  await page.goto('/');
+  const records = page.locator('#records');
+  await expect(records.locator('.channel-heading')).toHaveCount(0);
+  const channels = page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('button');
+  for (let channel = 1; channel <= 9; channel++) {
+    const button = channels.nth(channel);
+    const name = await button.innerText();
+    await button.click();
+    const heading = records.locator('.channel-heading');
+    await expect(records.getByRole('heading', { level: 2 })).toHaveText([name]);
+    await expect(heading.locator('.number')).toHaveText(`0${channel}`);
+    await expect(heading.locator('.scale')).toBeVisible();
+    await expect(heading.locator('.count')).toHaveText(
+      name === 'Footprints' ? '166 places' : name === 'Moments' ? 'TIMELINE / PREVIEW' : 'PREVIEW',
+    );
+    await expect(records.getByRole('group', { name: 'Visit year' })).toHaveCount(name === 'Footprints' ? 1 : 0);
+    const content = name === 'Footprints' ? '.atlas' : name === 'Moments' ? '.timeline' : '.entry';
+    await expect(records.locator(content).first()).toBeVisible();
+    expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});
+
 test('exposes direct touch navigation without horizontal overflow', async ({ page }) => {
   for (const width of [320, 390, 768, 1024, 1366]) {
     await page.setViewportSize({ width, height: 900 });

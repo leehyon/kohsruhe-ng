@@ -5,6 +5,7 @@ import { CHANNELS, formatNumber, MOMENTS, NO_RESULTS, POSTS, searchArchive } fro
 import type { ArchivePost } from './archive';
 import ActivityHeading from './activity-heading.vue';
 import ArchiveFeed from './archive-feed.vue';
+import ChannelHeading from './channel-heading.vue';
 import CityTrace from './city-trace.vue';
 import EmptyYear from './empty-year.vue';
 import FollowFrame from './follow-frame.vue';
@@ -366,20 +367,16 @@ onUnmounted(() => {
             </section>
           </template>
           <section v-else-if="channel === 1" class="band">
-            <div class="section-head">
-              <h2>Moments</h2><span class="meta">TIMELINE / PREVIEW</span>
-            </div>
+            <ChannelHeading :channel="channel">TIMELINE / PREVIEW</ChannelHeading>
             <div v-for="moment in MOMENTS" :key="moment" class="timeline">
               <span class="meta">Moments · Preview</span><p lang="zh-CN">{{ moment }}</p>
             </div>
           </section>
           <section v-else-if="channelName === 'Footprints'" class="band">
-            <Footprints :night="night" :channel="formatNumber(channel)" />
+            <Footprints :night="night" :channel="channel" />
           </section>
           <section v-else class="band">
-            <div class="section-head">
-              <h2>{{ channelName }}</h2><span class="meta">PREVIEW</span>
-            </div>
+            <ChannelHeading :channel="channel" />
             <ArchiveFeed :posts="channelPosts" @open="openPost" />
           </section>
         </div>
