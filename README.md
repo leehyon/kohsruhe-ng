@@ -27,14 +27,14 @@ npm run dev
 
 ## Footprints
 
-进入 Footprints 频道才加载[公开足迹](src/footprints.json)。来源为[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并，保留每次到访的日期和原文备注。可按地点或年份查找；列表不依赖高德。下方的文章仍是样例。
+进入 Footprints 频道才加载[公开足迹](src/footprints.json)。来源为[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。栏目正文仅显示一张地图，点选标记展开图内浮层，查看每次到访的日期和原文备注。可用关闭按钮或 Esc 收起浮层，Fit all 恢复全图。
 
 启用交互地图需要同时准备以下两项：
 
 1. 在高德控制台申请 **Web 端（JS API）** Key，限制允许的站点域名。将公开的 JS Key 设为构建环境变量 `VITE_AMAP_KEY`，或在未跟踪的 `.env.local` 中设置，重启开发服务器或重新构建。该值会出现在浏览器中。
 2. 按[高德安全代理文档](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)配置同源 `/_AMapService`：优先将 `/v4/map/styles` 转至 `webapi.amap.com`，其余代理路径转至 `restapi.amap.com`，去掉固定前缀并由服务端追加 `jscode`。安全密钥只存于代理服务端，**不要**放进 `VITE_*`、客户端文件或版本库。静态构建本身不提供代理，本地联调也需通过已配置代理的同源入口访问。
 
-未设置 Key 时不请求 SDK；加载失败时显示提示并保留列表。地图采用高德 JS API 2.0 [官方灰色和暗色底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)，不修改高德 Logo 或版权。点选标记或列表可查看全部到访记录，Fit all 恢复全图。首页外围区域图和 TRACE 不依赖高德。
+未设置 Key 时不请求 SDK；缺少配置或加载失败时仅在地图内提示。地图采用高德 JS API 2.0 [官方灰色和暗色底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)，不修改高德 Logo 或版权。首页外围区域图和 TRACE 不依赖高德。
 
 ## 外层地图
 

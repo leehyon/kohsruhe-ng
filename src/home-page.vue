@@ -377,11 +377,8 @@ onUnmounted(() => {
             <div class="section-head">
               <h2>{{ channelName }}</h2><span v-if="channelName !== 'Footprints'" class="meta">PREVIEW</span>
             </div>
-            <template v-if="channelName === 'Footprints'">
-              <Footprints :night="night" />
-              <p class="meta">SAMPLE POSTS</p>
-            </template>
-            <ArchiveFeed :posts="channelPosts" @open="openPost" />
+            <Footprints v-if="channelName === 'Footprints'" :night="night" />
+            <ArchiveFeed v-else :posts="channelPosts" @open="openPost" />
           </section>
         </div>
       </main>

@@ -11,7 +11,7 @@ export interface TravelMap {
   add(markers: Marker[]): void;
   on(event: 'complete' | 'error', handler: () => void): void;
   setFitView(markers: Marker[], immediately: boolean, padding: number[]): void;
-  setZoomAndCenter(zoom: number, center: Position): void;
+  setCenter(center: Position): void;
   setMapStyle(style: string): void;
   zoomIn(): void;
   zoomOut(): void;
