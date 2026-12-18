@@ -337,7 +337,7 @@ button:hover, button:focus-visible {
   max-height: calc(50% - 74px);
   overflow-y: auto;
 }
-header {
+.visit header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -348,7 +348,7 @@ h3 {
   margin: 0 14px;
   font: 600 17px/1.4 system-ui;
 }
-header button {
+.visit header button {
   font-size: 21px;
 }
 p {
