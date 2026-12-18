@@ -96,7 +96,10 @@ onUnmounted(() => {
 
 <template>
   <h1 class="activity-heading">
-    Leehyon, in <span class="location" data-lock="Location">Putuo, Shanghai</span>, is
+    <span class="activity-intro">
+      Leehyon, in<br>
+      <span class="location" data-lock="Location">Putuo, Shanghai</span>, is
+    </span>
     <button
       ref="button"
       class="activity-next"
@@ -132,6 +135,9 @@ onUnmounted(() => {
   letter-spacing: -0.01em;
   text-wrap: balance;
   container-type: inline-size;
+}
+.activity-intro {
+  font-size: min(1em, 10.5cqi);
 }
 .activity-next {
   display: grid;
