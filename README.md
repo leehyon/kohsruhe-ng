@@ -27,4 +27,6 @@ npm run dev
 
 ## 外层地图
 
-[外围背景](src/map-surround.vue)是以 Karlsruhe 扇形城市布局为灵感的原创 SVG 示意图。放射状道路、环线、街区和经纬网均为设计元素，不对应精确街道或住址，不使用第三方地图数据。桌面可见窗口两侧，手机可在页脚下方查看。五城 TRACE 与背景独立。
+[外围背景](src/map-surround.vue)使用 [Natural Earth 公版数据](https://www.naturalearthdata.com/about/terms-of-use/)绘制 Karlsruhe 周边区域图，不表示街道或住址。桌面左侧和手机页脚下方的圆标指示 Karlsruhe（与五城 TRACE 使用相同城市坐标）。
+
+[本地矢量路径](src/karlsruhe-region.ts)来自 Natural Earth 1:10m [水系和湖泊](https://www.naturalearthdata.com/downloads/10m-physical-vectors/)（`rivers_lake_centerlines`、`rivers_europe`、`lakes`，5.0.0）与[行政界线](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/)（`admin_0_boundary_lines_land`、`admin_1_states_provinces_lines`，5.1.0）。以 Karlsruhe 为原点做局部等距圆柱投影后裁切、简化，运行时不请求地图服务。

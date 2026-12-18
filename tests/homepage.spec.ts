@@ -214,7 +214,7 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test('renders the inline Karlsruhe schematic in both themes', async ({ page }) => {
+test('renders the offline Karlsruhe regional map in both themes', async ({ page }) => {
   const resources: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -226,19 +226,21 @@ test('renders the inline Karlsruhe schematic in both themes', async ({ page }) =
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     const map = page.locator('#surround');
-    const rings = map.locator('circle').first();
-    await expect(rings).toBeVisible();
-    const day = await rings.evaluate((layer) => getComputedStyle(layer).stroke);
+    const river = map.locator('.rhine');
+    await expect(river).toBeVisible();
+    const day = await river.evaluate((layer) => getComputedStyle(layer).stroke);
     await page.getByRole('button', { name: 'Switch to night mode' }).click();
-    await expect(rings).not.toHaveCSS('stroke', day);
+    await expect(river).not.toHaveCSS('stroke', day);
     await expect(page.locator('.credits')).toHaveCount(0);
     if (width <= 620) {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      const hub = (await map.locator('circle').last().boundingBox())!;
-      const win = (await page.locator('.win').boundingBox())!;
-      expect(hub.y).toBeGreaterThanOrEqual(win.y + win.height);
-      expect(hub.y + hub.height).toBeLessThanOrEqual(900);
     }
+    const marker = map.locator('.karlsruhe');
+    await expect(marker).toBeInViewport({ ratio: 1 });
+    const city = (await marker.boundingBox())!;
+    const win = (await page.locator('.win').boundingBox())!;
+    if (width <= 620) expect(city.y).toBeGreaterThanOrEqual(win.y + win.height);
+    else expect(city.x + city.width).toBeLessThanOrEqual(win.x);
   }
   expect(resources).toEqual([]);
 });
