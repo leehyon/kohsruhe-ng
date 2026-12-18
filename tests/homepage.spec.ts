@@ -208,10 +208,39 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   await page.getByRole('button', { name: 'Switch to night mode' }).click();
   const dayMode = page.getByRole('button', { name: 'Switch to day mode' });
   await expect(dayMode).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#surround text')).toHaveText('SCHEMATIC / NIGHT');
+  await expect(page.locator('.map-key')).toContainText('Karlsruhe / Night');
   await dayMode.click();
-  await expect(page.locator('#surround text')).toHaveText('SCHEMATIC / DAY');
+  await expect(page.locator('.map-key')).toContainText('Karlsruhe / Day');
   expect(errors).toEqual([]);
+});
+
+test('renders local Karlsruhe layers and readable credits outside the window', async ({ page }) => {
+  const external: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).hostname !== '127.0.0.1') external.push(request.url());
+  });
+  for (const width of [320, 390, 621, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const map = page.locator('#surround');
+    await expect.poll(() => map.evaluate((svg) => {
+      const layers = svg.querySelectorAll('use');
+      return layers.length > 0 && Array.from(layers).every((layer) => layer.getBBox().width > 0);
+    })).toBe(true);
+    const wood = map.locator('use[href$="#wood"]');
+    const day = await wood.evaluate((layer) => getComputedStyle(layer).fill);
+    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await expect(wood).not.toHaveCSS('fill', day);
+    if (width <= 620) await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const credits = page.locator('.credits');
+    await expect(credits.getByRole('link', { name: /OpenStreetMap/ })).toBeInViewport();
+    const box = (await credits.boundingBox())!;
+    const win = (await page.locator('.win').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y >= win.y + win.height || box.y + box.height <= win.y).toBe(true);
+  }
+  expect(external).toEqual([]);
 });
 
 test('dials intersect archive filters without changing the channel feed', async ({ browser }) => {

@@ -78,14 +78,6 @@ button:disabled {
 .glass :focus-visible {
   outline-color: var(--yellow);
 }
-#surround {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  pointer-events: none;
-}
 .status {
   position: sticky;
   top: 0;
@@ -844,7 +836,7 @@ footer {
 @media (max-width: 620px) {
   .win {
     width: 100%;
-    margin: 0 auto 20px;
+    margin: 0 auto 152px;
     border-inline: 0;
   }
   .status {

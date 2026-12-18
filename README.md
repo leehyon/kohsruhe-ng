@@ -24,3 +24,9 @@ npm run dev
 - YEAR 预留 2022–2026 年，并包含档案中其他已核实的年份；无日期的演示条目仅在 `ALL` 下显示。整年没有文章时显示缓慢漂移的旅行者号探测器与 `NO SIGNAL · 年份`，开启减少动态效果时画面静止。仅因主题或关键词无匹配时显示普通搜索提示。
 - 搜索匹配公开静态样例的频道名（含中文别名）、标题与摘要。Moments 只出现在时间线，不进入 CRT 档案或搜索。
 - 没有接入 Memos、AI、D1/R2 或其他动态服务。后续边界见[设计决策记录](docs/decisions/kohsruhe-decision-records.md)。
+
+## 外层地图
+
+[协会](https://www.freunde-hska.org/)与 [DOMUS7 公寓官网](https://www.domus7.org/wohnheim)确认街区位于 Karlsruhe 的 Willy-Andreas-Allee 一带。背景只展示街区，不标记住址；桌面可见两侧地图，手机可在页脚下方查看。五城 TRACE 是独立图层。
+
+[本地矢量图](public/karlsruhe.svg)使用 [OpenFreeMap](https://openfreemap.org/) 提供的 [© OpenMapTiles](https://openmaptiles.org/) 矢量切片，地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。来源为 `20261214_190122_pt` 版 [西片](https://tiles.openfreemap.org/planet/20261214_190122_pt/14/8573/5625.pbf)和[东片](https://tiles.openfreemap.org/planet/20261214_190122_pt/14/8574/5625.pbf)。将道路、电车轨道、建筑、绿地与水体裁切到东经 8.3800–8.4055、北纬 49.0100–49.0220，按街区中纬度投影至整米，省略细小轮廓，叠加 0.0025° 经纬网。构建与浏览均不请求地图服务。
