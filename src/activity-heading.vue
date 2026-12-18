@@ -1,168 +1,268 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watchEffect } from 'vue';
+// Adapted from pseudoyuOS MachineHome.vue. See public/pseudoyuOS-LICENSE.txt.
+import { onMounted, onUnmounted, ref } from 'vue';
 
 const ACTIVITIES = [
-  ['going to bed early', 'doomscrolling.'],
-  ['running', 'playing video games.'],
-  ['writing code', 'reviewing AI-generated code.'],
-  ['reading books', 'asking AI to read them.'],
-  ['learning new things', 'installing new tools.'],
-  ['touching grass', 'touching keycaps.'],
-  ['fixing bugs', 'creating new ones.'],
-  ['being productive', 'customizing the terminal.'],
-  ['living in the future', 'debugging the present.'],
+  ['going to bed early', 'doomscrolling'],
+  ['running', 'playing video games'],
+  ['writing code', 'reviewing AI-generated code'],
+  ['reading books', 'asking AI to read them'],
+  ['learning new things', 'installing new tools'],
+  ['touching grass', 'touching keycaps'],
+  ['fixing bugs', 'creating new ones'],
+  ['being productive', 'customizing the terminal'],
+  ['living in the future', 'debugging the present'],
 ] as const;
-const ROTATION_INTERVAL = 6500;
+const GLYPHS = '#%&/<>=+*01';
 
-const heading = ref<HTMLHeadingElement>();
+const button = ref<HTMLButtonElement>();
 const active = ref(0);
 const ready = ref(false);
 const turned = ref(false);
-const paused = ref(false);
-const reducedMotion = ref(false);
-const visible = ref(false);
-const foreground = ref(false);
-const hovered = ref(false);
-const focused = ref(false);
+const struck = ref(false);
+const decoding = ref(false);
+const shown = ref<string[]>([]);
+let visible = false;
 let motion: MediaQueryList | undefined;
 let observer: IntersectionObserver | undefined;
+let rotation: number;
+let strikeTimer: number;
+let decodeTimer: number;
+
+function clearSequence() {
+  window.clearTimeout(strikeTimer);
+  window.clearInterval(decodeTimer);
+  decoding.value = false;
+  shown.value = [];
+}
+
+function decode() {
+  const text = ACTIVITIES[active.value][1];
+  let step = 0;
+  decodeTimer = window.setInterval(() => {
+    const resolved = Math.floor(text.length * ++step / 12);
+    const noise = text.slice(resolved).replace(/\S/g, () =>
+      GLYPHS[Math.floor(Math.random() * GLYPHS.length)],
+    );
+    shown.value = (text.slice(0, resolved) + noise).split(' ');
+    if (step === 12) clearSequence();
+  }, 34);
+}
+
+function startSequence() {
+  clearSequence();
+  struck.value = Boolean(motion?.matches);
+  if (struck.value) return;
+
+  decoding.value = turned.value;
+  strikeTimer = window.setTimeout(() => {
+    struck.value = true;
+    if (turned.value) strikeTimer = window.setTimeout(decode, 420);
+  }, turned.value ? 380 : 900);
+}
 
 function nextActivity() {
   active.value = (active.value + 1) % ACTIVITIES.length;
   turned.value = true;
+  startSequence();
 }
 
 function syncMotion() {
-  reducedMotion.value = motion?.matches ?? false;
+  clearSequence();
+  turned.value = false;
+  struck.value = true;
 }
-
-function syncVisibility() {
-  foreground.value = !document.hidden;
-}
-
-function setHovered(event: PointerEvent, value: boolean) {
-  if (event.pointerType === 'mouse') hovered.value = value;
-}
-
-watchEffect((cleanup) => {
-  if (!ready.value || reducedMotion.value || paused.value || !visible.value ||
-    !foreground.value || hovered.value || focused.value) return;
-
-  const timer = window.setInterval(nextActivity, ROTATION_INTERVAL);
-  cleanup(() => window.clearInterval(timer));
-});
 
 onMounted(() => {
   motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  syncMotion();
-  syncVisibility();
   motion.addEventListener('change', syncMotion);
-  document.addEventListener('visibilitychange', syncVisibility);
-  observer = new IntersectionObserver(([entry]) => { visible.value = entry.isIntersecting; });
-  if (heading.value) observer.observe(heading.value);
+  observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+  if (button.value) observer.observe(button.value);
   ready.value = true;
+  startSequence();
+  rotation = window.setInterval(() => {
+    if (!visible || document.hidden || motion?.matches) return;
+    if (!button.value?.matches(':hover, :focus')) nextActivity();
+  }, 5200);
 });
 
 onUnmounted(() => {
+  clearSequence();
+  window.clearInterval(rotation);
   observer?.disconnect();
   motion?.removeEventListener('change', syncMotion);
-  document.removeEventListener('visibilitychange', syncVisibility);
 });
 </script>
 
 <template>
-  <h1 ref="heading" class="activity-heading">
-    Leehyon, in Putuo, Shanghai, is
+  <h1 class="activity-heading">
+    Leehyon, in <span class="location">Putuo, Shanghai</span>, is
     <button
+      ref="button"
       class="activity-next"
       type="button"
+      :aria-label="`${ACTIVITIES[active][0]} ${ACTIVITIES[active][1]}.`"
       aria-description="Show next activity"
-      :class="{ turned }"
       :disabled="!ready"
       @click="nextActivity"
-      @focus="focused = true"
-      @blur="focused = false"
-      @pointerenter="setHovered($event, true)"
-      @pointerleave="setHovered($event, false)"
     >
       <span
         v-for="([before, after], index) in ACTIVITIES"
         :key="before"
         class="activity-pair"
+        :class="{ turned: turned && active === index, struck: struck && active === index }"
         :aria-hidden="index !== active ? true : undefined"
-      ><s>{{ before }}</s>{{ ' ' }}<span class="activity-correction">{{ after }}</span></span>
+      ><s>{{ before }}</s>{{ ' ' }}<template
+        v-for="(word, i) in after.split(' ')" :key="i"
+      >{{ i ? ' ' : '' }}<span
+        class="activity-correction"
+        :class="{ decoding: decoding && active === index }"
+      >{{ word }}<span
+        v-if="decoding && active === index" class="noise" aria-hidden="true"
+      >{{ shown[i] }}</span></span></template>.</span>
     </button>
   </h1>
-  <button
-    type="button"
-    class="activity-toggle"
-    :class="{ available: ready && !reducedMotion }"
-    @click="paused = !paused"
-  >{{ paused ? 'Resume rotation' : 'Pause rotation' }}</button>
 </template>
 
 <style scoped>
 .activity-heading {
-  margin: 0;
-  font: 600 clamp(32px, 3.15vw, 40px)/1.1 "Segoe UI", system-ui, sans-serif;
-  letter-spacing: -0.025em;
+  margin: 8px 0 0;
+  font: 600 40px/44px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  container-type: inline-size;
 }
 .activity-next {
   display: grid;
   width: 100%;
-  margin-top: 6px;
-  font-size: clamp(24px, 2.35vw, 30px);
-  line-height: 1.35;
+  padding-block: 0.1em;
+  font: inherit;
+  font-size: min(1em, 10cqi);
   letter-spacing: inherit;
   text-align: left;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* Inactive lines reserve their wrapped height without entering the accessibility tree. */
 .activity-pair {
   grid-area: 1 / 1;
+  place-self: start;
+  max-width: 100%;
+  min-width: 0;
+  width: fit-content;
+  cursor: pointer;
 }
 .activity-pair[aria-hidden="true"] {
   visibility: hidden;
 }
-.activity-pair s {
+.location,
+.activity-pair {
+  transition: background-color 120ms;
+}
+.location,
+.activity-correction {
+  text-decoration: underline 2px var(--rule);
+  text-underline-offset: 0.14em;
+}
+.location:hover,
+.activity-pair:hover {
+  background: var(--yellow);
+  color: #0a0a0a;
+}
+.activity-pair s,
+.activity-correction {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.activity-next:enabled s {
+  text-decoration: none;
+}
+.struck s {
   color: var(--muted);
-  text-decoration-thickness: 2px;
 }
-.activity-next:enabled .activity-correction,
-.activity-toggle {
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.16em;
+.struck:hover s {
+  color: #59554d;
 }
-.activity-next:hover .activity-correction,
-.activity-toggle:hover {
-  text-decoration-color: currentColor;
+s::before,
+s::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
 }
-.activity-toggle {
-  align-self: flex-start;
-  min-height: 30px;
-  margin-top: 4px;
-  color: var(--muted);
-  font: 12px/1.4 var(--mono);
-  visibility: hidden;
+s::before {
+  inset: -0.04em -0.1em;
+  border: 2px solid var(--yellow);
+  opacity: 0;
 }
-.activity-toggle.available {
-  visibility: visible;
+s::after {
+  inset: calc(50% - 0.04em) -0.06em auto;
+  height: 0.13em;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.struck s::after {
+  transform: scaleX(1);
+}
+/* Each word wraps independently; only the temporary glyph layer is constrained. */
+.decoding {
+  color: transparent;
+}
+.noise {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.activity-pair:hover .noise {
+  color: #0a0a0a;
+}
+@media (max-width: 720px) {
+  .activity-heading {
+    font-size: 28px;
+    line-height: 32px;
+  }
+  .location,
+  .activity-correction {
+    text-underline-offset: 4px;
+  }
+}
+@media (pointer: coarse) {
+  .activity-pair {
+    position: relative;
+  }
+  .activity-pair::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .turned .activity-pair:not([aria-hidden]) s {
-    animation: mark-correction 150ms ease-out 160ms both;
+  .struck s {
+    transition: color 120ms 300ms;
   }
-  .turned .activity-pair:not([aria-hidden]) .activity-correction {
-    animation: reveal-correction 220ms ease-out 210ms both;
+  .struck s::before {
+    animation: lock 620ms steps(1) both;
   }
-  @keyframes mark-correction {
-    from { text-decoration-color: transparent; }
-    to { text-decoration-color: currentColor; }
+  .struck s::after {
+    transition: transform 220ms steps(5, end) 110ms;
   }
-  @keyframes reveal-correction {
-    from { opacity: 0; }
-    to { opacity: 1; }
+  .turned {
+    animation: flash 240ms steps(1);
+  }
+  @keyframes lock {
+    0% { opacity: 1; inset: -0.22em -0.3em; }
+    18% { inset: -0.04em -0.1em; }
+    72% { opacity: 1; }
+    73%, 100% { opacity: 0; }
+  }
+  @keyframes flash {
+    0% { opacity: 0; }
+    30% { opacity: 1; }
+    50% { opacity: 0.2; }
+    65%, 100% { opacity: 1; }
   }
 }
 </style>

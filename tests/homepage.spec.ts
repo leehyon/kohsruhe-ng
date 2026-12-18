@@ -57,9 +57,10 @@ test('cycles all nine activities without moving TRACE or the CRT', async ({ page
         const range = document.createRange();
         range.selectNodeContents(pair);
         const box = button.getBoundingClientRect();
-        return Array.from(range.getClientRects()).every(({ left, right, bottom }) =>
-          left >= box.left - 1 && right <= box.right + 1 && bottom <= box.bottom + 1,
-        );
+        return button.scrollHeight <= button.clientHeight &&
+          Array.from(range.getClientRects()).every(({ left, right }) =>
+            left >= box.left - 1 && right <= box.right + 1,
+          );
       }), `${width}px: ${line}`).toBe(true);
       expect(await trace.boundingBox()).toEqual(traceBounds);
       expect(await crt.boundingBox()).toEqual(crtBounds);
@@ -70,29 +71,65 @@ test('cycles all nine activities without moving TRACE or the CRT', async ({ page
   }
 });
 
-test('rotates automatically, pauses on request and respects reduced motion', async ({ page }) => {
+test('locks, strikes and decodes the latest activity even after rapid clicks', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   await page.goto('/');
-  const next = page.getByRole('heading', { level: 1 }).getByRole('button');
-  const pause = page.getByRole('button', { name: 'Pause rotation' });
-  await expect(pause).toBeVisible();
-  await expect(next).toHaveAccessibleName('going to bed early doomscrolling.');
-  await page.clock.runFor(6800);
-  await expect(next).toHaveAccessibleName('running playing video games.');
-  await pause.click();
-  await page.clock.fastForward(14000);
-  await expect(next).toHaveAccessibleName('running playing video games.');
-  await page.getByRole('button', { name: 'Resume rotation' }).click();
-  await page.clock.fastForward(7000);
-  await expect(next).toHaveAccessibleName('writing code reviewing AI-generated code.');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(pause).toHaveCount(0);
-  await page.clock.fastForward(14000);
-  await expect(next).toHaveAccessibleName('writing code reviewing AI-generated code.');
+  const next = page.locator('.activity-next');
+  const pair = next.locator('.activity-pair:visible');
+  await expect(next).toBeEnabled();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 100)));
+  await expect(pair).not.toHaveClass(/struck/);
+  await page.clock.runFor(900);
+  await expect(pair).toHaveClass(/struck/);
+  await expect(pair.locator('.noise')).toHaveCount(0);
   await next.click();
-  await expect(next).toHaveAccessibleName('reading books asking AI to read them.');
-  await expect(next.locator('.activity-correction:visible')).toHaveCSS('animation-name', 'none');
+  await page.clock.runFor(850);
+  await expect(pair.locator('.noise').first()).toHaveText(/^p[#%&/<>=+*01]+$/);
+  await next.click();
+  await expect(next).toHaveAccessibleName('writing code reviewing AI-generated code.');
+  await page.clock.runFor(379);
+  await expect(pair).not.toHaveClass(/struck/);
+  await page.clock.runFor(1);
+  await expect(pair).toHaveClass(/struck/);
+  await page.clock.runFor(420 + 33);
+  await expect(pair.locator('.noise').first()).toBeEmpty();
+  await page.clock.runFor(1);
+  await expect(pair.locator('.noise').first()).toHaveText(/^re[#%&/<>=+*01]+$/);
+  await page.clock.runFor(11 * 34);
+  await expect(pair.locator('.noise')).toHaveCount(0);
+  await expect(pair).toHaveText('writing code reviewing AI-generated code.');
+});
+
+test('pauses rotation on hover, focus, offscreen and reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await page.goto('/');
+  const next = page.locator('.activity-next');
+  await next.hover();
+  await page.clock.fastForward(5300);
+  await expect(next).toHaveAccessibleName('going to bed early doomscrolling.');
+  await next.focus();
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(5300);
+  await expect(next).toHaveAccessibleName('going to bed early doomscrolling.');
+  await next.blur();
+  await page.clock.fastForward(5300);
+  await expect(next).toHaveAccessibleName('running playing video games.');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(next).not.toBeInViewport();
+  await page.clock.fastForward(5300);
+  await expect(next).toHaveAccessibleName('running playing video games.');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(next).toBeInViewport();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(next.locator('.noise')).toHaveCount(0);
+  await page.clock.fastForward(14000);
+  await expect(next).toHaveAccessibleName('running playing video games.');
+  await next.click();
+  await expect(next).toHaveAccessibleName('writing code reviewing AI-generated code.');
+  await expect(next.locator('.activity-pair:visible')).toHaveCSS('animation-name', 'none');
+  await expect(next.locator('.noise')).toHaveCount(0);
 });
 
 test('synchronizes channels, power and theme after hydration', async ({ page }) => {
