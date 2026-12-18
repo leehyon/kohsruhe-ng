@@ -8,17 +8,30 @@ import places from './footprints.json';
 const props = defineProps<{ night: boolean; channel: number }>();
 const style = computed(() => `amap://styles/${props.night ? 'dark' : 'grey'}`);
 const thisYear = new Date().getFullYear();
-const years = ['All', String(thisYear), String(thisYear - 1), String(thisYear - 2), 'Earlier'];
-const year = ref('All');
+const recordedYears = new Set(places.flatMap(({ visits }) =>
+  visits.map(({ date }) => Number(date.slice(0, 4))),
+));
+const years = [
+  { label: 'All', value: null },
+  { label: 'This year', value: thisYear },
+  { label: 'Last year', value: thisYear - 1 },
+  ...[...recordedYears]
+    .filter((value) => value < thisYear - 1)
+    .sort((a, b) => b - a)
+    .map((value) => ({ label: String(value), value })),
+];
+const year = ref<number | null>(null);
 
-function matchesYear(date: string) {
-  const visited = Number(date.slice(0, 4));
-  if (year.value === 'Earlier') return visited <= thisYear - 3;
-  return year.value === 'All' || visited === Number(year.value);
+function revealYear(event: Event) {
+  if (event.target instanceof HTMLButtonElement) {
+    event.target.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
 }
 
 const visible = computed(() => places.flatMap((place, index) => {
-  const visits = place.visits.filter(({ date }) => matchesYear(date));
+  const visits = place.visits.filter(({ date }) =>
+    year.value === null || Number(date.slice(0, 4)) === year.value,
+  );
   return visits.length ? [{ ...place, visits, index }] : [];
 }));
 const state = ref<'disabled' | 'loading' | 'ready' | 'failed'>(mapKey ? 'loading' : 'disabled');
@@ -159,11 +172,12 @@ onBeforeUnmount(() => {
   <ChannelHeading :channel="channel">
     {{ visible.length }} {{ visible.length === 1 ? 'place' : 'places' }}
   </ChannelHeading>
-  <div class="years" role="group" aria-label="Visit year">
+  <div class="years" role="group" aria-label="Visit year" @focusin="revealYear" @click="revealYear">
     <button
-      v-for="option in years" :key="option" type="button"
-      :aria-pressed="option === year" @click="year = option"
-    >{{ option }}</button>
+      v-for="option in years" :key="option.label" type="button"
+      :title="option.value?.toString()" :aria-pressed="option.value === year"
+      @click="year = option.value"
+    >{{ option.label }}</button>
   </div>
   <div ref="panel" class="atlas" role="region" aria-label="Travel map" @keydown.esc="closeVisit">
     <div v-if="state === 'loading' || state === 'ready'" ref="canvas" class="canvas"></div>
@@ -172,14 +186,14 @@ onBeforeUnmount(() => {
         <button type="button" aria-label="Zoom in" @click="map?.zoomIn()">+</button>
         <button type="button" aria-label="Zoom out" @click="map?.zoomOut()">−</button>
         <button type="button" :disabled="!visible.length" @click="fit()">
-          {{ year === 'All' ? 'Fit all' : year === 'Earlier' ? 'Fit range' : 'Fit year' }}
+          {{ year === null ? 'Fit all' : 'Fit year' }}
         </button>
         <button v-if="canExpand" type="button" @click="expand">
           {{ fullscreen ? 'Exit' : 'Fullscreen' }}
         </button>
       </div>
       <div v-if="!visible.length" role="status">
-        {{ year === 'Earlier' ? 'No earlier visits.' : `No visits in ${year}.` }}
+        {{ year === null ? 'No visits.' : `No visits in ${year}.` }}
       </div>
       <div v-else-if="expandError" role="status">Fullscreen unavailable.</div>
       <div v-if="selected" class="visit" role="dialog" aria-labelledby="destination">
@@ -205,6 +219,10 @@ onBeforeUnmount(() => {
 .years {
   font: 0.8125rem/1.4 var(--mono);
   display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 6px;
+  padding-right: 1px;
   margin: 16px 0;
 }
 .years button {
@@ -246,22 +264,6 @@ onBeforeUnmount(() => {
   .years button {
     flex: 1 0 auto;
     min-height: 44px;
-  }
-  @media (max-width: 420px) {
-    .years {
-      display: grid;
-      grid-template-columns: .85fr repeat(3, 1fr) 1.35fr;
-      font-size: min(.8125rem, 4vw);
-    }
-    .years button {
-      min-width: 0;
-      padding-inline: 7px 3px;
-    }
-    .years button[aria-pressed="true"]::before {
-      left: 2px;
-      width: 5px;
-      height: 5px;
-    }
   }
 }
 .atlas {
