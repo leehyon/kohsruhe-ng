@@ -373,12 +373,14 @@ onUnmounted(() => {
               <span class="meta">Moments · Preview</span><p lang="zh-CN">{{ moment }}</p>
             </div>
           </section>
+          <section v-else-if="channelName === 'Footprints'" class="band">
+            <Footprints :night="night" :channel="formatNumber(channel)" />
+          </section>
           <section v-else class="band">
             <div class="section-head">
-              <h2>{{ channelName }}</h2><span v-if="channelName !== 'Footprints'" class="meta">PREVIEW</span>
+              <h2>{{ channelName }}</h2><span class="meta">PREVIEW</span>
             </div>
-            <Footprints v-if="channelName === 'Footprints'" :night="night" />
-            <ArchiveFeed v-else :posts="channelPosts" @open="openPost" />
+            <ArchiveFeed :posts="channelPosts" @open="openPost" />
           </section>
         </div>
       </main>

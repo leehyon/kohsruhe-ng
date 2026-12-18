@@ -27,7 +27,9 @@ npm run dev
 
 ## Footprints
 
-进入 Footprints 频道才加载[公开足迹](src/footprints.json)。来源为[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。栏目正文仅显示一张地图，点选标记展开图内浮层，查看每次到访的日期和原文备注。可用关闭按钮或 Esc 收起浮层，Fit all 恢复全图。
+进入 Footprints 频道才加载[公开足迹](src/footprints.json)。来源为[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。
+
+表头默认选择 `All`。`This year` 和 `Last year` 按访客本地日历年计算，其余有记录的年份倒序排列。切换年份会关闭浮层、更新地点数并调整地图范围。点选标记只显示所选年份的到访日期和原文备注，关闭按钮或 Esc 可收起浮层。`Fit year` 恢复当年视野，`All` 恢复所有年份和点位。未配置地图时仍可切换表头查看地点数。
 
 启用交互地图需要同时准备以下两项：
 

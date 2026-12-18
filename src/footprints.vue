@@ -4,8 +4,25 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { loadAMap, mapKey, type TravelMap } from './amap';
 import places from './footprints.json';
 
-const props = defineProps<{ night: boolean }>();
+const props = defineProps<{ night: boolean; channel: string }>();
 const style = computed(() => `amap://styles/${props.night ? 'dark' : 'grey'}`);
+const thisYear = new Date().getFullYear();
+const recorded = new Set(places.flatMap(({ visits }) => visits.map(({ date }) => Number(date.slice(0, 4)))));
+const years = [
+  { label: 'All', value: null },
+  { label: 'This year', value: thisYear },
+  { label: 'Last year', value: thisYear - 1 },
+  ...[...recorded].filter((year) => year < thisYear - 1).sort((a, b) => b - a)
+    .map((year) => ({ label: String(year), value: year })),
+];
+const year = ref<number | null>(null);
+const visible = computed(() => {
+  const prefix = year.value === null ? '' : `${year.value}-`;
+  return places.flatMap((place, index) => {
+    const visits = place.visits.filter(({ date }) => date.startsWith(prefix));
+    return visits.length ? [{ ...place, visits, index }] : [];
+  });
+});
 const state = ref<'disabled' | 'loading' | 'ready' | 'failed'>(mapKey ? 'loading' : 'disabled');
 const canvas = ref<HTMLElement>();
 const panel = ref<HTMLElement>();
@@ -18,9 +35,11 @@ let map: TravelMap | undefined;
 let timeout: number | undefined;
 let disposed = false;
 let fit: () => void;
+let updateMarkers: (() => void) | undefined;
 let deselect: (() => void) | undefined;
 
 watch(style, (value) => map?.setMapStyle(value));
+watch(year, () => updateMarkers?.());
 
 function closeVisit() {
   deselect?.();
@@ -30,6 +49,7 @@ function closeVisit() {
 
 function disposeMap() {
   clearTimeout(timeout);
+  updateMarkers = undefined;
   closeVisit();
   map?.destroy();
   map = undefined;
@@ -67,7 +87,7 @@ onMounted(async () => {
     map = new sdk.Map(canvas.value, {
       viewMode: '2D', mapStyle: style.value, resizeEnable: true,
     });
-    const markers = places.map((place) => {
+    const markers = places.map((place, index) => {
       const pin = document.createElement('button');
       pin.type = 'button';
       pin.className = 'pin';
@@ -77,9 +97,10 @@ onMounted(async () => {
         position: [place.lng, place.lat], anchor: 'center', content: pin, title: place.name,
       });
       function openVisit() {
-        if (state.value !== 'ready') return;
+        const current = visible.value.find((entry) => entry.index === index);
+        if (!current || state.value !== 'ready') return;
         closeVisit();
-        selected.value = place;
+        selected.value = current;
         pin.classList.add('chosen');
         marker.setTop(true);
         map?.setCenter([place.lng, place.lat]);
@@ -99,9 +120,22 @@ onMounted(async () => {
       });
       return marker;
     });
+    let active: typeof markers = [];
     fit = () => {
       closeVisit();
-      map?.setFitView(markers, true, [72, 32, 60, 32]);
+      if (active.length === 1) {
+        const { lng, lat } = visible.value[0];
+        map?.setZoomAndCenter(10, [lng, lat]);
+      } else if (active.length) {
+        map?.setFitView(active, true, [72, 32, 60, 32]);
+      }
+    };
+    updateMarkers = () => {
+      closeVisit();
+      if (active.length) map?.remove(active);
+      active = visible.value.map(({ index }) => markers[index]);
+      if (active.length) map?.add(active);
+      fit();
     };
     timeout = window.setTimeout(unavailable, 15000);
     map.on('error', unavailable);
@@ -110,8 +144,7 @@ onMounted(async () => {
       clearTimeout(timeout);
       state.value = 'ready';
     });
-    map.add(markers);
-    fit();
+    updateMarkers();
   } catch {
     unavailable();
   }
@@ -125,18 +158,36 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <div class="section-head">
+    <span class="number">{{ channel }}</span>
+    <h2>Footprints</h2>
+    <span class="scale" aria-hidden="true"></span>
+    <span class="count" aria-live="polite">
+      {{ visible.length }} {{ visible.length === 1 ? 'place' : 'places' }}
+    </span>
+  </div>
+  <div class="years" role="group" aria-label="Visit year">
+    <button
+      v-for="option in years" :key="option.label" type="button"
+      :aria-pressed="option.value === year" :title="option.value?.toString()"
+      @click="year = option.value"
+    >{{ option.label }}</button>
+  </div>
   <div ref="panel" class="atlas" role="region" aria-label="Travel map" @keydown.esc="closeVisit">
     <div v-if="state === 'loading' || state === 'ready'" ref="canvas" class="canvas"></div>
     <template v-if="state === 'ready'">
       <div class="tools">
         <button type="button" aria-label="Zoom in" @click="map?.zoomIn()">+</button>
         <button type="button" aria-label="Zoom out" @click="map?.zoomOut()">−</button>
-        <button type="button" @click="fit()">Fit all</button>
+        <button type="button" :disabled="!visible.length" @click="fit()">
+          {{ year === null ? 'Fit all' : 'Fit year' }}
+        </button>
         <button v-if="canExpand" type="button" @click="expand">
           {{ fullscreen ? 'Exit' : 'Fullscreen' }}
         </button>
       </div>
-      <div v-if="expandError" role="status">Fullscreen unavailable.</div>
+      <div v-if="!visible.length" role="status">No visits in {{ year }}.</div>
+      <div v-else-if="expandError" role="status">Fullscreen unavailable.</div>
       <div v-if="selected" class="visit" role="dialog" aria-labelledby="destination">
         <header>
           <h3 id="destination" lang="zh-CN">{{ selected.name }}</h3>
@@ -157,6 +208,76 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.number, .count, .years {
+  font: 13px/1.4 var(--mono);
+}
+.number {
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+}
+.scale {
+  flex: 1;
+  height: 8px;
+  align-self: center;
+  border-bottom: 1px solid var(--rule);
+  background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 16px);
+}
+.count {
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.count::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 2px 0;
+  background: var(--ink);
+}
+.years {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 17px 0 16px 1px;
+}
+.years button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 35px;
+  min-width: 58px;
+  margin: -1px 0 0 -1px;
+  padding: 0 13px;
+  border: 1px solid var(--ink);
+  background: linear-gradient(var(--well), var(--shell));
+  box-shadow: inset 1px 1px var(--light), inset -1px -1px var(--rule);
+}
+.years button[aria-pressed="true"] {
+  background: var(--shell);
+  box-shadow: inset 1px 1px var(--rivet), inset -1px -1px var(--light);
+  font-weight: bold;
+}
+.years button[aria-pressed="true"]::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  width: 6px;
+  height: 6px;
+  background: var(--yellow);
+  border: 1px solid #19191d;
+}
+.years button:hover, .years button:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+  outline-offset: -4px;
+}
+@media (max-width: 1100px) {
+  .years button {
+    flex: 1 0 auto;
+    min-height: 44px;
+  }
+}
 .atlas {
   position: relative;
   isolation: isolate;
@@ -193,7 +314,7 @@ button {
   min-height: 42px;
   padding: 0 10px;
 }
-button + button {
+.tools button + button {
   border-left: 1px solid var(--rule);
 }
 button:hover, button:focus-visible {

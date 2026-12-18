@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createServer } from 'vite';
 
-test('Footprints shows only the map and an inline status without the SDK', async ({ browser }) => {
+test('Footprints year controls work without the SDK on narrow screens', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 320, height: 844 }, hasTouch: true });
   try {
     let requests = 0;
@@ -9,6 +9,7 @@ test('Footprints shows only the map and an inline status without the SDK', async
       requests++;
       return route.abort();
     });
+    await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto('/');
     expect(requests).toBe(0);
     await page.getByRole('navigation', { name: 'Channel shortcuts' })
@@ -16,8 +17,20 @@ test('Footprints shows only the map and an inline status without the SDK', async
     const records = page.locator('#records');
     const map = records.getByRole('region', { name: 'Travel map' });
     await expect(map.getByRole('status')).toHaveText(/Map not configured|Map failed to load/);
-    await expect(records).toHaveText(/^FootprintsMap (not configured|failed to load)\.$/);
-    await expect(records.locator('input, button, article, .feed')).toHaveCount(0);
+    const years = records.getByRole('group', { name: 'Visit year' });
+    await expect(years.getByRole('button')).toHaveText([
+      'All', 'This year', 'Last year', '2024', '2023', '2021', '2020', '2019',
+      '2018', '2017', '2016', '2015', '2014', '2013', '2012', '2011',
+    ]);
+    await expect(years.getByRole('button', { pressed: true })).toHaveText('All');
+    await years.getByText('This year').tap();
+    await expect(records.locator('.count')).toHaveText('30 places');
+    await years.getByText('Last year').tap();
+    await expect(records.locator('.count')).toHaveText('10 places');
+    await years.getByText('2011').tap();
+    await expect(records.locator('.count')).toHaveText('4 places');
+    await expect(map.getByRole('status')).toBeVisible();
+    await expect(records.locator('input, article, .feed, .places')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
     await page.close();
@@ -47,9 +60,11 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
               }
               setMapStyle(style) { this.el.dataset.style = style; }
               add(markers) { markers.forEach(m => this.el.append(m.content)); }
+              remove(markers) { markers.forEach(m => m.content.remove()); }
               on(type, fn) { if (type === 'complete') setTimeout(fn, 0); }
               setFitView(markers) { this.el.dataset.view = String(markers.length); }
               setCenter(center) { this.el.dataset.view = center.join(','); }
+              setZoomAndCenter(zoom, center) { this.el.dataset.view = zoom + ':' + center; }
               destroy() { document.body.dataset.destroyed = 'yes'; }
             },
             Marker: class {
@@ -62,6 +77,7 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
       });
     });
     const origin = server.resolvedUrls!.local[0];
+    await page.clock.setFixedTime(new Date('2028-06-15T12:00:00Z'));
     await page.goto(origin);
     const open = page.locator('#desktop').getByRole('button', { name: 'Footprints' });
     await expect(open).toBeVisible();
@@ -69,7 +85,7 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await open.click();
     const map = page.getByRole('region', { name: 'Travel map' });
     await expect(map.getByRole('status')).toHaveText('Map failed to load.');
-    await expect(page.locator('#records button')).toHaveCount(0);
+    await expect(map.getByRole('button')).toHaveCount(0);
     const home = page.getByRole('button', { name: 'Kohsruhe home' });
     await home.click();
     await open.click();
@@ -85,6 +101,28 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await expect(popup.locator('time')).toHaveText(['2015-03-26', '2023-08-16']);
     await expect(popup).toContainText('考德福');
     await expect(pin).toHaveClass(/chosen/);
+    const years = page.getByRole('group', { name: 'Visit year' });
+    await years.getByText('2023').click();
+    await expect(popup).toHaveCount(0);
+    await expect(canvas.locator('.pin')).toHaveCount(8);
+    await expect(canvas).toHaveAttribute('data-view', '8');
+    await pin.click();
+    await expect(popup.locator('time')).toHaveText(['2023-08-16']);
+    await expect(popup).not.toContainText('考德福');
+    await map.getByRole('button', { name: 'Fit year' }).click();
+    await expect(canvas).toHaveAttribute('data-view', '8');
+    await years.getByText('2015').press('Enter');
+    await pin.click();
+    await expect(popup.locator('time')).toHaveText(['2015-03-26']);
+    await expect(popup).toContainText('考德福');
+    await years.getByText('This year').click();
+    await expect(map.getByRole('status')).toHaveText('No visits in 2028.');
+    await expect(canvas.locator('.pin')).toHaveCount(0);
+    await expect(map.getByRole('button', { name: 'Fit year' })).toBeDisabled();
+    await years.getByText('All').click();
+    await expect(canvas.locator('.pin')).toHaveCount(166);
+    await pin.click();
+    await expect(popup.locator('time')).toHaveCount(2);
     await popup.getByRole('button', { name: 'Close visit' }).click();
     await expect(popup).toHaveCount(0);
     await expect(pin).toBeFocused();
