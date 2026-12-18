@@ -20,9 +20,8 @@
 
 **状态：已决定 · 2026-12-18**
 
-- **决策：** 继续用 Memos 在手机上随手记录；只有用户明确挑选的公开记录才手动发布到 Kohsruhe。Memos 中公开的记录不会自动发布到网站。
+- **决策：** 继续用 Memos 在手机上随手记录。用户在 Memos 中手动给选中的公开记录加上专用发布标签，供 Kohsruhe 的「瞬间」（Moments）展示。仅设为公开或仅添加标签都不足以发布。网站读取规则见 ADR-002。
 - **边界：** 首版不做自动同步，也不新建发布后台。私人 Memos 记录不得进入网站公开构建产物或搜索索引。
-- **待细化：** 手动发布是将选中的内容复制到 Markdown + Git，还是通过 Memos API 手动触发同步，尚未决定。
 
 ## ADR-001 · 使用 Cloudflare Workers + Static Assets
 
@@ -32,3 +31,13 @@
 - **选定方案：** 使用 Cloudflare Workers + Static Assets，从 Workers Free 起步。静态页面和资源直接提供，不经过 Worker 脚本；仅确实需要动态处理的请求走 Worker。
 - **替代与取舍：** Pages + Functions 也能满足基础需求。选择 Workers + Static Assets 是为了统一部署静态与动态部分，并保留未来接入定时任务和其他 Workers 能力的空间。静态生成仍然保留，不因此引入全站 SSR。
 - **影响与退出：** 动态接口不可用时，文章等静态内容应仍可访问。保持静态构建产物与 API 的边界，未来可将静态部分迁到其他托管服务。此决定不包含 D1、R2、鉴权方案、前端框架或 AI 服务；这些待单独讨论，相关费用也不包含在 Workers Free 承诺内。
+
+## ADR-002 · 由 Kohsruhe Worker 在运行时读取 Memos
+
+**状态：已决定 · 2026-12-18**
+
+- **选定方案：** 首版 Moments 直接以 Memos 为数据源，不引入 D1。Kohsruhe Worker 在服务端调用 Memos API `GET /api/memos`，过滤后将记录返回给前端。
+- **发布条件：** Worker 只返回同时满足以下三个条件的记录：顶层记录（`parent == null`）、Memos 可见性为公开（`visibility == "PUBLIC"`）、带有专用发布标签。即使带有标签，回复和非公开记录也不得返回。
+- **凭据：** Bearer token 只存放在 Worker secret 中，仅供 Worker 请求 Memos 时使用，绝不发送到客户端。
+- **可用性：** Memos、托管它的 NAS 或 API 不可用时，最新的瞬间可能暂时不可见；静态文章仍可访问。
+- **待核实与待定：** 需核实当前部署的 Memos 版本及其 API 兼容性。发布标签名、缓存与降级策略、附件图片直链 Memos 还是迁移至 R2，以及朋友（Friends）权限方案均未决定。
