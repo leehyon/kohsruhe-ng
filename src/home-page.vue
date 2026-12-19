@@ -151,7 +151,7 @@ onUnmounted(() => {
 
 <template>
   <div class="site" :class="{ night }">
-    <MapSurround :night="night" />
+    <MapSurround />
     <FollowFrame />
     <header class="status">
       <button
@@ -382,7 +382,7 @@ onUnmounted(() => {
         </div>
       </main>
       <footer>
-        <span>KOHSRUHE / OFFLINE PREVIEW</span><span>Sample posts · Clock shows your local time</span>
+        <span>KOHSRUHE / OFFLINE PREVIEW</span><span>Sample posts · Clock shows your local time</span><span>Map data © OpenStreetMap contributors</span>
       </footer>
     </div>
   </div>

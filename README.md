@@ -36,10 +36,10 @@ npm run dev
 1. 在高德控制台申请 **Web 端（JS API）** Key，限制允许的站点域名。将公开的 JS Key 设为构建环境变量 `VITE_AMAP_KEY`，或在未跟踪的 `.env.local` 中设置，重启开发服务器或重新构建。该值会出现在浏览器中。
 2. 按[高德安全代理文档](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)配置同源 `/_AMapService`：优先将 `/v4/map/styles` 转至 `webapi.amap.com`，其余代理路径转至 `restapi.amap.com`，去掉固定前缀并由服务端追加 `jscode`。安全密钥只存于代理服务端，**不要**放进 `VITE_*`、客户端文件或版本库。静态构建本身不提供代理，本地联调也需通过已配置代理的同源入口访问。
 
-未设置 Key 时不请求 SDK；缺少配置或加载失败时仅在地图内提示。地图采用高德 JS API 2.0 [官方灰色和暗色底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)，不修改高德 Logo 或版权。首页外围区域图和 TRACE 不依赖高德。
+未设置 Key 时不请求 SDK；缺少配置或加载失败时仅在地图内提示。地图采用高德 JS API 2.0 [官方灰色和暗色底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)，不修改高德 Logo 或版权。首页外围地图和 TRACE 不依赖高德。
 
 ## 外层地图
 
-[外围背景](src/map-surround.vue)使用 [Natural Earth 公版数据](https://www.naturalearthdata.com/about/terms-of-use/)绘制 Karlsruhe 周边区域图，不表示街道或住址。桌面左侧和手机页脚下方的圆标指示 Karlsruhe（与五城 TRACE 使用相同城市坐标）。
+[外围背景](src/map-surround.vue)绘制 Karlsruhe 市中心的 OpenStreetMap 街道图：三级道路、水域、铁路与电车线、草地与公园、较大的建筑轮廓，以及少量地名标注；不画摄像头、门牌和小型构筑物。圆标以王宫花园（Schlossgarten）草地西沿为锚点，让王宫建筑整体位于圆标右侧。桌面和手机端的圆标均位于视口正中心，由正文窗口遮挡；经纬度标注固定在地图右下角。
 
-[本地矢量路径](src/karlsruhe-region.ts)来自 Natural Earth 1:10m [水系和湖泊](https://www.naturalearthdata.com/downloads/10m-physical-vectors/)（`rivers_lake_centerlines`、`rivers_europe`、`lakes`，5.0.0）与[行政界线](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/)（`admin_0_boundary_lines_land`、`admin_1_states_provinces_lines`，5.1.0）。以 Karlsruhe 为原点做局部等距圆柱投影后裁切、简化，运行时不请求地图服务。
+[本地矢量路径](public/map/karlsruhe.json)由 [scripts/karlsruhe-map.mjs](scripts/karlsruhe-map.mjs) 手动运行生成：向 Overpass 查询约 4.4×3.2 km 的框（S 48.9991、W 8.3731、N 49.0280、E 8.4334），投影成以框西北角为原点的整米坐标后裁切、简化；建筑面积小于 250 m²、草地小于 300 m² 的不收录。运行时不请求地图服务，只读取同源静态文件。数据 © OpenStreetMap contributors，ODbL，页脚署名。

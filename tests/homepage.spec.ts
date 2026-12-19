@@ -208,13 +208,12 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   await page.getByRole('button', { name: 'Switch to night mode' }).click();
   const dayMode = page.getByRole('button', { name: 'Switch to day mode' });
   await expect(dayMode).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.map-key')).toContainText('Karlsruhe / Night');
   await dayMode.click();
-  await expect(page.locator('.map-key')).toContainText('Karlsruhe / Day');
+  await expect(page.getByRole('button', { name: 'Switch to night mode' })).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 
-test('renders the offline Karlsruhe regional map in both themes', async ({ page }) => {
+test('renders the Karlsruhe street map in both themes', async ({ page }) => {
   const resources: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -226,27 +225,39 @@ test('renders the offline Karlsruhe regional map in both themes', async ({ page 
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     const map = page.locator('#surround');
-    const river = map.locator('.rhine');
-    await expect(river).toBeVisible();
-    const day = await river.evaluate((layer) => getComputedStyle(layer).stroke);
+    const streets = map.locator('.roads.major');
+    await expect(streets).toBeVisible();
+    const day = await streets.evaluate((layer) => getComputedStyle(layer).stroke);
     await page.getByRole('button', { name: 'Switch to night mode' }).click();
-    await expect(river).not.toHaveCSS('stroke', day);
-    await expect(page.locator('.credits')).toHaveCount(0);
-    if (width <= 620) {
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    }
+    await expect(streets).not.toHaveCSS('stroke', day);
+    const coordinates = page.locator('.map-key');
+    await expect(coordinates).toHaveText('49° N 8° E');
+    await expect(coordinates).toBeInViewport({ ratio: 1 });
+    const key = (await coordinates.boundingBox())!;
+    expect(width - key.x - key.width).toBeCloseTo(12, 0);
+    expect(900 - key.y - key.height).toBeCloseTo(12, 0);
+    await expect(page.locator('footer')).toContainText('© OpenStreetMap contributors');
     const marker = map.locator('.karlsruhe');
     await expect(marker).toBeInViewport({ ratio: 1 });
     const city = (await marker.boundingBox())!;
-    const win = (await page.locator('.win').boundingBox())!;
-    if (width <= 620) {
-      expect(city.y).toBeGreaterThanOrEqual(win.y + win.height);
-    } else {
-      expect(city.x + city.width).toBeLessThanOrEqual(win.x);
-      const extent = (await map.locator('svg').boundingBox())!;
-      expect(extent.x).toBeLessThanOrEqual(0);
-      expect(extent.x + extent.width).toBeGreaterThanOrEqual(width);
-    }
+    const lawnEdge = await map.locator('.green').evaluate((path: SVGPathElement) => {
+      const { x, y } = new DOMPoint(1853, 1534).matrixTransform(path.getScreenCTM()!);
+      return { x, y };
+    });
+    expect(city.x + city.width / 2).toBeCloseTo(lawnEdge.x, 1);
+    expect(city.y + city.height / 2).toBeCloseTo(lawnEdge.y, 1);
+    const palace = (await map.getByText('SCHLOSS', { exact: true }).boundingBox())!;
+    expect(palace.x).toBeGreaterThan(city.x + city.width);
+    expect(city.x + city.width / 2).toBeCloseTo(width / 2, 0);
+    expect(city.y + city.height / 2).toBeCloseTo(450, 0);
+    expect(await page.evaluate(() =>
+      Boolean(document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.win')),
+    )).toBe(true);
+    const extent = (await map.locator('svg').boundingBox())!;
+    expect(extent.x).toBeLessThanOrEqual(0);
+    expect(extent.y).toBeLessThanOrEqual(0);
+    expect(extent.x + extent.width).toBeGreaterThanOrEqual(width);
+    expect(extent.y + extent.height).toBeGreaterThanOrEqual(900);
   }
   expect(resources).toEqual([]);
 });
