@@ -957,6 +957,20 @@ footer {
   .glass {
     height: 251px;
   }
+  /* The usual mono fallbacks (DejaVu Sans Mono, Menlo, SF Mono) run about 0.6em
+     per glyph and push the four cells past 320px. Step the bar down so the row
+     keeps inside the viewport whichever face resolves. */
+  .status {
+    gap: 3px;
+    padding-inline: 5px;
+  }
+  .logo,
+  .status .cell {
+    font-size: 11px;
+  }
+  .status .cell {
+    padding-inline: 4px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .needle {

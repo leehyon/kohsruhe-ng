@@ -52,6 +52,9 @@ h2 {
 }
 .scale {
   flex: 1;
+  /* The ruler keeps a floor, so a long count squeezes the text instead of
+     collapsing the line to nothing on a narrow screen with a wide face. */
+  min-width: 16px;
   height: 7px;
   background:
     linear-gradient(var(--ink), var(--ink)) left bottom / min(34px, 100%) 1px no-repeat,
@@ -66,7 +69,8 @@ h2 {
   letter-spacing: .04em;
   text-transform: uppercase;
   color: var(--muted);
-  white-space: nowrap;
+  /* Wraps on its longest word rather than overflowing when the ruler holds its floor. */
+  white-space: normal;
 }
 .count::before {
   content: '';
