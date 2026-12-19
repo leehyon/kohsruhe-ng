@@ -586,7 +586,9 @@ test('global search does not shift or resize the homepage with a classic scrollb
     const page = await browser.newPage({ baseURL, viewport: { width: 1024, height: 640 } });
     await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
     await page.goto('/');
-    await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 16px; }' });
+    // The page hides the native scrollbar (scrollbar-width: none, for the ruler); reset that so the emulated classic
+    // 16px scrollbar this geometry check needs actually appears.
+    await page.addStyleTag({ content: 'html { scrollbar-width: auto !important; scrollbar-color: auto !important; } html::-webkit-scrollbar { width: 16px; display: block; }' });
     const layout = () => page.evaluate(() => {
       const { x, width } = document.querySelector('.win')!.getBoundingClientRect();
       return { x, width };
@@ -716,4 +718,80 @@ test('exposes direct touch navigation without horizontal overflow', async ({ pag
     .getByRole('button', { name: 'Moments' }).click();
   await expect(page.locator('#records')).toBeFocused();
   await expect(page.locator('#records .timeline')).toHaveCount(3);
+});
+
+test('the scroll ruler marks every section and the screen span, and stays in the window margin', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '先记在这里。' }] },
+  }));
+  await page.goto('/');
+  const ruler = page.locator('.ruler');
+  const marks = ruler.locator('.mark');
+  const bracket = ruler.locator('.span');
+  await expect(ruler).toBeVisible();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe('none');
+  await expect(marks).toHaveCount(3);
+  await expect(marks.first()).toHaveClass(/on/);
+
+  // The ruler rides the window's right edge, inside the map margin, and the page scrolls natively
+  const windowBox = (await page.locator('.win').boundingBox())!;
+  const rulerBox = (await ruler.boundingBox())!;
+  expect(rulerBox.x).toBeCloseTo(windowBox.x + windowBox.width - 4, 0);
+  expect(rulerBox.y).toBeGreaterThan(40);
+  expect(rulerBox.y + rulerBox.height).toBeLessThanOrEqual(900);
+  const key = (await page.locator('.map-key').boundingBox())!;
+  expect(rulerBox.y + rulerBox.height).toBeLessThan(key.y);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe('none');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1366);
+
+  // The bracket spans the screen's share of the page; scrolling moves it and lights the last section passed by the
+  // reading line (30% down the screen), the same rule pseudoyuOS uses
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  const spanHeight = parseFloat(await bracket.evaluate((el) => el.style.height));
+  expect(spanHeight).toBeCloseTo(900 / total * rulerBox.height, 0);
+  const travel = (await bracket.boundingBox())!.y;
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => (await bracket.boundingBox())!.y).toBeGreaterThan(travel);
+  const expected = await page.evaluate(() => {
+    const line = window.scrollY + window.innerHeight * 0.3;
+    const tops = [...document.querySelectorAll<HTMLElement>('.hero, #records .band')]
+      .map((section) => section.getBoundingClientRect().top + window.scrollY);
+    return tops.reduce((found, top, index) => (top <= line ? index : found), -1);
+  });
+
+  expect(expected).toBeGreaterThan(0);
+  await expect(marks.nth(expected)).toHaveClass(/on/);
+  await expect(marks.first()).not.toHaveClass(/on/);
+  await expect(ruler.locator('.mark.on')).toHaveCount(1);
+  // Nothing in the window column sits under the ruler's lane
+  expect(await page.evaluate(() => {
+    const lane = document.querySelector('.ruler')!.getBoundingClientRect();
+    return [...document.querySelectorAll('.win button, .win a, .win h2, .win p')].every((el) => {
+      const box = el.getBoundingClientRect();
+      return !box.width || box.right <= lane.left;
+    });
+  })).toBe(true);
+
+  // A phone has no map margin beside the window, so there is no ruler to collide with the page
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(ruler).toBeHidden();
+  // The lane stays reserved while scrolling; only the marks' positions matter, not how many are held.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('the homepage window covers the map coordinates where they overlap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
+  await page.goto('/');
+  const coordinates = page.locator('.map-key');
+  const key = (await coordinates.boundingBox())!;
+  const windowBox = (await page.locator('.win').boundingBox())!;
+  expect(windowBox.y + windowBox.height).toBeGreaterThan(key.y + key.height);
+  const withCoordinates = await page.screenshot({ clip: key });
+  await coordinates.evaluate((element) => { element.style.visibility = 'hidden'; });
+  expect((await page.screenshot({ clip: key })).equals(withCoordinates)).toBe(true);
 });

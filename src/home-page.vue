@@ -14,6 +14,7 @@ import {
   formatMomentTime, momentsNotice, useMoments,
 } from './moments';
 import SearchPalette from './search-palette.vue';
+import ScrollRuler from './scroll-ruler.vue';
 
 const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
 const { moments, state: momentsState } = useMoments();
@@ -186,6 +187,7 @@ onUnmounted(() => {
   <div class="site" :class="{ night }">
     <MapSurround />
     <FollowFrame />
+    <ScrollRuler />
     <SearchPalette ref="palette" @channel="tune($event, true)" @post="openPalettePost" />
     <header class="status">
       <button
@@ -400,14 +402,6 @@ onUnmounted(() => {
                 <p lang="zh-CN">{{ moments[0].text }}</p>
               </div>
               <p v-else-if="notice" class="meta">{{ notice }}</p>
-              <nav class="index" aria-label="Channel index">
-                <button
-                  v-for="(item, index) in CHANNELS"
-                  :key="item.name" type="button" :aria-current="current(index)"
-                  :data-lock="`Channel ${formatNumber(index)}`"
-                  @click="tune(index, true)"
-                >{{ item.name }}</button>
-              </nav>
             </section>
             <section id="recent" ref="recent" class="band" tabindex="-1">
               <div class="section-head">

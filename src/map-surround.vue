@@ -118,8 +118,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', place));
         <path d="M-12 0h6 M6 0h6 M0 -12v6 M0 6v6" />
       </g>
     </svg>
+    <span class="map-key">49° N &nbsp; 8° E</span>
   </div>
-  <span class="map-key">49° N &nbsp; 8° E</span>
 </template>
 
 <style scoped>
@@ -201,7 +201,7 @@ path {
   stroke: var(--mark);
 }
 .map-key {
-  position: fixed;
+  position: absolute;
   right: 12px;
   bottom: 12px;
   pointer-events: none;

@@ -1,6 +1,16 @@
 * {
   box-sizing: border-box;
 }
+/* The page draws its own scroll indicator: the ruler on the window's right edge (scroll-ruler.vue).
+   The native scrollbar is hidden — scrolling stays native (wheel, keys, touch, dragging is not offered). */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 :root {
   --paper: #f5f2e9;
   --well: #fcfaf5;
@@ -668,8 +678,7 @@ button.cell:not(.search):hover {
   padding: 2px;
 }
 .key,
-.direct button,
-.index button {
+.direct button {
   border: 1px solid var(--edge);
   background: linear-gradient(var(--light), var(--shell));
   box-shadow:
@@ -801,18 +810,6 @@ h2 {
 .arrow {
   text-align: right;
   font-family: var(--mono);
-}
-.index {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  margin-top: 16px;
-}
-.index button {
-  min-height: 32px;
-  padding: 0 9px;
-  color: var(--case-ink);
-  font: 12px var(--mono);
 }
 article {
   max-width: 660px;
