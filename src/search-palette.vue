@@ -1,0 +1,399 @@
+<script setup lang="ts">
+// Adapted from pseudoyuOS MachineLayer.vue and machine.css. See public/pseudoyuOS-LICENSE.txt.
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+
+import { CHANNELS, formatNumber, POSTS } from './archive';
+import type { ArchivePost } from './archive';
+
+const emit = defineEmits<{
+  channel: [index: number];
+  post: [post: ArchivePost];
+}>();
+
+interface ChannelItem {
+  kind: 'channel';
+  t: string;
+  d: string;
+  index: number;
+}
+interface PostItem {
+  kind: 'post';
+  t: string;
+  d: string;
+  no: string;
+  post: ArchivePost;
+}
+type Item = ChannelItem | PostItem;
+
+const channels: ChannelItem[] = CHANNELS.map(({ name, alias }, index) => ({
+  kind: 'channel', t: name, d: alias, index,
+}));
+const records: PostItem[] = POSTS.map((post): PostItem => {
+  const channel = CHANNELS[post.channel];
+  return {
+    kind: 'post',
+    t: post.title,
+    d: [channel.name, post.year].filter((part) => part !== undefined).join(' · '),
+    no: formatNumber(post.id),
+    post,
+  };
+});
+
+const query = ref('');
+const selected = ref(0);
+const dialog = ref<HTMLDialogElement>();
+const list = ref<HTMLElement>();
+let opener: HTMLElement | null = null;
+let keys: AbortController;
+
+const items = computed<Item[]>(() => {
+  const term = query.value.trim().toLowerCase();
+  if (!term) return [...channels.slice(0, 5), ...records.slice(0, 5)];
+  const has = (text: string) => text.toLowerCase().includes(term);
+  const channelHits = channels.filter((item) =>
+    [item.t, item.d, formatNumber(item.index)].some(has));
+  const postHits = records.filter((item) =>
+    [item.t, item.d, item.no, item.post.excerpt, CHANNELS[item.post.channel].alias].some(has));
+  return [...channelHits, ...postHits].slice(0, 9);
+});
+
+watch(query, () => { selected.value = 0; });
+watch(selected, (index) => nextTick(() => list.value?.children[index]?.scrollIntoView({ block: 'nearest' })));
+
+function openPalette(trigger?: HTMLElement) {
+  if (!dialog.value || dialog.value.open) return;
+  query.value = '';
+  selected.value = 0;
+  opener = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  dialog.value.toggleAttribute('data-reserve-gutter', document.documentElement.clientWidth < window.innerWidth);
+  dialog.value.showModal();
+  if (list.value) list.value.scrollTop = 0;
+}
+
+// Esc, the backdrop or the close button: nothing chosen, the keyboard goes back where it was
+function dismiss() {
+  if (!dialog.value?.open) return;
+  dialog.value.close();
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
+  opener = null;
+}
+
+function run(item: Item | undefined) {
+  if (!item) return;
+  dialog.value?.close();
+  opener = null;
+  if (item.kind === 'channel') emit('channel', item.index);
+  else emit('post', item.post);
+}
+
+function onInputKey(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  if (event.key === 'ArrowDown') {
+    selected.value = Math.min(items.value.length - 1, selected.value + 1);
+    event.preventDefault();
+  } else if (event.key === 'ArrowUp') {
+    selected.value = Math.max(0, selected.value - 1);
+    event.preventDefault();
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    run(items.value[selected.value]);
+  }
+}
+
+function cycleFocus(event: KeyboardEvent) {
+  if (!dialog.value) return;
+  const stops = Array.from(dialog.value.querySelectorAll<HTMLElement>('input, button'))
+    .filter((element) => element.offsetParent);
+  const at = stops.indexOf(document.activeElement as HTMLElement);
+  if (!stops.length) return;
+  event.preventDefault();
+  const next = event.shiftKey
+    ? stops[(at <= 0 ? stops.length : at) - 1]
+    : stops[(at + 1) % stops.length];
+  next?.focus();
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  const key = event.key.toLowerCase();
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && key === 'k') {
+    event.preventDefault();
+    if (dialog.value?.open) dismiss(); else openPalette();
+    return;
+  }
+  if (dialog.value?.open) {
+    if (event.key === 'Tab') cycleFocus(event);
+    return;
+  }
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  const editing = event.target instanceof Element
+    && event.target.closest('input, textarea, [contenteditable]');
+  if (key === '/' && !editing) {
+    event.preventDefault();
+    openPalette();
+  }
+}
+
+onMounted(() => {
+  keys = new AbortController();
+  window.addEventListener('keydown', onKeydown, { signal: keys.signal });
+});
+onUnmounted(() => keys.abort());
+
+defineExpose({ open: openPalette });
+</script>
+
+<template>
+  <dialog
+    ref="dialog" class="pal-wrap" aria-label="Search channels and posts"
+    @click.self="dismiss" @cancel.prevent="dismiss"
+  >
+    <div class="pal">
+      <div class="wbar">
+        <span>Find</span><span class="meta">kohsruhe.com</span><span class="grow"></span>
+        <span class="meta">{{ records.length }} records</span>
+        <button class="x" type="button" aria-label="Close" @click="dismiss">×</button>
+      </div>
+      <label class="in">
+        <span class="p" aria-hidden="true">&gt;#</span>
+        <input
+          v-model="query" type="text" role="combobox" aria-expanded="true" autofocus
+          aria-label="Search" aria-controls="pal-list" aria-autocomplete="list"
+          :aria-activedescendant="items.length ? `pal-${selected}` : undefined"
+          placeholder="Search channels and posts" autocomplete="off" spellcheck="false"
+          @keydown="onInputKey"
+        >
+      </label>
+      <ul id="pal-list" ref="list" class="list" role="listbox" aria-label="Results">
+        <li
+          v-for="(item, index) in items"
+          :id="`pal-${index}`"
+          :key="item.kind === 'channel' ? `channel-${item.index}` : `post-${item.post.id}`"
+          role="option"
+          :aria-selected="index === selected"
+          :class="{ on: index === selected }"
+          @mouseenter="selected = index"
+          @click="run(item)"
+        >
+          <span v-if="item.kind === 'post'" class="no">{{ item.no }}</span>
+          <span class="t" :lang="item.kind === 'post' ? 'zh-CN' : undefined">{{ item.t }}</span>
+          <span class="d" :lang="item.kind === 'channel' ? 'zh-CN' : undefined">{{ item.d }}</span>
+        </li>
+        <li v-if="!items.length" class="empty" role="option" aria-disabled="true">No matches.</li>
+      </ul>
+      <div class="ft">
+        <span><span class="kbd">↑↓</span> choose</span>
+        <span><span class="kbd">↵</span> open</span>
+        <span><span class="kbd">esc</span> close</span>
+      </div>
+    </div>
+  </dialog>
+</template>
+
+<style scoped>
+:global(html:has(.pal-wrap[open])) {
+  overflow: hidden;
+}
+:global(html:has(.pal-wrap[open][data-reserve-gutter])) {
+  scrollbar-gutter: stable;
+}
+.pal-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 14dvh 12px 12px;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+}
+.pal-wrap[open] {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.pal-wrap::backdrop {
+  background: rgba(5, 5, 5, 0.5);
+}
+.pal {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  max-height: 100%;
+  margin: 0;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  box-shadow: 3px 3px var(--edge);
+}
+.wbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
+  padding: 0 8px;
+  background: #10100f;
+  color: #c5c2ba;
+  font: 600 12px/1 var(--mono);
+  white-space: nowrap;
+}
+.wbar .meta {
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8e8b82;
+}
+.grow {
+  flex: 1;
+}
+.in {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  margin: 6px 6px 0;
+  padding: 0 10px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  font: 400 14px/20px var(--mono);
+}
+/* the prompt and the close button stay grey: the one yellow here is the row you are on */
+.in .p {
+  padding: 0 5px;
+  background: #10100f;
+  color: #c5c2ba;
+  font-weight: 600;
+}
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--ink);
+  caret-color: var(--yellow);
+  font: inherit;
+}
+input:focus-visible {
+  outline: none;
+}
+input::placeholder {
+  color: var(--muted);
+}
+.list {
+  min-height: 0;
+  max-height: 340px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 6px;
+  padding: 1px;
+  list-style: none;
+  background: var(--well);
+  border: 1px solid var(--line);
+}
+li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: 400 13px/20px system-ui, "Microsoft YaHei", sans-serif;
+}
+li .t {
+  flex: 1;
+  min-width: 0;
+  margin-right: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+li :is(.no, .d) {
+  font: 400 12px/20px var(--mono);
+  color: var(--muted);
+}
+li .no {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+li.on {
+  background: var(--yellow);
+  color: #191811;
+}
+li.on :is(.no, .d) {
+  color: inherit;
+}
+li.empty {
+  cursor: default;
+  color: var(--muted);
+}
+.ft {
+  display: flex;
+  flex-shrink: 0;
+  gap: 14px;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px 4px;
+  font: 400 12px/1 var(--mono);
+  color: var(--muted);
+}
+.kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font: 500 11px/16px var(--mono);
+  text-align: center;
+}
+/* the close button is for a thumb; a keyboard has esc, and the hints say so */
+.x {
+  display: none;
+}
+@media (pointer: coarse) {
+  .wbar {
+    height: 44px;
+    padding-right: 0;
+  }
+  .x {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: 4px;
+    padding: 0;
+    background: none;
+    color: #c5c2ba;
+    font: 400 22px/1 var(--mono);
+  }
+  .ft {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .pal-wrap {
+    padding-top: min(56px, 16dvh);
+  }
+}
+/* a thumb's height on any touch screen, a tablet or a phone on its side too */
+@media (max-width: 720px), (pointer: coarse) {
+  .in {
+    height: 44px;
+  }
+  li {
+    min-height: 44px;
+  }
+}
+@media print {
+  .pal-wrap[open] {
+    display: none;
+  }
+}
+</style>

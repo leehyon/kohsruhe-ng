@@ -138,8 +138,20 @@ footer {
   padding: 3px 7px;
   letter-spacing: 0.045em;
 }
-button.cell:hover {
+.search .hint {
+  margin-right: 5px;
+  color: #8e8b82;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.search:hover .hint {
+  color: inherit;
+}
+button.cell:not(.search):hover {
   border-color: var(--yellow);
+}
+.status .search:focus-visible {
+  outline-color: currentColor;
 }
 .preview {
   color: #bdbab1;
@@ -884,6 +896,9 @@ footer {
     margin-right: auto;
   }
   .preview {
+    display: none;
+  }
+  .search .hint {
     display: none;
   }
   .status button.cell {

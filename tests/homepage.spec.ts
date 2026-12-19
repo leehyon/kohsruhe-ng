@@ -136,6 +136,7 @@ test('one follow frame tracks hover, presses, keyboard focus and changing labels
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
   await page.goto('/');
   const frame = page.locator('.lockf.on');
   const next = page.locator('.activity-next');
@@ -203,10 +204,14 @@ test('changes the page channel, CRT power and theme after hydration', async ({ p
   await expect(power).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: 'Year: ALL' })).toBeDisabled();
   await expect(page.locator('#screen')).toBeHidden();
-  await page.getByRole('button', { name: 'Search the public archive' }).click();
-  await expect(power).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('searchbox')).toBeFocused();
-  await expect(page.locator('#screen')).toHaveCSS('animation-name', 'none');
+  await page.getByRole('button', { name: 'Search channels and posts' }).click();
+  await expect(power).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('dialog', { name: 'Search channels and posts' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Search' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(power).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#screen')).toBeHidden();
 
   await page.getByRole('button', { name: 'Switch to night mode' }).click();
   const dayMode = page.getByRole('button', { name: 'Switch to day mode' });
@@ -451,8 +456,172 @@ test('CRT presets, search and article previews leave the page channel and scroll
   await expect(threads).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await presets.getByRole('button', { name: '02 Weekly' }).focus();
+  const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
   await page.keyboard.press('/');
-  await expect(prompt).toBeFocused();
+  await expect(palette).toBeVisible();
+  await expect(palette.getByRole('combobox', { name: 'Search' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(palette).toHaveCount(0);
+  await expect(prompt).toHaveValue('想把傍晚的光留在屏幕里');
+});
+
+test('Ctrl+K opens one global search over channels and posts without touching the CRT', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '傍晚的光留在屏幕里。' }] },
+  }));
+  await page.goto('/');
+  const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+  const field = palette.getByRole('combobox', { name: 'Search' });
+  const records = page.locator('#records');
+  const screen = page.locator('#screen');
+  const previous = await records.innerHTML();
+  const previousScreen = await screen.innerHTML();
+
+  await page.keyboard.press('Control+k');
+  await expect(palette).toBeVisible();
+  await expect(field).toBeFocused();
+  await expect(palette.locator('li')).toHaveCount(10);
+  await expect(palette).toContainText('10 records');
+
+  // Channels and posts share one list; Moments stays out, as in the archive search
+  await field.fill('moments');
+  await expect(palette.locator('li')).toHaveText(['Moments生活记录']);
+  await field.fill('missing');
+  await expect(palette.locator('li:not([aria-disabled])')).toHaveCount(0);
+  await expect(palette).toContainText('No matches.');
+  await field.fill('vibe');
+  await expect(palette.locator('li')).toHaveText(['04周报 #10 智能家居和 Vibe Coding 的尝试Weekly · 2026']);
+  await expect(palette.locator('li.on')).toHaveCount(1);
+
+  // Esc closes and hands the keyboard back
+  await page.keyboard.press('Escape');
+  await expect(palette).toHaveCount(0);
+  expect(await records.innerHTML()).toBe(previous);
+  expect(await screen.innerHTML()).toBe(previousScreen);
+
+  // Enter on a channel switches the page channel; the archive dialog is gone with it.
+  // Now also matches its post, which the arrow keys can pick instead.
+  await page.keyboard.press('Meta+k');
+  await field.fill('Now');
+  await expect(palette.locator('li')).toHaveCount(2);
+  await expect(palette.locator('li.on')).toContainText('Now');
+  await page.keyboard.press('ArrowDown');
+  await expect(palette.locator('li.on')).toContainText('近况怎么写？');
+  await page.keyboard.press('ArrowUp');
+  await expect(palette.locator('li.on')).toContainText('Now');
+  await field.press('Enter');
+  await expect(palette).toHaveCount(0);
+  await expect(records.getByRole('heading')).toHaveText('Now');
+
+  // Enter on a post opens it in the page band
+  await page.keyboard.press('Control+k');
+  await field.fill('嵌入式');
+  await field.press('Enter');
+  await expect(palette).toHaveCount(0);
+  await expect(records.locator('article h2')).toHaveText('嵌入式系统的可预测性');
+
+  // The open button, backdrop click and Tab trap; the CRT prompt keeps its own text
+  const openButton = page.getByRole('button', { name: 'Search channels and posts' });
+  await openButton.click();
+  await expect(palette).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(field).toBeFocused();
+  await page.mouse.click(5, 5);
+  await expect(palette).toHaveCount(0);
+  await expect(openButton).toBeFocused();
+
+  // Slash opens it from the page, but is just a character while typing in a field
+  const prompt = screen.getByRole('searchbox');
+  await prompt.focus();
+  await prompt.press('/');
+  await expect(palette).toHaveCount(0);
+  await expect(prompt).toHaveValue('/');
+});
+
+test('global search keeps focus inside the modal after clicking its shortcut hints', async ({ page }) => {
+  await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
+  await page.goto('/');
+  const opener = page.getByRole('button', { name: 'Search channels and posts' });
+  await opener.click();
+  const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+  await palette.getByText('choose').click();
+  await page.keyboard.press('Tab');
+  await expect(palette.getByRole('combobox', { name: 'Search' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+});
+
+test('global search leaves the background scroll position unchanged and the opener border neutral', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 640 });
+  await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
+  await page.goto('/');
+  await page.evaluate(() => window.scrollTo(0, 160));
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  const opener = page.getByRole('button', { name: 'Search channels and posts' });
+  const border = await opener.evaluate((element) => getComputedStyle(element).borderColor);
+  await opener.hover();
+  const box = (await opener.boundingBox())!;
+  await page.mouse.down();
+  await expect.soft(opener).toHaveCSS('border-color', border);
+  await page.mouse.up();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.mouse.move(20, box.y + box.height + 24);
+  await page.mouse.wheel(0, 450);
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test('global search does not shift or resize the homepage with a classic scrollbar', async ({ playwright, baseURL }) => {
+  const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+  try {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1024, height: 640 } });
+    await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
+    await page.goto('/');
+    await page.addStyleTag({ content: 'html::-webkit-scrollbar { width: 16px; }' });
+    const layout = () => page.evaluate(() => {
+      const { x, width } = document.querySelector('.win')!.getBoundingClientRect();
+      return { x, width };
+    });
+    expect(await page.evaluate(() => innerWidth - document.documentElement.clientWidth)).toBe(16);
+    const before = await layout();
+    await page.getByRole('button', { name: 'Search channels and posts' }).click();
+    const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+    await expect(palette).toBeVisible();
+    expect(await layout()).toEqual(before);
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+    expect(await layout()).toEqual(before);
+  } finally {
+    await browser.close();
+  }
+});
+
+test.describe('global search on a landscape phone', () => {
+  test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
+
+  test('can scroll its last result fully into view and open it', async ({ page }) => {
+    await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
+    await page.goto('/');
+    const opener = page.getByRole('button', { name: 'Search channels and posts' });
+    await opener.tap();
+    const list = page.getByRole('listbox', { name: 'Results' });
+    await list.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    const last = list.getByRole('option').last();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await last.tap();
+    await expect(page.locator('#records article h2')).toHaveText('第一性原理理解 LLM');
+    await opener.tap();
+    await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
+  });
 });
 
 test('CRT results scroll with the wheel without showing a scrollbar', async ({ page }) => {

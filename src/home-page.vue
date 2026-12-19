@@ -13,6 +13,7 @@ import MapSurround from './map-surround.vue';
 import {
   formatMomentTime, momentsNotice, useMoments,
 } from './moments';
+import SearchPalette from './search-palette.vue';
 
 const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
 const { moments, state: momentsState } = useMoments();
@@ -157,21 +158,15 @@ async function closePost() {
     ?? records.value, 'nearest');
 }
 
-async function focusSearch() {
-  powered.value = true;
-  await nextTick();
-  searchField.value?.focus();
+const palette = ref<InstanceType<typeof SearchPalette>>();
+
+function openSearch(event: MouseEvent) {
+  const trigger = event.currentTarget;
+  palette.value?.open(trigger instanceof HTMLButtonElement ? trigger : undefined);
 }
 
-function handleShortcut(event: KeyboardEvent) {
-  const editing = event.target instanceof Element
-    && event.target.closest('input,textarea,[contenteditable]');
-  const slash = !editing && event.key === '/' && !event.ctrlKey && !event.altKey && !event.metaKey;
-  const command = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
-  if (!event.defaultPrevented && (slash || command)) {
-    event.preventDefault();
-    void focusSearch();
-  }
+function openPalettePost(post: ArchivePost) {
+  void openPost(post);
 }
 
 onMounted(() => {
@@ -180,12 +175,10 @@ onMounted(() => {
   const updateClock = () => { clock.value = localTime.format(new Date()); };
   updateClock();
   timer = window.setInterval(updateClock, 1000);
-  window.addEventListener('keydown', handleShortcut);
 });
 
 onUnmounted(() => {
   window.clearInterval(timer);
-  window.removeEventListener('keydown', handleShortcut);
 });
 </script>
 
@@ -193,6 +186,7 @@ onUnmounted(() => {
   <div class="site" :class="{ night }">
     <MapSurround />
     <FollowFrame />
+    <SearchPalette ref="palette" @channel="tune($event, true)" @post="openPalettePost" />
     <header class="status">
       <button
         ref="home" class="logo" type="button" aria-label="Kohsruhe home" data-lock="Home"
@@ -210,10 +204,10 @@ onUnmounted(() => {
       </nav>
       <span class="preview cell push">PREVIEW</span>
       <button
-        class="cell" type="button" aria-label="Search the public archive" data-lock="Search · /"
-        @click="focusSearch"
+        class="cell search" type="button" aria-label="Search channels and posts" aria-haspopup="dialog"
+        @click="openSearch"
       >
-        / &gt;_
+        <span class="hint" aria-hidden="true">CTRL K</span> &gt;#
       </button>
       <span class="cell">LOCAL <time v-if="clock">{{ clock }}</time><span v-else>--:--:--</span></span>
       <button
