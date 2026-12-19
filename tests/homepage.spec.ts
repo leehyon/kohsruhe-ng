@@ -179,6 +179,7 @@ test('one follow frame tracks hover, presses, keyboard focus and changing labels
 
 test('changes the page channel, CRT power and theme after hydration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -404,6 +405,14 @@ test('CRT boots as a point then a line, collapses, and reboots after rapid toggl
 test('CRT presets, search and article previews leave the page channel and scroll position unchanged', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: {
+      moments: [
+        { id: 'memos/2', createdAt: '2026-12-19T08:00:00Z', text: '傍晚的光留在屏幕里。' },
+        { id: 'memos/1', createdAt: '2026-12-18T08:00:00Z', text: '先记在这里。' },
+      ],
+    },
+  }));
   await page.goto('/');
   const threads = page.getByRole('navigation', { name: 'Channels', exact: true })
     .getByRole('button', { name: 'Threads' });
@@ -416,7 +425,7 @@ test('CRT presets, search and article previews leave the page channel and scroll
   const presets = page.getByRole('group', { name: 'Channel presets' });
   const results = screen.locator('#term-results');
   await presets.getByRole('button', { name: '01 Moments' }).click();
-  await expect(results).toContainText('想把傍晚的光留在屏幕里');
+  await expect(results).toContainText('傍晚的光留在屏幕里');
   await presets.getByRole('button', { name: '03 Essays' }).click();
   await expect(screen).toContainText('CH 03 · ESSAYS');
   await expect(results.getByRole('button')).toHaveText(['从 Cusdis 到 Remark42：博客评论系统迁移记']);
@@ -468,6 +477,9 @@ test('CRT results scroll with the wheel without showing a scrollbar', async ({ p
 test('channel headings match navigation and keep the year controls in Footprints', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.route('https://webapi.amap.com/**', (route) => route.abort());
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '先记在这里。' }] },
+  }));
   await page.goto('/');
   const records = page.locator('#records');
   await expect(records.locator('.channel-heading')).toHaveCount(0);
@@ -481,7 +493,7 @@ test('channel headings match navigation and keep the year controls in Footprints
     await expect(heading.locator('.number')).toHaveText(`0${channel}`);
     await expect(heading.locator('.scale')).toBeVisible();
     await expect(heading.locator('.count')).toHaveText(
-      name === 'Footprints' ? '166 places' : name === 'Moments' ? 'TIMELINE / PREVIEW' : 'PREVIEW',
+      name === 'Footprints' ? '166 places' : name === 'Moments' ? '1 moment' : 'PREVIEW',
     );
     await expect(records.getByRole('group', { name: 'Visit year' })).toHaveCount(name === 'Footprints' ? 1 : 0);
     const content = name === 'Footprints' ? '.atlas' : name === 'Moments' ? '.timeline' : '.entry';
@@ -521,6 +533,16 @@ test('exposes direct touch navigation without horizontal overflow', async ({ pag
   }
 
   await page.setViewportSize({ width: 390, height: 900 });
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: {
+      moments: [
+        { id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '先记在这里。' },
+        { id: 'memos/2', createdAt: '2026-12-18T08:00:00Z', text: '傍晚的光。' },
+        { id: 'memos/3', createdAt: '2026-12-17T08:00:00Z', text: '留一点空白。' },
+      ],
+    },
+  }));
+  await page.goto('/');
   await page.getByRole('navigation', { name: 'Channel shortcuts' })
     .getByRole('button', { name: 'Moments' }).click();
   await expect(page.locator('#records')).toBeFocused();

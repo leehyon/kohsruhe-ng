@@ -14,7 +14,7 @@ Kohsruhe 是个人记录站，也是自己的数字分身：留下日常片段�
 ## 内容来源与部署
 
 - **静态内容：** 用 Markdown + Git 管理，Vue 3 + Vite SSG 生成静态页面，部署到 Cloudflare Workers + Static Assets，从 Workers Free 起步。静态文章不依赖 Moments API。
-- **Moments：** 手机继续用 Memos 速记，用户手动给选中的公开记录加发布标签。Worker 在服务端调用 `GET /api/memos`，仅返回同时满足 `parent == null`、`visibility == "PUBLIC"` 和带发布标签的记录。Bearer token 只存于 Worker secret，不下发客户端；首版 Moments 不用 D1。Memos、NAS 或 API 暂不可用时，希望尽量显示上次成功读取且通过筛选的记录；缓存方案未定。
+- **Moments：** 手机继续用 Memos 速记，用户手动给选中的公开记录加发布标签。生产 Worker 每天同步符合发布条件的公开快照到 Workers KV，访客只读取快照；同步失败时可短期保留上一份快照。首版不用 D1，发布规则、时效与撤回边界见 [ADR-002](../decisions/kohsruhe-decision-records.md)。
 
 ## 首版展示与预览
 
@@ -32,5 +32,5 @@ Kohsruhe 是个人记录站，也是自己的数字分身：留下日常片段�
 
 ## 待核实与未决
 
-- **Memos：** 核实现有版本的 API 兼容性、Worker 到 Memos 的可达性及附件 API；发布标签名、照片提供方式（未选 R2）、缓存机制、时效和是否持久化均未定。
+- **Memos：** 核实生产 Worker 到 Memos 的可达性及附件 API；照片提供方式（未选 R2）仍未定。
 - **数据和上线：** 核实天气、设备、agent 与书签来源；逐篇检查隐私、附件和链接。正式域名与旧站存续、搜索与 API 所用包、路由和数据层等实现细节另行决定。

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import { CHANNELS, formatNumber, MOMENTS, NO_RESULTS, POSTS, searchArchive } from './archive';
+import { CHANNELS, formatNumber, NO_RESULTS, POSTS, searchArchive } from './archive';
 import type { ArchivePost } from './archive';
 import ActivityHeading from './activity-heading.vue';
 import ArchiveFeed from './archive-feed.vue';
@@ -10,8 +10,13 @@ import CityTrace from './city-trace.vue';
 import EmptyYear from './empty-year.vue';
 import FollowFrame from './follow-frame.vue';
 import MapSurround from './map-surround.vue';
+import {
+  formatMomentTime, momentsNotice, useMoments,
+} from './moments';
 
 const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
+const { moments, state: momentsState } = useMoments();
+const notice = computed(() => momentsNotice(momentsState.value, moments.value.length));
 const channel = ref(0);
 const powered = ref(true);
 const screenReady = ref(false);
@@ -32,6 +37,13 @@ const records = ref<HTMLElement>();
 const recent = ref<HTMLElement>();
 const home = ref<HTMLButtonElement>();
 const channelName = computed(() => CHANNELS[channel.value].name);
+const momentsCount = computed(() => {
+  if (momentsState.value === 'idle' || momentsState.value === 'loading')
+    return 'LOADING';
+  if (momentsState.value === 'error')
+    return 'UNAVAILABLE';
+  return `${moments.value.length} ${moments.value.length === 1 ? 'moment' : 'moments'}`;
+});
 const hasQuery = computed(() => Boolean(search.value.trim()));
 const publishedYears = new Set(POSTS.flatMap(({ year }) => year === undefined ? [] : [year]));
 const years = [...new Set([2022, 2023, 2024, 2025, 2026, ...publishedYears])]
@@ -286,9 +298,10 @@ onUnmounted(() => {
                         </article>
                       </template>
                       <template v-else-if="showScreenMoments">
-                        <p v-for="moment in MOMENTS" :key="moment" class="term-moment" lang="zh-CN">
-                          {{ moment }}
+                        <p v-for="moment in moments" :key="moment.id" class="term-moment" lang="zh-CN">
+                          {{ moment.text }}
                         </p>
+                        <p v-if="notice" class="readout">{{ notice }}</p>
                       </template>
                       <template v-else>
                         <button
@@ -388,9 +401,11 @@ onUnmounted(() => {
                   All moments →
                 </button>
               </div>
-              <div class="timeline">
-                <span class="meta">Moments · Preview</span><p lang="zh-CN">{{ MOMENTS[0] }}</p>
+              <div v-if="moments.length" class="timeline">
+                <span class="meta">{{ formatMomentTime(moments[0].createdAt) }}</span>
+                <p lang="zh-CN">{{ moments[0].text }}</p>
               </div>
+              <p v-else-if="notice" class="meta">{{ notice }}</p>
               <nav class="index" aria-label="Channel index">
                 <button
                   v-for="(item, index) in CHANNELS"
@@ -408,9 +423,11 @@ onUnmounted(() => {
             </section>
           </template>
           <section v-else-if="channel === 1" class="band">
-            <ChannelHeading :channel="channel">TIMELINE / PREVIEW</ChannelHeading>
-            <div v-for="moment in MOMENTS" :key="moment" class="timeline">
-              <span class="meta">Moments · Preview</span><p lang="zh-CN">{{ moment }}</p>
+            <ChannelHeading :channel="channel">{{ momentsCount }}</ChannelHeading>
+            <p v-if="!moments.length && notice" class="meta" aria-live="polite">{{ notice }}</p>
+            <div v-for="moment in moments" :key="moment.id" class="timeline">
+              <span class="meta">{{ formatMomentTime(moment.createdAt) }}</span>
+              <p lang="zh-CN">{{ moment.text }}</p>
             </div>
           </section>
           <section v-else-if="channelName === 'Footprints'" class="band">

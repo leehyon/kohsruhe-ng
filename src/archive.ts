@@ -16,13 +16,6 @@ type SamplePost = { channel: PublicChannelId; year?: number; title: string; exce
 
 export type ArchivePost = SamplePost & { id: number };
 
-// Moments are intentionally stored separately from the searchable static archive.
-export const MOMENTS = [
-  '想把傍晚的光留在屏幕里。试着只用几种颜色，画一片山和水。',
-  '有些想法写成一句话就够了，先记在这里。',
-  '给笔记留一点空白，下次读到时再接着写。',
-];
-
 const SAMPLES: SamplePost[] = [
   {
     channel: 3,

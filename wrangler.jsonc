@@ -1,0 +1,19 @@
+{
+  // Cloudflare Workers + Static Assets (ADR-001). dist/ is served directly by the platform; only
+  // /api/* reaches the Worker script (ADR-002).
+  "name": "kohsruhe-ng",
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "worker/index.js",
+  "assets": {
+    "directory": "./dist",
+    "run_worker_first": ["/api/*"]
+  },
+  "triggers": {
+    // UTC 19:00 is 03:00 the following day in Asia/Shanghai.
+    "crons": ["0 19 * * *"]
+  },
+  "kv_namespaces": [
+    { "binding": "MOMENTS_KV" }
+  ]
+}
