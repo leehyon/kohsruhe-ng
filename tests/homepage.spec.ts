@@ -177,7 +177,7 @@ test('one follow frame tracks hover, presses, keyboard focus and changing labels
   await expect(frame).toHaveCount(0);
 });
 
-test('synchronizes channels, power and theme after hydration', async ({ page }) => {
+test('changes the page channel, CRT power and theme after hydration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -190,7 +190,8 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   await expect(page.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
   await page.getByRole('navigation', { name: 'Channels', exact: true })
     .getByRole('button', { name: 'Threads' }).click();
-  await expect(page.getByText('CH 09 · THREADS')).toBeVisible();
+  await expect(page.locator('#records h2')).toHaveText('Threads');
+  await expect(page.getByText('CH 00 · HOME')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Channels', exact: true })
     .getByRole('button', { name: 'Threads' })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: 'Kohsruhe home' }).click();
@@ -204,6 +205,7 @@ test('synchronizes channels, power and theme after hydration', async ({ page }) 
   await page.getByRole('button', { name: 'Search the public archive' }).click();
   await expect(power).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(page.locator('#screen')).toHaveCSS('animation-name', 'none');
 
   await page.getByRole('button', { name: 'Switch to night mode' }).click();
   const dayMode = page.getByRole('button', { name: 'Switch to day mode' });
@@ -281,7 +283,7 @@ test('dials intersect archive filters without changing the channel feed', async 
     await page.getByRole('searchbox').fill('vibe');
     await expect(hits).toHaveCount(1);
     await expect(hits.first()).toContainText('周报 #10');
-    await expect(page.getByRole('heading', { name: 'Search results · 1' })).toBeVisible();
+    await expect(page.locator('#recent .entry')).toHaveCount(5);
     await weekly.press('End');
     await expect(hits).toHaveCount(0);
     await expect(page.locator('#term-results')).toContainText('No matches.');
@@ -329,17 +331,40 @@ test('empty years differ from filtered misses and retain the search', async ({ p
   await expect(page.locator('.term-hit')).toHaveCount(10);
 });
 
-test('CRT folds to a line then a point and recovers after rapid toggles', async ({ page }) => {
+test('CRT boots as a point then a line, collapses, and reboots after rapid toggles', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName !== 'tube-start' || !(event.target instanceof HTMLElement)) return;
+      const boot = event.target.getAnimations().find(
+        (animation) => animation instanceof CSSAnimation && animation.animationName === 'tube-start',
+      );
+      if (boot?.effect instanceof KeyframeEffect) {
+        event.target.dataset.bootFrames = JSON.stringify(
+          boot.effect.getKeyframes().map(({ transform }) => transform),
+        );
+      }
+    });
+    document.addEventListener('animationend', (event) => {
+      if (event.animationName === 'tube-start' && event.target instanceof HTMLElement) {
+        const screen = event.target;
+        screen.dataset.bootCount = String(Number(screen.dataset.bootCount ?? 0) + 1);
+      }
+    });
+  });
   await page.goto('/');
   await expect(page.locator('time')).toBeVisible();
+  const screen = page.locator('#screen');
+  const caseBounds = await page.locator('.machine').boundingBox();
+  await expect(screen).toHaveAttribute('data-boot-frames', /0\.01.*0\.008.*0\.94.*0\.008.*scale\(1\)/);
+  await expect(screen).toHaveAttribute('data-boot-count', '1');
+  await expect.poll(async () => (await screen.boundingBox())!.height).toBeGreaterThan(200);
+  expect(await page.locator('.machine').boundingBox()).toEqual(caseBounds);
   await page.getByRole('button', { name: 'Year: ALL' }).press('End');
   const voyager = page.locator('.voyager');
   await expect(voyager).toHaveCSS('animation-play-state', 'running');
   expect(await voyager.evaluate((node) => node.getAnimations().length)).toBeGreaterThan(0);
   const power = page.getByRole('button', { name: 'CRT power' });
-  const screen = page.locator('#screen');
-  const caseBounds = await page.locator('.machine').boundingBox();
   await power.evaluate(async (button) => {
     button.click();
     await Promise.resolve();
@@ -362,6 +387,7 @@ test('CRT folds to a line then a point and recovers after rapid toggles', async 
   await power.click();
   await expect(screen).toBeVisible();
   await expect(screen).not.toHaveAttribute('inert', '');
+  await expect(screen).toHaveAttribute('data-boot-count', '2');
   await power.evaluate(async (button) => {
     for (let i = 0; i < 3; i++) {
       button.click();
@@ -370,30 +396,73 @@ test('CRT folds to a line then a point and recovers after rapid toggles', async 
   });
   await expect(screen).toBeHidden();
   await expect(power).toHaveAttribute('aria-pressed', 'false');
+  await power.click();
+  await expect(screen).toHaveAttribute('data-boot-count', '3');
+  await expect.poll(async () => (await screen.boundingBox())!.height).toBeGreaterThan(200);
 });
 
-test('excludes Moments from search and restores results after reading', async ({ page }) => {
+test('CRT presets, search and article previews leave the page channel and scroll position unchanged', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Search the public archive' }).click();
+  const threads = page.getByRole('navigation', { name: 'Channels', exact: true })
+    .getByRole('button', { name: 'Threads' });
+  await threads.click();
+  const records = page.locator('#records');
+  await expect(records.getByRole('heading')).toHaveText('Threads');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const previous = await records.innerHTML();
+  const screen = page.locator('#screen');
+  const presets = page.getByRole('group', { name: 'Channel presets' });
+  const results = screen.locator('#term-results');
+  await presets.getByRole('button', { name: '01 Moments' }).click();
+  await expect(results).toContainText('想把傍晚的光留在屏幕里');
+  await presets.getByRole('button', { name: '03 Essays' }).click();
+  await expect(screen).toContainText('CH 03 · ESSAYS');
+  await expect(results.getByRole('button')).toHaveText(['从 Cusdis 到 Remark42：博客评论系统迁移记']);
+  await presets.getByRole('button', { name: '02 Weekly' }).click();
+  await expect(results.getByRole('button')).toHaveCount(2);
   const prompt = page.getByRole('searchbox');
-  await prompt.fill('  wEeKLy ');
-  await expect(page.getByRole('heading', { name: 'Search results · 2' })).toBeVisible();
+  await prompt.fill('  vIbE  ');
+  await expect(screen).toContainText('1 match · Moments excluded');
   await prompt.press('Enter');
-  await expect(page.locator('#records')).toBeFocused();
-  const result = page.locator('#records').getByRole('button', { name: /周报 #13/ });
+  await expect(prompt).toBeFocused();
+  const result = results.getByRole('button', { name: /周报 #10/ });
   await result.click();
-  await expect(page.getByText('Weekly · Sample excerpt')).toBeVisible();
-  await page.getByRole('button', { name: '← Back to search results' }).click();
+  await expect(screen.locator('article')).toContainText('哪些家务值得交给自动化');
+  const back = screen.getByRole('button', { name: 'Back to results' });
+  await expect(back).toBeFocused();
+  await back.click();
   await expect(result).toBeFocused();
-  await prompt.fill('换一套评论系统');
-  await expect(page.locator('#records .entry')).toContainText('从 Cusdis 到 Remark42');
+  await expect(prompt).toHaveValue('  vIbE  ');
+  await presets.getByRole('button', { name: '00 Home' }).click();
   await prompt.fill('想把傍晚的光留在屏幕里');
-  await expect(page.getByRole('heading', { name: 'Search results · 0' })).toBeVisible();
-  await expect(page.locator('#records')).toContainText('No matches.');
-  await page.getByRole('button', { name: 'Clear ×' }).click();
-  await expect(page.getByRole('heading', { name: 'Latest posts' })).toBeVisible();
+  await expect(results).toContainText('No matches.');
+  expect(await records.innerHTML()).toBe(previous);
+  await expect(threads).toHaveAttribute('aria-current', 'page');
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await presets.getByRole('button', { name: '02 Weekly' }).focus();
   await page.keyboard.press('/');
   await expect(prompt).toBeFocused();
+});
+
+test('CRT results scroll with the wheel without showing a scrollbar', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const results = page.locator('#term-results');
+  await expect(results).toHaveCSS('scrollbar-width', 'none');
+  const last = results.getByRole('button').last();
+  await expect(last).not.toBeInViewport();
+  await results.hover();
+  await page.mouse.wheel(0, 400);
+  await expect(last).toBeInViewport({ ratio: 1 });
+  const scrollTop = await results.evaluate((node) => node.scrollTop);
+  expect(scrollTop).toBeGreaterThan(0);
+  await last.click();
+  await results.getByRole('button', { name: 'Back to results' }).click();
+  await expect(last).toBeFocused();
+  expect(await results.evaluate((node) => node.scrollTop)).toBe(scrollTop);
 });
 
 test('channel headings match navigation and keep the year controls in Footprints', async ({ page }) => {

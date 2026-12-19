@@ -475,6 +475,20 @@ button.cell:hover {
   max-height: 142px;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#term-results::-webkit-scrollbar {
+  display: none;
+}
+.term-preview h2 {
+  font: inherit;
+  font-weight: bold;
+}
+.term-preview h2,
+.term-preview p,
+.term-moment {
+  margin: 5px 0;
 }
 .term-hit {
   display: block;
@@ -514,8 +528,31 @@ button.cell:hover {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .screen-ready:not(.off) #screen {
+    animation: tube-start 380ms ease-out backwards;
+  }
   .off #screen {
-    animation: tube-collapse 320ms ease-in both;
+    animation: tube-collapse 320ms ease-in;
+  }
+}
+@keyframes tube-start {
+  0% {
+    transform: scale(0.01, 0.008);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(0.01, 0.008);
+    background: #fff;
+    box-shadow: 0 0 8px #fff;
+    opacity: 1;
+  }
+  44% {
+    transform: scale(0.94, 0.008);
+    background: #cce4ff;
+    box-shadow: 0 0 10px #dcecff;
+  }
+  100% {
+    transform: scale(1);
   }
 }
 @keyframes tube-collapse {

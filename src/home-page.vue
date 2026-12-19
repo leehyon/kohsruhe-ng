@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { CHANNELS, formatNumber, MOMENTS, NO_RESULTS, POSTS, searchArchive } from './archive';
 import type { ArchivePost } from './archive';
@@ -14,9 +14,15 @@ import MapSurround from './map-surround.vue';
 const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
 const channel = ref(0);
 const powered = ref(true);
+const screenReady = ref(false);
 const night = ref(false);
 const story = ref<ArchivePost>();
 let storyTrigger: HTMLButtonElement | undefined;
+const screenChannel = ref(0);
+const screenStory = ref<ArchivePost>();
+const screenResults = ref<HTMLElement>();
+const screenBack = ref<HTMLButtonElement>();
+let resultsScrollTop = 0;
 const search = ref('');
 const clock = ref('');
 const yearIndex = ref(0);
@@ -40,16 +46,14 @@ const dials = [
   { label: 'Year', index: yearIndex, options: ['ALL', ...years.map(String)] },
   { label: 'Topic', index: topicIndex, options: ['ALL', ...topics.map((id) => CHANNELS[id].name)] },
 ];
+const showScreenMoments = computed(() => screenChannel.value === 1 && !hasQuery.value);
 const matches = computed(() => searchArchive(
   search.value, selectedYear.value, topics[topicIndex.value - 1],
-));
+).filter((post) => screenChannel.value < 2 || post.channel === screenChannel.value));
 const frequency = computed(() =>
-  `CH ${formatNumber(channel.value)} · ${channelName.value.toUpperCase()}`,
+  `CH ${formatNumber(screenChannel.value)} · ${CHANNELS[screenChannel.value].name.toUpperCase()}`,
 );
-const path = computed(() => {
-  if (story.value) return CHANNELS[story.value.channel].name;
-  return hasQuery.value ? 'Search' : channelName.value;
-});
+const path = computed(() => story.value ? CHANNELS[story.value.channel].name : channelName.value);
 const channelPosts = computed(() => POSTS.filter((post) => post.channel === channel.value));
 const latestPosts = POSTS.slice(0, 5);
 const presets = CHANNELS.slice(0, 4);
@@ -66,7 +70,6 @@ function current(index: number) {
 
 async function tune(index: number, revealChannel = false) {
   channel.value = index;
-  search.value = '';
   story.value = undefined;
   if (!revealChannel) return;
 
@@ -77,6 +80,36 @@ async function tune(index: number, revealChannel = false) {
   } else {
     reveal();
   }
+}
+
+function tuneScreen(index: number) {
+  screenChannel.value = index;
+  search.value = '';
+  screenStory.value = undefined;
+  if (screenResults.value) screenResults.value.scrollTop = 0;
+}
+
+watch([screenChannel, search, yearIndex, topicIndex], () => {
+  screenStory.value = undefined;
+  if (screenResults.value) screenResults.value.scrollTop = 0;
+});
+
+async function openScreenPost(post: ArchivePost) {
+  resultsScrollTop = screenResults.value?.scrollTop ?? 0;
+  screenStory.value = post;
+  await nextTick();
+  if (screenResults.value) screenResults.value.scrollTop = 0;
+  screenBack.value?.focus({ preventScroll: true });
+}
+
+async function closeScreenPost() {
+  const id = screenStory.value?.id;
+  screenStory.value = undefined;
+  await nextTick();
+  if (!screenResults.value) return;
+  screenResults.value.scrollTop = resultsScrollTop;
+  screenResults.value.querySelector<HTMLButtonElement>(`[data-post="${id}"]`)
+    ?.focus({ preventScroll: true });
 }
 
 function dialAngle(index: number, count: number) {
@@ -112,12 +145,6 @@ async function closePost() {
     ?? records.value, 'nearest');
 }
 
-async function clearSearch() {
-  search.value = '';
-  await nextTick();
-  reveal();
-}
-
 async function focusSearch() {
   powered.value = true;
   await nextTick();
@@ -136,6 +163,7 @@ function handleShortcut(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  screenReady.value = true;
   const localTime = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium', hour12: false });
   const updateClock = () => { clock.value = localTime.format(new Date()); };
   updateClock();
@@ -215,7 +243,10 @@ onUnmounted(() => {
             <CityTrace />
           </div>
 
-          <aside class="machine" :class="{ off: !powered }" aria-label="CRT channel selector and search">
+          <aside
+            class="machine" :class="{ off: !powered, 'screen-ready': screenReady }"
+            aria-label="CRT channel selector and search"
+          >
             <div class="screws" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
             <div class="grille left" aria-hidden="true"></div>
             <div class="grille right" aria-hidden="true"></div>
@@ -233,28 +264,48 @@ onUnmounted(() => {
                   <div class="frequency">
                     <span>KOHSRUHE · PREVIEW</span><span aria-live="polite">{{ frequency }}</span>
                   </div>
-                  <div class="filters" aria-live="polite">
+                  <div v-if="!showScreenMoments" class="filters" aria-live="polite">
                     <span v-for="dial in dials" :key="dial.label">
                       {{ dial.label }} <b>{{ dial.options[dial.index.value] }}</b>
                     </span>
                   </div>
-                  <EmptyYear v-if="emptyYear !== undefined" :year="emptyYear" />
-                  <p v-else class="readout" aria-live="polite">
-                    {{ matches.length }} {{ matches.length === 1 ? 'match' : 'matches' }} · Moments excluded
-                  </p>
-                  <div v-if="emptyYear === undefined" id="term-results">
-                    <button
-                      v-for="post in matches"
-                      :key="post.id"
-                      class="term-hit"
-                      :data-lock="`Post ${formatNumber(post.id)}`"
-                      lang="zh-CN"
-                      type="button"
-                      @click="openPost(post, $event)"
-                    >{{ post.title }}</button>
-                    <p v-if="!matches.length" class="readout">{{ NO_RESULTS }}</p>
-                  </div>
-                  <form class="prompt" @submit.prevent="hasQuery && reveal()">
+                  <EmptyYear v-if="!showScreenMoments && emptyYear !== undefined" :year="emptyYear" />
+                  <template v-else>
+                    <p v-if="!showScreenMoments" class="readout" aria-live="polite">
+                      {{ matches.length }} {{ matches.length === 1 ? 'match' : 'matches' }} · Moments excluded
+                    </p>
+                    <div id="term-results" ref="screenResults">
+                      <template v-if="screenStory">
+                        <button
+                          ref="screenBack" class="term-hit" type="button" data-lock="Back to results"
+                          @click="closeScreenPost"
+                        >Back to results</button>
+                        <article class="term-preview" lang="zh-CN">
+                          <h2>{{ screenStory.title }}</h2>
+                          <p>{{ screenStory.excerpt }}</p>
+                        </article>
+                      </template>
+                      <template v-else-if="showScreenMoments">
+                        <p v-for="moment in MOMENTS" :key="moment" class="term-moment" lang="zh-CN">
+                          {{ moment }}
+                        </p>
+                      </template>
+                      <template v-else>
+                        <button
+                          v-for="post in matches"
+                          :key="post.id"
+                          class="term-hit"
+                          :data-post="post.id"
+                          :data-lock="`Post ${formatNumber(post.id)}`"
+                          lang="zh-CN"
+                          type="button"
+                          @click="openScreenPost(post)"
+                        >{{ post.title }}</button>
+                        <p v-if="!matches.length" class="readout">{{ NO_RESULTS }}</p>
+                      </template>
+                    </div>
+                  </template>
+                  <form class="prompt" @submit.prevent>
                     <span aria-hidden="true">&gt;_</span>
                     <input
                       ref="searchField"
@@ -265,7 +316,6 @@ onUnmounted(() => {
                       aria-label="Search public posts, excluding Moments"
                       autocomplete="off"
                       :disabled="!powered"
-                      @input="story = undefined"
                     >
                   </form>
                 </div>
@@ -305,9 +355,9 @@ onUnmounted(() => {
                   class="key"
                   :data-lock="`Channel ${formatNumber(index)}`"
                   type="button"
-                  :aria-current="current(index)"
+                  :aria-pressed="screenChannel === index"
                   :disabled="!powered"
-                  @click="tune(index, true)"
+                  @click="tuneScreen(index)"
                 ><b>{{ formatNumber(index) }}</b>{{ item.name }}</button>
               </div>
               <button
@@ -322,22 +372,13 @@ onUnmounted(() => {
         <div id="records" ref="records" tabindex="-1">
           <section v-if="story" class="band">
             <button type="button" class="back link" data-lock="Back" @click="closePost">
-              ← Back to {{ hasQuery ? 'search results' : channelName }}
+              ← Back to {{ channelName }}
             </button>
             <article>
               <span class="meta">{{ CHANNELS[story.channel].name }} · Sample excerpt</span>
               <h2 lang="zh-CN">{{ story.title }}</h2>
               <p lang="zh-CN">{{ story.excerpt }}</p>
             </article>
-          </section>
-          <section v-else-if="hasQuery" class="band">
-            <div class="section-head">
-              <h2>Search results · {{ matches.length }}</h2>
-              <button type="button" class="link" data-lock="Clear search" @click="clearSearch">
-                Clear ×
-              </button>
-            </div>
-            <ArchiveFeed :posts="matches" @open="openPost" />
           </section>
           <template v-else-if="channel === 0">
             <section class="band">
