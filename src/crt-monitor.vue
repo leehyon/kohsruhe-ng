@@ -259,14 +259,6 @@ onMounted(() => { screenReady.value = true; });
     <div class="controls">
       <div class="knobs" role="group" aria-label="Archive filters">
         <div v-for="dial in dials" :key="dial.label" class="knob">
-          <svg class="ticks" viewBox="0 0 48 48" aria-hidden="true">
-            <line
-              v-for="(option, index) in dial.options"
-              :key="option"
-              x1="24" y1="1" x2="24" :y2="index === dial.index.value ? 6 : 4"
-              :transform="`rotate(${dialAngle(index, dial.options.length)} 24 24)`"
-            />
-          </svg>
           <button
             class="dial"
             type="button"

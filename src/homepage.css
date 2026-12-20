@@ -722,66 +722,40 @@ html:has(.crt-full[open]) {
   }
 }
 .controls {
-  --panel: #d9d6cf;
-  --key-face: #e8e6e0;
-  --key-inset: #c7c4bb;
-  --key-edge: #8e8b81;
-  --key-highlight: #f4f2ee;
-  --key-ink: #34332f;
-  --power-indicator: #39734b;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
-  padding: 7px 9px 6px;
-  min-height: 63px;
-  color: var(--key-ink);
-  background: var(--panel);
-  border-top: 1px solid var(--key-edge);
-}
-.night .controls {
-  --panel: #2d2d2b;
-  --key-face: #3c3c39;
-  --key-inset: #282826;
-  --key-edge: #6d6c65;
-  --key-highlight: #53534f;
-  --key-ink: #e5e3db;
-  --power-indicator: #81b78b;
+  margin-top: 10px;
+  padding: 4px 9px;
+  background: linear-gradient(var(--ledge), var(--shell));
+  box-shadow: inset 1px 2px 2px #1c1a143b, inset -1px -1px var(--light);
+  border-top: 1px solid var(--rivet);
 }
 .knobs {
   display: flex;
-  gap: 13px;
+  gap: 6px;
   margin-right: auto;
 }
 .knob {
   display: grid;
   place-items: center;
-  grid-template-rows: 48px auto;
-  min-width: 62px;
-  gap: 1px;
-  position: relative;
+  grid-template-rows: 34px auto;
+  min-width: 44px;
+  gap: 2px;
   font-size: 10px;
+  line-height: 1.2;
   letter-spacing: 0.065em;
   text-transform: uppercase;
 }
-.ticks {
-  position: absolute;
-  top: 0;
-  width: 48px;
-  height: 48px;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  pointer-events: none;
-}
 .dial {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--key-face);
-  border: 1px solid var(--key-edge);
-  box-shadow: inset 0 1px var(--key-highlight), 0 1px var(--key-edge);
+  background: radial-gradient(circle at 37% 35%, var(--light), var(--shell) 53%, var(--ledge));
+  border: 1px solid var(--edge);
+  box-shadow: 0 2px var(--rivet), inset 1px 1px var(--light), inset -2px -2px var(--rivet);
 }
 .dial::before {
   content: "";
@@ -815,40 +789,58 @@ html:has(.crt-full[open]) {
     0 1px var(--rivet);
 }
 .controls .key {
+  --cap-light: var(--light);
+  --cap-base: var(--shell);
+  --cap-edge: var(--rivet);
   position: relative;
   display: grid;
   place-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 5px;
-  border: 1px solid var(--key-edge);
-  border-radius: 2px;
-  background: var(--key-face);
-  box-shadow: inset 0 1px var(--key-highlight), 0 1px var(--key-edge);
-  font: 600 10px/1.2 var(--mono);
-  letter-spacing: 0.04em;
+  width: 48px;
+  height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: linear-gradient(var(--cap-light), var(--cap-base));
+  box-shadow: inset 0 -1px var(--cap-edge), 0 2px var(--cap-edge);
+  font: 600 10px/1.3 var(--mono);
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 .presets b {
-  font-size: 11px;
+  font-size: 12px;
 }
-#power::before {
+.controls .key[aria-pressed]::before {
   content: "";
-  width: 6px;
-  height: 6px;
-  margin: 0 auto 4px;
-  border: 1px solid var(--key-edge);
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--panel);
+  background: var(--cap-edge);
+  box-shadow: inset 0 1px 1px #0005;
 }
-#power[aria-pressed="true"]::before {
-  border-color: var(--power-indicator);
-  background: var(--power-indicator);
+.controls .key[aria-pressed="true"]:not(:disabled)::before {
+  background: #ffc65c;
+  box-shadow: 0 0 0 1px #57391599;
 }
-.controls .key[aria-pressed="true"]:not(:disabled),
+#power {
+  --cap-light: #ad5847;
+  --cap-base: #934232;
+  --cap-edge: #632d23;
+  color: #fff5e5;
+}
+.controls .key[aria-pressed="true"]:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px var(--cap-edge), 0 1px var(--cap-edge);
+}
 .controls .key:active:not(:disabled) {
-  background: var(--key-inset);
-  box-shadow: inset 0 1px 2px var(--key-edge);
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 3px var(--cap-edge);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .controls .key {
+    transition: transform 90ms ease-out, box-shadow 90ms ease-out;
+  }
 }
 .dial:not(:disabled):active {
   transform: translateY(1px);
@@ -1081,7 +1073,6 @@ footer {
     padding-inline: 5px;
   }
   .knobs {
-    gap: 7px;
     flex-basis: 100%;
   }
   .table-head {
@@ -1106,9 +1097,6 @@ footer {
   }
 }
 @media (max-width: 360px) {
-  .knobs {
-    gap: 5px;
-  }
   .glass {
     height: 251px;
   }
