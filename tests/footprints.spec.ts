@@ -13,8 +13,8 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
     await page.goto('/');
     expect(requests).toBe(0);
     await page.getByRole('navigation', { name: 'Channel shortcuts' })
-      .getByRole('button', { name: 'Footprints' }).tap();
-    const records = page.locator('#records');
+      .getByRole('link', { name: 'About' }).tap();
+    const records = page.getByRole('region', { name: 'About' });
     const map = records.getByRole('region', { name: 'Travel map' });
     await expect(map.getByRole('status')).toHaveText(/Map not configured|Map failed to load/);
     const years = records.getByRole('group', { name: 'Visit year' });
@@ -23,11 +23,12 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
     ]);
     await expect(years.getByRole('button', { pressed: true })).toHaveText('All');
     await years.getByText('2026').tap();
-    await expect(records.locator('.count')).toHaveText('30 places');
+    const count = records.locator('.meta.count');
+    await expect(count).toHaveText('30 places');
     await years.getByText('2025').tap();
-    await expect(records.locator('.count')).toHaveText('10 places');
+    await expect(count).toHaveText('10 places');
     await years.getByText('Earlier').tap();
-    await expect(records.locator('.count')).toHaveText('103 places');
+    await expect(count).toHaveText('103 places');
     await expect(map.getByRole('status')).toBeVisible();
     await expect(records.locator('input, article, .feed, .places')).toHaveCount(0);
     for (const width of [390, 320]) {
@@ -92,16 +93,16 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     const origin = server.resolvedUrls!.local[0];
     await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto(origin);
-    const open = page.locator('#desktop').getByRole('button', { name: 'Footprints' });
+    const nav = page.locator('#desktop');
+    const open = nav.getByRole('link', { name: 'About' });
+    const map = page.getByRole('region', { name: 'Travel map' });
     await expect(open).toBeVisible();
+    await expect(map.getByRole('status')).toHaveText('Map loads when in view.');
+    await expect(map).not.toBeInViewport();
     expect(requests).toBe(0);
     await open.click();
-    const map = page.getByRole('region', { name: 'Travel map' });
-    await expect(map.getByRole('status')).toHaveText('Map failed to load.');
-    await expect(map.getByRole('button')).toHaveCount(0);
-    const home = page.getByRole('button', { name: 'Kohsruhe home' });
-    await home.click();
-    await open.click();
+    await expect(map.getByRole('status')).toContainText('Map failed to load.');
+    await map.getByRole('button', { name: 'Retry' }).click();
     const canvas = map.locator('.canvas');
     await expect(canvas).toHaveAttribute('data-service', `${origin}_AMapService`);
     await expect(canvas).toHaveAttribute('data-view', '166');
@@ -157,7 +158,12 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await map.getByRole('button', { name: 'Fit all' }).click();
     await expect(popup).toHaveCount(0);
     await expect(canvas).toHaveAttribute('data-view', '166');
-    await home.click();
+    await page.getByRole('button', { name: 'Kohsruhe home' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(canvas).toBeAttached();
+    await expect(page.locator('body')).not.toHaveAttribute('data-destroyed', 'yes');
+    await page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('button', { name: 'Blog' }).click();
+    await expect(page).toHaveURL(/\/blog$/);
     await expect(page.locator('body')).toHaveAttribute('data-destroyed', 'yes');
     await page.clock.setFixedTime(new Date('2028-06-15T12:00:00Z'));
     await page.setViewportSize({ width: 1366, height: 900 });

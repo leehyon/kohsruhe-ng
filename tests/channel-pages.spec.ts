@@ -59,11 +59,15 @@ test.describe('channel pages', () => {
     await expect(page.locator('.channel-heading .number')).toHaveText('06');
     await expect(page.locator('.channel-heading h2')).toHaveText('Lab');
 
-    // a homepage channel comes back to the homepage, on that channel's band
-    await page.locator('#desktop').getByRole('button', { name: 'Footprints' }).click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('#records .channel-heading h2')).toHaveText('Footprints');
-    await expect(page.locator('#records .atlas')).toHaveCount(1);
+    const about = page.locator('#desktop').getByRole('link', { name: 'About' });
+    await expect(about).toHaveAttribute('href', '/#whoami');
+    await about.click();
+    await expect(page).toHaveURL(/\/#whoami$/);
+    const section = page.getByRole('region', { name: 'About' });
+    await expect(section).toBeFocused();
+    await expect(section.getByRole('heading', { name: 'About' })).toBeInViewport();
+    await expect(section.getByRole('region', { name: 'Travel map' })).toBeVisible();
+    await expect(page.locator('#recent .entry')).toHaveCount(5);
   });
 
   test('the Blog page lists every post, opens one in place, and the homepage only previews the latest five', async ({ page }) => {
@@ -329,8 +333,8 @@ test.describe('channel pages', () => {
     await expect(palette).toBeVisible();
     await field.fill('Footprints');
     await field.press('Enter');
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('#records .channel-heading h2')).toHaveText('Footprints');
+    await expect(page).toHaveURL(/\/#whoami$/);
+    await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
 
     await page.locator('#desktop').getByRole('button', { name: 'Media' }).click();
     await expect(page).toHaveURL(/\/media$/);
@@ -410,6 +414,11 @@ test.describe('channel pages', () => {
       await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
       await expect(page.locator('.channel-heading .count')).toHaveText('5 posts');
       await expect(page.locator('.feed .entry')).toHaveCount(5);
+      await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+      await expect(page).toHaveURL(/\/#whoami$/);
+      await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
+      await expect(page.getByRole('heading', { name: 'Footprints' })).toBeVisible();
+      await expect(page.locator('#recent .entry')).toHaveCount(5);
       await page.goto('/memos');
       await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
       await expect(page.locator('.channel-heading .count')).toHaveText('LOADING');

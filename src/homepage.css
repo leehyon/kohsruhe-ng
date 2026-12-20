@@ -126,15 +126,15 @@ footer {
   display: flex;
   align-self: stretch;
 }
-#desktop button {
+#desktop :is(button, a) {
   font-size: 14px;
   padding: 0 clamp(5px, 0.6vw, 10px);
 }
-#desktop button:hover,
+#desktop :is(button, a):hover,
 .logo:hover {
   color: var(--yellow);
 }
-#desktop button[aria-current] {
+#desktop :is(button, a)[aria-current] {
   color: #16150f;
   background: var(--yellow);
 }
@@ -832,7 +832,14 @@ html:has(.crt-full[open]) {
   display: flex;
   gap: 4px;
 }
-.direct button {
+#desktop a,
+.direct a {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+.direct :is(button, a) {
   border: 1px solid var(--edge);
   background: linear-gradient(var(--light), var(--shell));
   box-shadow:
@@ -997,7 +1004,8 @@ footer {
   padding: 9px 39px;
 }
 #records,
-#recent {
+#recent,
+#whoami {
   scroll-margin-top: 44px;
 }
 @media (max-width: 1100px) {
@@ -1014,13 +1022,13 @@ footer {
     gap: 3px;
     padding: 9px 12px 0;
   }
-  .direct button {
+  .direct :is(button, a) {
     min-width: 0;
     min-height: 44px;
     font: 12px var(--mono);
     color: var(--case-ink);
   }
-  .direct button[aria-current] {
+  .direct :is(button, a)[aria-current] {
     background: var(--yellow);
     color: #171611;
   }
@@ -1080,7 +1088,7 @@ footer {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     padding-inline: 12px;
   }
-  .direct button {
+  .direct :is(button, a) {
     font-size: clamp(10px, 2.7vw, 12px);
   }
   .hero {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 import { CHANNELS, formatNumber } from './archive';
 import type { ArchivePost } from './archive';
@@ -8,7 +8,7 @@ import FollowFrame from './follow-frame.vue';
 import MapSurround from './map-surround.vue';
 import SearchPalette from './search-palette.vue';
 import ScrollRuler from './scroll-ruler.vue';
-import { channelPath, night, pendingPost } from './site';
+import { ABOUT_PATH, channelPath, night, pendingPost } from './site';
 
 // The window the whole site lives in: the map round it, the status bar, the caption strip, the
 // channel shortcuts, the footer and the global search. Home and the channel pages share it.
@@ -17,7 +17,7 @@ const props = withDefaults(defineProps<{
   section: string;
   sections?: string;
 }>(), {
-  sections: '.hero, #records .band',
+  sections: '.hero, #records .band, #whoami',
 });
 
 const emit = defineEmits<{
@@ -37,9 +37,11 @@ function isCurrentPage(path: string) {
 }
 
 function pick(index: number) {
-  // the page channels are pages of their own; the other channels are bands on the homepage.
-  // Choosing the page you are already on lets it reset its own view (Blog returns to its list).
   const path = channelPath(index);
+  if (path === ABOUT_PATH) {
+    void router.push(path);
+    return;
+  }
   if (path !== '/') {
     if (isCurrentPage(path)) emit('select', index);
     else void router.push(path);
@@ -49,8 +51,6 @@ function pick(index: number) {
 }
 
 async function pickPost(post: ArchivePost) {
-  // a post opens on its channel's page; the page hands it to its own list, or the homepage
-  // picks up a pending post once it mounts
   const path = channelPath(post.channel);
   if (isCurrentPage(path)) {
     emit('post', post);
@@ -94,14 +94,17 @@ onUnmounted(() => {
         @click="pick(0)"
       >KOHSRUHE</button>
       <nav id="desktop" aria-label="Channels">
-        <button
+        <component
           v-for="(item, index) in CHANNELS.slice(1)"
           :key="item.name"
-          type="button"
-          :aria-current="index + 1 === channel ? 'page' : undefined"
+          :is="item.name === 'About' ? RouterLink : 'button'"
+          :to="item.name === 'About' ? ABOUT_PATH : undefined"
+          :type="item.name === 'About' ? undefined : 'button'"
+          :aria-current="index + 1 === channel ? (item.name === 'About' ? 'location' : 'page') : null"
+          :aria-current-value="item.name === 'About' ? 'location' : undefined"
           :data-lock="`Channel ${formatNumber(index + 1)}`"
-          @click="pick(index + 1)"
-        >{{ item.name }}</button>
+          @click="item.name !== 'About' && pick(index + 1)"
+        >{{ item.name }}</component>
       </nav>
       <span class="preview cell push">PREVIEW</span>
       <button
@@ -124,14 +127,17 @@ onUnmounted(() => {
     <div class="win">
       <div class="caption"><span>{{ props.section }}</span><span>PREVIEW</span></div>
       <nav class="direct" aria-label="Channel shortcuts">
-        <button
+        <component
           v-for="(item, index) in CHANNELS"
           :key="item.name"
-          type="button"
-          :aria-current="index === channel ? 'page' : undefined"
+          :is="item.name === 'About' ? RouterLink : 'button'"
+          :to="item.name === 'About' ? ABOUT_PATH : undefined"
+          :type="item.name === 'About' ? undefined : 'button'"
+          :aria-current="index === channel ? (item.name === 'About' ? 'location' : 'page') : null"
+          :aria-current-value="item.name === 'About' ? 'location' : undefined"
           :data-lock="`Channel ${formatNumber(index)}`"
-          @click="pick(index)"
-        >{{ item.name }}</button>
+          @click="item.name !== 'About' && pick(index)"
+        >{{ item.name }}</component>
       </nav>
       <slot />
       <footer>

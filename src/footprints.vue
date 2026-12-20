@@ -2,10 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { loadAMap, mapKey, type TravelMap } from './amap';
-import ChannelHeading from './channel-heading.vue';
 import places from './footprints.json';
 
-const props = defineProps<{ night: boolean; channel: number }>();
+const props = defineProps<{ night: boolean }>();
 const style = computed(() => `amap://styles/${props.night ? 'dark' : 'grey'}`);
 const thisYear = new Date().getFullYear();
 const years = ['All', String(thisYear), String(thisYear - 1), String(thisYear - 2), 'Earlier'];
@@ -21,7 +20,7 @@ const visible = computed(() => places.flatMap((place, index) => {
   const visits = place.visits.filter(({ date }) => matchesYear(date));
   return visits.length ? [{ ...place, visits, index }] : [];
 }));
-const state = ref<'disabled' | 'loading' | 'ready' | 'failed'>(mapKey ? 'loading' : 'disabled');
+const state = ref<'disabled' | 'idle' | 'loading' | 'ready' | 'failed'>(mapKey ? 'idle' : 'disabled');
 const canvas = ref<HTMLElement>();
 const panel = ref<HTMLElement>();
 const closeButton = ref<HTMLButtonElement>();
@@ -32,6 +31,7 @@ const expandError = ref(false);
 let map: TravelMap | undefined;
 let timeout: number | undefined;
 let disposed = false;
+let observer: IntersectionObserver | undefined;
 let fit: () => void;
 let updateMarkers: (() => void) | undefined;
 let deselect: (() => void) | undefined;
@@ -73,12 +73,11 @@ async function expand() {
   }
 }
 
-onMounted(async () => {
-  const records = document.getElementById('records');
-  if (records === document.activeElement) records?.scrollIntoView();
-  if (!mapKey) return;
-  canExpand.value = document.fullscreenEnabled;
-  document.addEventListener('fullscreenchange', syncFullscreen);
+async function startMap() {
+  if (!mapKey || (state.value !== 'idle' && state.value !== 'failed')) return;
+  state.value = 'loading';
+  await nextTick();
+  if (disposed) return;
   try {
     const sdk = await loadAMap();
     if (disposed || !canvas.value) return;
@@ -146,26 +145,47 @@ onMounted(async () => {
   } catch {
     unavailable();
   }
+}
+
+function retryMap() {
+  panel.value?.focus({ preventScroll: true });
+  void startMap();
+}
+
+onMounted(() => {
+  if (!mapKey || !panel.value) return;
+  canExpand.value = document.fullscreenEnabled;
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer?.disconnect();
+    void startMap();
+  });
+  observer.observe(panel.value);
 });
 
 onBeforeUnmount(() => {
   disposed = true;
+  observer?.disconnect();
   document.removeEventListener('fullscreenchange', syncFullscreen);
   disposeMap();
 });
 </script>
 
 <template>
-  <ChannelHeading :channel="channel">
-    {{ visible.length }} {{ visible.length === 1 ? 'place' : 'places' }}
-  </ChannelHeading>
+  <div class="section-head">
+    <h3>Footprints</h3>
+    <span class="meta count" aria-live="polite">
+      {{ visible.length }} {{ visible.length === 1 ? 'place' : 'places' }}
+    </span>
+  </div>
   <div class="years" role="group" aria-label="Visit year">
     <button
       v-for="option in years" :key="option" type="button"
       :aria-pressed="option === year" @click="year = option"
     >{{ option }}</button>
   </div>
-  <div ref="panel" class="atlas" role="region" aria-label="Travel map" @keydown.esc="closeVisit">
+  <div ref="panel" class="atlas" role="region" aria-label="Travel map" tabindex="-1" @keydown.esc="closeVisit">
     <div v-if="state === 'loading' || state === 'ready'" ref="canvas" class="canvas"></div>
     <template v-if="state === 'ready'">
       <div class="tools">
@@ -195,13 +215,22 @@ onBeforeUnmount(() => {
     </template>
     <div v-else role="status">
       <template v-if="state === 'disabled'">Map not configured.</template>
-      <template v-else-if="state === 'failed'">Map failed to load.</template>
+      <template v-else-if="state === 'failed'">
+        Map failed to load. <button type="button" @click="retryMap">Retry</button>
+      </template>
+      <template v-else-if="state === 'idle'">Map loads when in view.</template>
       <template v-else>Loading AMap…</template>
     </div>
   </div>
 </template>
 
 <style scoped>
+.section-head {
+  margin-top: 24px;
+}
+.section-head h3 {
+  margin: 0;
+}
 .years {
   font: 0.8125rem/1.4 var(--mono);
   display: flex;

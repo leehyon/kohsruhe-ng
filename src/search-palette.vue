@@ -2,7 +2,7 @@
 // Adapted from pseudoyuOS MachineLayer.vue and machine.css. See public/pseudoyuOS-LICENSE.txt.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import { CHANNELS, formatNumber, matchesPost, postLabel, POSTS } from './archive';
+import { BLOG_POSTS, CHANNELS, formatNumber, matchesPost, postLabel } from './archive';
 import type { ArchivePost } from './archive';
 
 const emit = defineEmits<{
@@ -15,6 +15,7 @@ interface ChannelItem {
   t: string;
   d: string;
   index: number;
+  keywords?: string;
 }
 interface PostItem {
   kind: 'post';
@@ -25,10 +26,11 @@ interface PostItem {
 }
 type Item = ChannelItem | PostItem;
 
-const channels: ChannelItem[] = CHANNELS.map(({ name, alias }, index) => ({
-  kind: 'channel', t: name, d: alias, index,
+const channels: ChannelItem[] = CHANNELS.map((channel, index) => ({
+  kind: 'channel', t: channel.name, d: channel.alias, index,
+  keywords: 'keywords' in channel ? channel.keywords : undefined,
 }));
-const records: PostItem[] = POSTS.map((post): PostItem => {
+const records: PostItem[] = BLOG_POSTS.map((post): PostItem => {
   return {
     kind: 'post',
     t: post.title,
@@ -50,7 +52,7 @@ const items = computed<Item[]>(() => {
   if (!term) return [...channels.slice(0, 5), ...records.slice(0, 5)];
   const has = (text: string) => text.toLowerCase().includes(term);
   const channelHits = channels.filter((item) =>
-    [item.t, item.d, formatNumber(item.index)].some(has));
+    [item.t, item.d, item.keywords ?? '', formatNumber(item.index)].some(has));
   const postHits = records.filter((item) =>
     has(item.d) || has(item.no) || matchesPost(item.post, term));
   return [...channelHits, ...postHits].slice(0, 9);

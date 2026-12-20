@@ -617,10 +617,11 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Channels', exact: true });
   await expect(nav.getByRole('button', { name: /^(Now|Threads|LIVE)$/ })).toHaveCount(0);
-  const footprints = nav.getByRole('button', { name: 'Footprints' });
-  await footprints.click();
+  const about = nav.getByRole('link', { name: 'About' });
+  await about.click();
   const records = page.locator('#records');
-  await expect(records.getByRole('heading')).toHaveText('Footprints');
+  await expect(page).toHaveURL(/\/#whoami$/);
+  await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
   await page.evaluate(() => window.scrollTo(0, 0));
   const previous = await records.innerHTML();
   const screen = page.locator('#screen');
@@ -667,9 +668,9 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await expect(term).toHaveAttribute('aria-pressed', 'true');
   await expect(now).toHaveCount(0);
   await expect(archive).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/#whoami$/);
   expect(await records.innerHTML()).toBe(previous);
-  await expect(footprints).toHaveAttribute('aria-current', 'page');
+  await expect(about).toHaveAttribute('aria-current', 'location');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
@@ -818,7 +819,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette).toBeVisible();
   await expect(field).toBeFocused();
   await expect(palette.locator('li')).toHaveCount(10);
-  await expect(palette).toContainText('6 records');
+  await expect(palette).toContainText('5 records');
 
   await field.fill('零散笔记');
   await expect(palette.locator('li')).toHaveText(['Memos零散笔记']);
@@ -990,29 +991,44 @@ test('CRT results scroll with the wheel without showing a scrollbar', async ({ p
   expect(await results.evaluate((node) => node.scrollTop)).toBe(scrollTop);
 });
 
-test('channel headings match navigation and keep the year controls in Footprints', async ({ page }) => {
+test('About stays on the homepage and supports mobile jumps, deep links and browser history', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.route('https://webapi.amap.com/**', (route) => route.abort());
   await page.route('**/api/moments', (route) => route.fulfill({
     json: { moments: [{ id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '先记在这里。' }] },
   }));
   await page.goto('/');
-  const records = page.locator('#records');
-  await expect(records.locator('.channel-heading')).toHaveCount(0);
-  const channels = page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('button');
-  // Blog and the other channel pages are pages of their own, covered by tests/channel-pages.spec.ts;
-  // Footprints is the only channel left with a heading band on the homepage
-  const button = channels.nth(7);
-  const name = await button.innerText();
-  await button.click();
-  const heading = records.locator('.channel-heading');
-  await expect(records.getByRole('heading', { level: 2 })).toHaveText([name]);
+  const about = page.getByRole('region', { name: 'About' });
+  const title = about.getByRole('heading', { name: 'About', exact: true });
+  const link = page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('link', { name: 'About' });
+  const heading = about.locator('.channel-heading');
+  await expect(title).toBeAttached();
+  await expect(title).not.toBeInViewport();
+  await expect(link).not.toHaveAttribute('aria-current', 'location');
+  await link.press('Enter');
+  await expect(page).toHaveURL(/\/#whoami$/);
+  await expect(about).toBeFocused();
+  await expect(title).toBeInViewport();
+  await expect(link).toHaveAttribute('aria-current', 'location');
   await expect(heading.locator('.number')).toHaveText('07');
   await expect(heading.locator('.scale')).toBeVisible();
-  await expect(heading.locator('.count')).toHaveText('166 places');
-  await expect(records.getByRole('group', { name: 'Visit year' })).toHaveCount(1);
-  await expect(records.locator('.atlas')).toBeVisible();
+  await expect(about.getByRole('heading', { name: 'Footprints' })).toBeVisible();
+  await expect(about.getByRole('group', { name: 'Visit year' })).toBeVisible();
   expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(title).not.toBeInViewport();
+  await link.press('Enter');
+  await expect(title).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(title).not.toBeInViewport();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/#whoami$/);
+  await expect(title).toBeInViewport();
+  await page.reload();
+  await expect(title).toBeInViewport();
+  await expect(page.locator('#recent .entry')).toHaveCount(5);
 });
 
 test('exposes direct touch navigation without horizontal overflow', async ({ page }) => {
@@ -1065,7 +1081,7 @@ test('exposes direct touch navigation without horizontal overflow', async ({ pag
 });
 
 test('the scroll ruler marks every section and the screen span, and stays in the window margin', async ({ page }) => {
-  // Short enough that scrolling reaches the Latest posts band on a two-section homepage
+  // Short enough that each band can reach the reading line.
   await page.setViewportSize({ width: 1366, height: 600 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', (route) => route.fulfill({
@@ -1077,7 +1093,7 @@ test('the scroll ruler marks every section and the screen span, and stays in the
   const bracket = ruler.locator('.span');
   await expect(ruler).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe('none');
-  await expect(marks).toHaveCount(2);
+  await expect(marks).toHaveCount(3);
   await expect(marks.first()).toHaveClass(/on/);
 
   // The ruler rides the window's right edge, inside the map margin, and the page scrolls natively
@@ -1101,7 +1117,7 @@ test('the scroll ruler marks every section and the screen span, and stays in the
   await expect.poll(async () => (await bracket.boundingBox())!.y).toBeGreaterThan(travel);
   const expected = await page.evaluate(() => {
     const line = window.scrollY + window.innerHeight * 0.3;
-    const tops = [...document.querySelectorAll<HTMLElement>('.hero, #records .band')]
+    const tops = [...document.querySelectorAll<HTMLElement>('.hero, #records .band, #whoami')]
       .map((section) => section.getBoundingClientRect().top + window.scrollY);
     return tops.reduce((found, top, index) => (top <= line ? index : found), -1);
   });
