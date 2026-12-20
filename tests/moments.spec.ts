@@ -9,53 +9,101 @@ const MOMENTS = [
   { id: 'memos/1', createdAt: '2026-12-17T08:00:00Z', text: '留一点空白。' },
 ];
 
-test('Memos channel shows what the endpoint returns without adding memos to TERM', async ({ page }) => {
+test('Memos is a page of its own that shows what the endpoint returns and stays out of TERM', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 1000 });
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: MOMENTS } }));
   await page.goto('/');
-  const records = page.locator('#records');
-  await expect(records.locator('.timeline').first()).toContainText('傍晚的光留在屏幕里。');
-  await expect(records.locator('.timeline')).toHaveCount(1);
-  await expect(page.getByText('Memos · Preview')).toHaveCount(0);
+  // the homepage keeps only the hero and the latest posts; no memo band or preview
+  await expect(page.locator('#records .band h2')).toHaveText(['Latest posts']);
+  await expect(page.locator('.timeline')).toHaveCount(0);
+  await expect(page.locator('#records')).not.toContainText('傍晚的光留在屏幕里。');
 
   await page.getByRole('navigation', { name: 'Channels', exact: true })
     .getByRole('button', { name: 'Memos' }).click();
-  await expect(records.getByRole('heading', { level: 2 })).toHaveText('Memos');
-  await expect(records.locator('.timeline')).toHaveCount(3);
-  await expect(records.locator('.timeline p')).toHaveText(MOMENTS.map((moment) => moment.text));
-  await expect(records.locator('.count')).toHaveText('3 memos');
-  await expect(records.locator('.timeline .meta').first()).toHaveText(/19 Dec 2026/);
+  await expect(page).toHaveURL(/\/memos$/);
+  await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
+  await expect(page.locator('.channel-heading .number')).toHaveText('02');
+  await expect(page.locator('.channel-heading .count')).toHaveText('3 memos');
+  await expect(page.locator('.timeline')).toHaveCount(3);
+  await expect(page.locator('.timeline p')).toHaveText(MOMENTS.map((moment) => moment.text));
+  await expect(page.locator('.timeline .meta').first()).toHaveText(/19 Dec 2026/);
+  await expect(page.locator('#desktop').getByRole('button', { name: 'Memos' }))
+    .toHaveAttribute('aria-current', 'page');
+  // the Memos page has no homepage bands and no CRT
+  await expect(page.locator('#records')).toHaveCount(0);
+  await expect(page.locator('.hero')).toHaveCount(0);
+  await expect(page.locator('.machine')).toHaveCount(0);
 
+  await page.goto('/');
   await page.getByRole('button', { name: 'Open archive' }).click();
   const results = page.locator('#term-results');
   await expect(results.getByRole('button').first()).toBeVisible();
   await expect(results).not.toContainText('傍晚的光留在屏幕里');
 });
 
-test('Memos channel reports empty, unavailable and single-record states', async ({ page }) => {
+test('Memos page reports empty, unavailable and single-record states', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
-  await page.goto('/');
-  const records = page.locator('#records');
-  await expect(records).toContainText('No memos yet.');
-  await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Memos' }).click();
-  await expect(records.locator('.timeline')).toHaveCount(0);
-  await expect(records.locator('.count')).toHaveText('0 memos');
+  await page.goto('/memos');
+  await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
+  await expect(page.locator('.timeline')).toHaveCount(0);
+  await expect(page.locator('.channel-heading .count')).toHaveText('0 memos');
+  await expect(page.locator('.notice')).toHaveText('No memos yet.');
 
   await page.unroute('**/api/moments');
   await page.route('**/api/moments', (route) => route.fulfill({ status: 502, json: { error: 'moments unavailable' } }));
-  await page.goto('/');
-  await expect(records).toContainText('Memos unavailable.');
-  await expect(records.locator('.timeline')).toHaveCount(0);
+  await page.goto('/memos');
+  await expect(page.locator('.channel-heading .count')).toHaveText('UNAVAILABLE');
+  await expect(page.locator('.notice')).toHaveText('Memos unavailable.');
+  await expect(page.locator('.timeline')).toHaveCount(0);
 
   await page.unroute('**/api/moments');
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [MOMENTS[0]] } }));
-  await page.goto('/');
-  await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Memos' }).click();
-  await expect(records.locator('.timeline')).toHaveCount(1);
-  await expect(records.locator('.count')).toHaveText('1 memo');
+  const channels = page.getByRole('navigation', { name: 'Channels', exact: true });
+  await channels.getByRole('button', { name: 'Photos' }).click();
+  await expect(page).toHaveURL(/\/photos$/);
+  await channels.getByRole('button', { name: 'Memos' }).click();
+  await expect(page.locator('.timeline')).toHaveCount(1);
+  await expect(page.locator('.channel-heading .count')).toHaveText('1 memo');
+});
+
+test('Memos wraps long links on a phone and renders line breaks', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const text = `https://example.com/${'a'.repeat(100)}\n\n第二段`;
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ ...MOMENTS[0], text }] },
+  }));
+  await page.goto('/memos');
+  const body = page.locator('.timeline p');
+  await expect(body).toBeVisible();
+  expect(await body.innerText()).toBe(text);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('channel switches start at the top and browser history restores scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: {
+      moments: Array.from({ length: 25 }, (_, index) => ({
+        ...MOMENTS[0], id: `memos/${index}`,
+      })),
+    },
+  }));
+  await page.goto('/memos');
+  await expect(page.locator('.timeline')).toHaveCount(25);
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  const channels = page.getByRole('navigation', { name: 'Channels', exact: true });
+  await channels.getByRole('button', { name: 'Photos' }).click();
+  await expect(page).toHaveURL(/\/photos$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 100));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/memos$/);
+  await expect(page.locator('.timeline')).toHaveCount(25);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1000);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/photos$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(100);
 });
 
 const SNAPSHOT_KEY = 'moments:published:v1';

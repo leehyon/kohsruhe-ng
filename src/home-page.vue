@@ -8,28 +8,16 @@ import ArchiveFeed from './archive-feed.vue';
 import ChannelHeading from './channel-heading.vue';
 import CityTrace from './city-trace.vue';
 import CrtMonitor from './crt-monitor.vue';
-import {
-  formatMomentTime, momentsNotice, useMoments,
-} from './moments';
 import { channelPath, night, pendingChannel, pendingPost, useChannelNav } from './site';
 import SiteShell from './site-shell.vue';
 
 const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
-const { moments, state: momentsState } = useMoments();
-const notice = computed(() => momentsNotice(momentsState.value, moments.value.length));
 const channel = ref(0);
 const story = ref<ArchivePost>();
 let storyTrigger: HTMLButtonElement | undefined;
 const records = ref<HTMLElement>();
 const recent = ref<HTMLElement>();
 const channelName = computed(() => CHANNELS[channel.value].name);
-const momentsCount = computed(() => {
-  if (momentsState.value === 'idle' || momentsState.value === 'loading')
-    return 'LOADING';
-  if (momentsState.value === 'error')
-    return 'UNAVAILABLE';
-  return `${moments.value.length} ${moments.value.length === 1 ? 'memo' : 'memos'}`;
-});
 const path = computed(() => story.value ? CHANNELS[story.value.channel].name : channelName.value);
 const channelPosts = computed(() => POSTS.filter((post) => post.channel === channel.value));
 const latestPosts = POSTS.slice(0, 5);
@@ -135,19 +123,6 @@ onMounted(async () => {
           </article>
         </section>
         <template v-else-if="channel === 0">
-          <section class="band">
-            <div class="section-head">
-              <h2>Memos</h2>
-              <button type="button" class="link" :data-lock="`Channel ${formatNumber(MOMENTS)}`" @click="tune(MOMENTS, true)">
-                All memos →
-              </button>
-            </div>
-            <div v-if="moments.length" class="timeline">
-              <span class="meta">{{ formatMomentTime(moments[0].createdAt) }}</span>
-              <p lang="zh-CN">{{ moments[0].text }}</p>
-            </div>
-            <p v-else-if="notice" class="meta">{{ notice }}</p>
-          </section>
           <section id="recent" ref="recent" class="band" tabindex="-1">
             <div class="section-head">
               <h2>Latest posts</h2><span class="meta">05 · PREVIEW</span>
@@ -155,14 +130,6 @@ onMounted(async () => {
             <ArchiveFeed :posts="latestPosts" @open="openPost" />
           </section>
         </template>
-        <section v-else-if="channelName === 'Memos'" class="band">
-          <ChannelHeading :channel="channel">{{ momentsCount }}</ChannelHeading>
-          <p v-if="!moments.length && notice" class="meta" aria-live="polite">{{ notice }}</p>
-          <div v-for="moment in moments" :key="moment.id" class="timeline">
-            <span class="meta">{{ formatMomentTime(moment.createdAt) }}</span>
-            <p lang="zh-CN">{{ moment.text }}</p>
-          </div>
-        </section>
         <section v-else-if="channelName === 'Footprints'" class="band">
           <Footprints :night="night" :channel="channel" />
         </section>

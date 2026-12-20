@@ -814,8 +814,8 @@ test('channel headings match navigation and keep the year controls in Footprints
   const records = page.locator('#records');
   await expect(records.locator('.channel-heading')).toHaveCount(0);
   const channels = page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('button');
-  // Photos, Media, Bookmarks and Lab are pages of their own, covered by tests/channel-pages.spec.ts
-  for (const channel of [1, 2, 7]) {
+  // Memos, Photos, Media, Bookmarks and Lab are pages of their own, covered by tests/channel-pages.spec.ts
+  for (const channel of [1, 7]) {
     const button = channels.nth(channel);
     const name = await button.innerText();
     await button.click();
@@ -824,10 +824,10 @@ test('channel headings match navigation and keep the year controls in Footprints
     await expect(heading.locator('.number')).toHaveText(`0${channel}`);
     await expect(heading.locator('.scale')).toBeVisible();
     await expect(heading.locator('.count')).toHaveText(
-      name === 'Footprints' ? '166 places' : name === 'Memos' ? '1 memo' : 'PREVIEW',
+      name === 'Footprints' ? '166 places' : 'PREVIEW',
     );
     await expect(records.getByRole('group', { name: 'Visit year' })).toHaveCount(name === 'Footprints' ? 1 : 0);
-    const content = name === 'Footprints' ? '.atlas' : name === 'Memos' ? '.timeline' : '.entry';
+    const content = name === 'Footprints' ? '.atlas' : '.entry';
     await expect(records.locator(content).first()).toBeVisible();
     expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
@@ -874,14 +874,17 @@ test('exposes direct touch navigation without horizontal overflow', async ({ pag
     },
   }));
   await page.goto('/');
+  await expect(page.locator('.timeline')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Channel shortcuts' })
     .getByRole('button', { name: 'Memos' }).click();
-  await expect(page.locator('#records')).toBeFocused();
-  await expect(page.locator('#records .timeline')).toHaveCount(3);
+  await expect(page).toHaveURL(/\/memos$/);
+  await expect(page.locator('.timeline')).toHaveCount(3);
+  await expect(page.locator('.timeline p').first()).toHaveText('先记在这里。');
 });
 
 test('the scroll ruler marks every section and the screen span, and stays in the window margin', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 900 });
+  // Short enough that scrolling reaches the Latest posts band on a two-section homepage
+  await page.setViewportSize({ width: 1366, height: 600 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', (route) => route.fulfill({
     json: { moments: [{ id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '先记在这里。' }] },
@@ -892,7 +895,7 @@ test('the scroll ruler marks every section and the screen span, and stays in the
   const bracket = ruler.locator('.span');
   await expect(ruler).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe('none');
-  await expect(marks).toHaveCount(3);
+  await expect(marks).toHaveCount(2);
   await expect(marks.first()).toHaveClass(/on/);
 
   // The ruler rides the window's right edge, inside the map margin, and the page scrolls natively
@@ -900,7 +903,7 @@ test('the scroll ruler marks every section and the screen span, and stays in the
   const rulerBox = (await ruler.boundingBox())!;
   expect(rulerBox.x).toBeCloseTo(windowBox.x + windowBox.width - 4, 0);
   expect(rulerBox.y).toBeGreaterThan(40);
-  expect(rulerBox.y + rulerBox.height).toBeLessThanOrEqual(900);
+  expect(rulerBox.y + rulerBox.height).toBeLessThanOrEqual(600);
   const key = (await page.locator('.map-key').boundingBox())!;
   expect(rulerBox.y + rulerBox.height).toBeLessThan(key.y);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe('none');
@@ -910,7 +913,7 @@ test('the scroll ruler marks every section and the screen span, and stays in the
   // reading line (30% down the screen), the same rule pseudoyuOS uses
   const total = await page.evaluate(() => document.documentElement.scrollHeight);
   const spanHeight = parseFloat(await bracket.evaluate((el) => el.style.height));
-  expect(spanHeight).toBeCloseTo(900 / total * rulerBox.height, 0);
+  expect(spanHeight).toBeCloseTo(600 / total * rulerBox.height, 0);
   const travel = (await bracket.boundingBox())!.y;
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(async () => (await bracket.boundingBox())!.y).toBeGreaterThan(travel);

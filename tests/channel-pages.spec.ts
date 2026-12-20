@@ -3,12 +3,26 @@ import { expect, test } from '@playwright/test';
 test.describe('channel pages', () => {
   test.use({ viewport: { width: 1366, height: 1000 } });
 
-  test('Photos, Media, Bookmarks and Lab open as pages of their own, and leave the homepage bands to the rest', async ({ page }) => {
+  test('Memos, Photos, Media, Bookmarks and Lab open as pages of their own, and leave the homepage bands to the rest', async ({ page }) => {
+    await page.route('**/api/moments', (route) => route.fulfill({
+      json: { moments: [{ id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '先记在这里。' }] },
+    }));
     await page.goto('/');
     const records = page.locator('#records');
     await expect(records.locator('.channel-heading')).toHaveCount(0);
 
     // the top nav and the channel shortcuts both leave the homepage
+    await page.locator('#desktop').getByRole('button', { name: 'Memos' }).click();
+    await expect(page).toHaveURL(/\/memos$/);
+    await expect(page.locator('.channel-heading .number')).toHaveText('02');
+    await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
+    await expect(page.locator('.channel-heading .count')).toHaveText('1 memo');
+    await expect(page.locator('.timeline')).toHaveCount(1);
+    await expect(page.locator('#desktop').getByRole('button', { name: 'Memos' }))
+      .toHaveAttribute('aria-current', 'page');
+    await expect(records).toHaveCount(0);
+    await expect(page.locator('.machine')).toHaveCount(0);
+
     await page.locator('#desktop').getByRole('button', { name: 'Photos' }).click();
     await expect(page).toHaveURL(/\/photos$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('03');
@@ -198,6 +212,10 @@ test.describe('channel pages', () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     try {
       const page = await context.newPage();
+      await page.goto('/memos');
+      await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
+      await expect(page.locator('.channel-heading .count')).toHaveText('LOADING');
+      await expect(page.locator('.timeline')).toHaveCount(0);
       await page.goto('/photos');
       await expect(page.locator('.channel-heading h2')).toHaveText('Photos');
       await expect(page.locator('.prints img')).toHaveCount(4);
@@ -240,5 +258,13 @@ test.describe('channel pages', () => {
         rows.map((row) => row.getBoundingClientRect().width));
       expect(Math.max(...widths)).toBeLessThanOrEqual(390);
     }
+
+    await page.route('**/api/moments', (route) => route.fulfill({
+      json: { moments: [{ id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '先记在这里。' }] },
+    }));
+    await page.goto('/memos');
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await expect(page.locator('.timeline')).toHaveCount(1);
+    await expect(page.getByRole('navigation', { name: 'Channel shortcuts' })).toBeVisible();
   });
 });

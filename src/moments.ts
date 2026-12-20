@@ -3,7 +3,7 @@
 // middleware locally). The endpoint already applies the ADR-002 rules, so the browser only
 // validates the shape and never talks to Memos or sees the token.
 
-import { onMounted, ref } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 
 export interface Moment {
   id: string;
@@ -18,9 +18,12 @@ export const MOMENTS_LOADING = 'Loading memos…';
 export const MOMENTS_EMPTY = 'No memos yet.';
 export const MOMENTS_UNAVAILABLE = 'Memos unavailable.';
 
-const moments = ref<Moment[]>([]);
-const state = ref<MomentsState>('idle');
-let started = false;
+let pendingLayout: Promise<boolean> | undefined;
+
+/** History navigation must wait until the timeline has its final height. */
+export function waitForMemosLayout() {
+  return pendingLayout;
+}
 
 function isMoment(value: unknown): value is Moment {
   if (typeof value !== 'object' || value === null)
@@ -31,29 +34,39 @@ function isMoment(value: unknown): value is Moment {
     && typeof record.text === 'string';
 }
 
-async function load() {
-  state.value = 'loading';
-  try {
-    const response = await fetch('/api/moments', { headers: { accept: 'application/json' } });
-    if (!response.ok)
-      throw new Error(`GET /api/moments ${response.status}`);
-    const body = await response.json() as { moments?: unknown };
-    if (!Array.isArray(body?.moments))
-      throw new Error('GET /api/moments: malformed response');
-    moments.value = body.moments.filter(isMoment);
-    state.value = 'ready';
-  } catch {
-    state.value = 'error';
-  }
-}
-
-// Fetches once per page load, after mount so the prerendered HTML stays free of network state;
-// the homepage preview and the Memos timeline read the same result.
+// Each visit reads the current snapshot after hydration, including after a failed visit.
 export function useMoments() {
-  if (!started) {
-    started = true;
-    onMounted(() => { void load(); });
+  const moments = ref<Moment[]>([]);
+  const state = ref<MomentsState>('idle');
+  const controller = new AbortController();
+  const { signal } = controller;
+
+  async function load() {
+    state.value = 'loading';
+    try {
+      const response = await fetch('/api/moments', { headers: { accept: 'application/json' }, signal });
+      if (!response.ok)
+        throw new Error(`GET /api/moments ${response.status}`);
+      const body = await response.json() as { moments?: unknown };
+      if (!Array.isArray(body?.moments))
+        throw new Error('GET /api/moments: malformed response');
+      moments.value = body.moments.filter(isMoment);
+      state.value = 'ready';
+    } catch {
+      if (!signal.aborted) state.value = 'error';
+    }
+    await nextTick();
+    return !signal.aborted;
   }
+
+  onMounted(() => {
+    const layout = load();
+    pendingLayout = layout;
+    void layout.then(() => {
+      if (pendingLayout === layout) pendingLayout = undefined;
+    });
+  });
+  onUnmounted(() => controller.abort());
   return { moments, state };
 }
 
