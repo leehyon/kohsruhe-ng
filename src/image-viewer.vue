@@ -34,37 +34,42 @@ function trap(event: KeyboardEvent) {
   next?.focus();
 }
 
+function onKeydown(event: KeyboardEvent) {
+  // A native modal (the search palette) takes precedence over the viewer.
+  if (event.defaultPrevented || document.querySelector('dialog:modal')) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    emit('close');
+  } else if (event.key === 'ArrowRight' && props.index < props.photos.length - 1) {
+    event.preventDefault();
+    emit('step', props.index + 1);
+  } else if (event.key === 'ArrowLeft' && props.index > 0) {
+    event.preventDefault();
+    emit('step', props.index - 1);
+  } else if (event.key === 'Tab') {
+    trap(event);
+  }
+}
+
+function startSwipe(event: TouchEvent) {
+  touchX = event.touches[0]?.clientX ?? 0;
+  touchY = event.touches[0]?.clientY ?? 0;
+}
+
+function endSwipe(event: TouchEvent) {
+  const end = event.changedTouches[0];
+  if (!end || document.querySelector('dialog:modal')) return;
+  const dx = end.clientX - touchX;
+  const dy = end.clientY - touchY;
+  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+  if (dx < 0 && props.index < props.photos.length - 1) emit('step', props.index + 1);
+  else if (dx > 0 && props.index > 0) emit('step', props.index - 1);
+}
+
 onMounted(() => {
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   keys = new AbortController();
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      emit('close');
-    } else if (event.key === 'ArrowRight' && props.index < props.photos.length - 1) {
-      event.preventDefault();
-      emit('step', props.index + 1);
-    } else if (event.key === 'ArrowLeft' && props.index > 0) {
-      event.preventDefault();
-      emit('step', props.index - 1);
-    } else if (event.key === 'Tab') {
-      trap(event);
-    }
-  }, { signal: keys.signal });
-  // a swipe flips: left is the next print, right the one before
-  window.addEventListener('touchstart', (event) => {
-    touchX = event.touches[0]?.clientX ?? 0;
-    touchY = event.touches[0]?.clientY ?? 0;
-  }, { passive: true, signal: keys.signal });
-  window.addEventListener('touchend', (event) => {
-    const end = event.changedTouches[0];
-    if (!end) return;
-    const dx = end.clientX - touchX;
-    const dy = end.clientY - touchY;
-    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
-    if (dx < 0 && props.index < props.photos.length - 1) emit('step', props.index + 1);
-    else if (dx > 0 && props.index > 0) emit('step', props.index - 1);
-  }, { passive: true, signal: keys.signal });
+  window.addEventListener('keydown', onKeydown, { signal: keys.signal });
   void nextTick(() => closeButton.value?.focus({ preventScroll: true }));
 });
 
@@ -84,7 +89,8 @@ onUnmounted(() => {
       aria-modal="true"
       :aria-label="`Image: ${photo.caption}`"
       @click="$emit('close')"
-      @keydown="trap"
+      @touchstart.passive="startSwipe"
+      @touchend.passive="endSwipe"
     >
       <figure class="lb" @click.stop>
         <div class="wbar">

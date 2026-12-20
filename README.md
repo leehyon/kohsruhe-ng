@@ -57,7 +57,7 @@ node scripts/memos-fetch.mjs
 - 首页标题每 5.2 秒轮换一组文案，共用的词始终保留，每次改口都先划掉原词，再解码新词。点击或按 Enter 可换句；悬停、聚焦、移出视口或切到后台时暂停轮换，开启减少动态效果时只手动切换。动效改编自 pseudoyuOS 的 MachineHome（[MIT 许可](public/pseudoyuOS-LICENSE.txt)）。
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
 - 频道与样例摘要在首页内切换；Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`），不生成独立文章页，也没有迁移旧站正文。状态栏时间来自访客设备。
-- 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板一次列出站点栏目与公开静态文章样例，支持按栏目名（含中文别名）、博客子类型（Weekly / Essays / Notes）、标题与摘要查找。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
+- 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板一次列出站点栏目与公开静态文章样例，支持按栏目名（含中文别名）、博客子类型（Weekly / Essays / Notes）、标题与摘要查找。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Latest posts）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
 - CRT 有两个频道：`01 TERM` 和 `02 LIVE`。首次进入首页或重新开机都回到 TERM 待机画面；保留亮点展开为横线的开机效果，开启减少动态效果时直接显示。换台只改变屏内内容，不跳页。
 - CRT 底部的 `TERM`、`LIVE`、`FULL` 和 `PWR` 共用相同尺寸和按压反馈。暗红色 `PWR` 与当前频道键在开机时略微压低，亮起琥珀色指示灯。
@@ -74,7 +74,7 @@ node scripts/memos-fetch.mjs
 - Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。条目为示例，数据在 `src/lab.ts`。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。
 - Memos、Photos、Media、Bookmarks 与 Lab 共用与首页一致的窗口框架（`src/site-shell.vue`）：状态栏、标题条、频道快捷键、页脚、全局搜索和滚动刻度尺；在这些页面里选择其他频道或文章会回到首页并打开对应栏目。
 - Memos 页（`/memos`）按时间倒序列出 `/api/moments` 返回的真实速记，每条显示本地时间与正文；标题栏右侧显示条数（`LOADING` / `UNAVAILABLE` / `N memos`），没有数据时显示对应提示（`Loading memos…` / `No memos yet.` / `Memos unavailable.`），不再显示静态样例，也不在构建产物里放正文。API 响应使用 `no-store`，不在 KV 之外增加 HTTP 缓存。
-- 每次进入 Memos 页都会重新读取公开快照；长链接自动折行，正文保留原有换行。切换到其他页面时从顶部开始，浏览器前进和后退恢复历史滚动位置。
+- 每次进入 Memos 页都会重新读取公开快照；长链接自动折行，去除发布标签时保留正文的段落和缩进。若快照中有无法解析的条目，整份时间线显示 `Memos unavailable.`，不把无效数据当作空列表。切换到其他页面时从顶部开始，浏览器前进和后退恢复历史滚动位置。
 - 没有接入 AI 或 D1/R2。后续边界见[设计决策记录](docs/decisions/kohsruhe-decision-records.md)。
 
 ## Footprints

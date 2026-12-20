@@ -9,6 +9,38 @@ const MOMENTS = [
   { id: 'memos/1', createdAt: '2026-12-17T08:00:00Z', text: '留一点空白。' },
 ];
 
+test('Memos sorts by the actual instant across offsets and fractional precisions', async () => {
+  const records = [
+    { ...publicMemo, name: 'memos/whole', createTime: '2026-01-01T23:00:00Z' },
+    { ...publicMemo, name: 'memos/offset', createTime: '2026-01-02T01:00:00+08:00' },
+    { ...publicMemo, name: 'memos/millisecond', createTime: '2026-01-01T23:00:00.500Z' },
+    { ...publicMemo, name: 'memos/submillisecond', createTime: '2026-01-02T07:00:00.500001+08:00' },
+  ];
+  const moments = await fetchPublishedMoments(
+    { baseUrl: 'https://memos.example.test', tag: 'kohsruhe' },
+    async () => Response.json({ memos: records }),
+  );
+  expect(moments.map((moment) => moment.id)).toEqual([
+    'memos/submillisecond', 'memos/millisecond', 'memos/whole', 'memos/offset',
+  ]);
+});
+
+test('Memos removes only the publish tag and its surrounding spacing', () => {
+  expect(displayText('甲\n#kohsruhe 乙', 'kohsruhe')).toBe('甲\n乙');
+  expect(displayText('甲\r\n#kohsruhe\r\n乙', 'kohsruhe')).toBe('甲\n乙');
+  expect(displayText('#kohsruhe 开头', 'kohsruhe')).toBe('开头');
+  expect(displayText('前面 #kohsruhe 后面', 'kohsruhe')).toBe('前面 后面');
+  expect(displayText('第一段\n\n#kohsruhe\n\n第二段', 'kohsruhe')).toBe('第一段\n\n第二段');
+  expect(displayText('第一段\n#kohsruhe\n第二段', 'kohsruhe')).toBe('第一段\n第二段');
+  expect(displayText('#kohsruhe\n\n第一段', 'kohsruhe')).toBe('第一段');
+  expect(displayText('#kohsruhe #kohsruhe', 'kohsruhe')).toBe('');
+  expect(displayText('甲 #kohsruhe #other 乙', 'kohsruhe')).toBe('甲 #other 乙');
+  expect(displayText('#kohsruhe2 与 #kohsruhe-one', 'kohsruhe')).toBe('#kohsruhe2 与 #kohsruhe-one');
+  expect(displayText('标题\n    缩进  保留 #kohsruhe\n\n  下一段', 'kohsruhe'))
+    .toBe('标题\n    缩进  保留\n\n  下一段');
+  expect(displayText('甲\u3000#kohsruhe\u3000乙', 'kohsruhe')).toBe('甲 乙');
+});
+
 test('Memos is a page of its own that shows what the endpoint returns and stays out of TERM', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 1000 });
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: MOMENTS } }));
@@ -49,6 +81,37 @@ test('Memos page reports empty, unavailable and single-record states', async ({ 
   await expect(page.locator('.timeline')).toHaveCount(0);
   await expect(page.locator('.channel-heading .count')).toHaveText('0 memos');
   await expect(page.locator('.notice')).toHaveText('No memos yet.');
+
+  // malformed snapshots are not an empty list, and diagnostics carry no memo text
+  const warnings: string[] = [];
+  page.on('console', (message) => { if (message.type() === 'warning') warnings.push(message.text()); });
+  await page.unroute('**/api/moments');
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ id: 'memos/9', createdAt: 12345, text: '不应出现的私密正文' }] },
+  }));
+  await page.goto('/memos');
+  await expect(page.locator('.channel-heading .count')).toHaveText('UNAVAILABLE');
+  await expect(page.locator('.notice')).toHaveText('Memos unavailable.');
+  await expect(page.locator('.timeline')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('不应出现的私密正文');
+
+  // one invalid entry rejects the whole batch rather than showing a partial timeline
+  await page.unroute('**/api/moments');
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: {
+      moments: [
+        MOMENTS[0],
+        { id: 'memos/bad', createdAt: 'invalid date', text: '坏数据的正文' },
+      ],
+    },
+  }));
+  await page.goto('/memos');
+  await expect(page.locator('.channel-heading .count')).toHaveText('UNAVAILABLE');
+  await expect(page.locator('.notice')).toHaveText('Memos unavailable.');
+  await expect(page.locator('.timeline')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('坏数据的正文');
+  expect(warnings.join('\n')).toContain('invalid moment at position 1');
+  expect(warnings.join('\n')).not.toMatch(/不应出现的私密正文|坏数据的正文/);
 
   await page.unroute('**/api/moments');
   await page.route('**/api/moments', (route) => route.fulfill({ status: 502, json: { error: 'moments unavailable' } }));

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { BOOKMARKS } from '../src/bookmarks';
 
@@ -240,6 +240,67 @@ test.describe('channel pages', () => {
     await field.press('Enter');
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('#records article h2')).toHaveText('嵌入式系统的可预测性');
+  });
+
+  test('photo viewer handles keys and swipes only when it is the top layer', async ({ page }) => {
+    await page.goto('/photos');
+    const first = page.locator('.prints img').first();
+    const viewer = page.getByRole('dialog', { name: 'Image: 卡尔苏厄的午后' });
+    const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+    const field = palette.getByRole('combobox', { name: 'Search' });
+    const swipeLeft = (locator: Locator) => locator.evaluate((target) => {
+      const start = new Touch({ identifier: 1, target, clientX: 200 });
+      const end = new Touch({ identifier: 1, target, clientX: 100 });
+      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [start] }));
+      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [end] }));
+    });
+
+    await first.focus();
+    await first.press('Enter');
+    await expect(viewer).toBeVisible();
+    const close = viewer.getByRole('button', { name: 'Close' });
+    await expect(close).toBeFocused();
+
+    // Tab walks the viewer one stop at a time and skips the disabled button
+    await page.keyboard.press('Tab');
+    await expect(viewer.getByRole('button', { name: 'Next image' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(viewer.getByRole('button', { name: 'Previous image' })).toBeDisabled();
+    await expect(close).toBeFocused();
+
+    // the palette opens above the viewer: the viewer stays on its print while the palette takes keys
+    await page.keyboard.press('Control+k');
+    await expect(palette).toBeVisible();
+    await expect(field).toBeFocused();
+    await field.fill('博客');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(field).toHaveValue('博客');
+    await expect(viewer.locator('.at')).toHaveText('CAM 01/04');
+    expect(await field.evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(0);
+    await swipeLeft(field);
+    await expect(page.locator('.viewer .at')).toHaveText('CAM 01/04');
+
+    // first Esc closes the palette and returns focus to the viewer; the second closes the viewer
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+    await expect(viewer).toBeVisible();
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
+    await expect(first).toBeFocused();
+
+    // with no palette above it the viewer still steps through prints with the arrow keys
+    await first.press('Enter');
+    const reopened = page.getByRole('dialog');
+    await expect(reopened).toBeVisible();
+    await swipeLeft(reopened.locator('img'));
+    await expect(reopened.locator('.at')).toHaveText('CAM 02/04');
+    await page.keyboard.press('ArrowLeft');
+    await expect(reopened.locator('.at')).toHaveText('CAM 01/04');
+    await page.keyboard.press('Escape');
+    await expect(reopened).toHaveCount(0);
   });
 
   test('every page stands on its own without JavaScript', async ({ browser }) => {

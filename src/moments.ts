@@ -29,9 +29,22 @@ function isMoment(value: unknown): value is Moment {
   if (typeof value !== 'object' || value === null)
     return false;
   const record = value as Record<string, unknown>;
-  return typeof record.id === 'string'
-    && typeof record.createdAt === 'string'
+  return typeof record.id === 'string' && record.id.length > 0
+    && typeof record.createdAt === 'string' && Number.isFinite(Date.parse(record.createdAt))
     && typeof record.text === 'string';
+}
+
+// The endpoint either returns a valid list or nothing usable: one malformed entry rejects the
+// whole batch rather than showing a partial timeline. Diagnostics name only the position, never
+// the text, so no memo content can end up in a log.
+function parseMoments(body: unknown): Moment[] {
+  if (typeof body !== 'object' || body === null || !('moments' in body) || !Array.isArray(body.moments))
+    throw new Error('GET /api/moments: malformed response');
+  return body.moments.map((record: unknown, index) => {
+    if (!isMoment(record))
+      throw new Error(`GET /api/moments: invalid moment at position ${index}`);
+    return record;
+  });
 }
 
 // Each visit reads the current snapshot after hydration, including after a failed visit.
@@ -47,13 +60,19 @@ export function useMoments() {
       const response = await fetch('/api/moments', { headers: { accept: 'application/json' }, signal });
       if (!response.ok)
         throw new Error(`GET /api/moments ${response.status}`);
-      const body = await response.json() as { moments?: unknown };
-      if (!Array.isArray(body?.moments))
-        throw new Error('GET /api/moments: malformed response');
-      moments.value = body.moments.filter(isMoment);
+      let body: unknown;
+      try {
+        body = await response.json();
+      } catch {
+        throw new Error('GET /api/moments: invalid JSON');
+      }
+      moments.value = parseMoments(body);
       state.value = 'ready';
-    } catch {
-      if (!signal.aborted) state.value = 'error';
+    } catch (error) {
+      if (!signal.aborted) {
+        state.value = 'error';
+        console.warn(error instanceof Error ? error.message : 'GET /api/moments failed');
+      }
     }
     await nextTick();
     return !signal.aborted;

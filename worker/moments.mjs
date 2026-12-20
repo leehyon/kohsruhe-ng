@@ -64,14 +64,38 @@ export function isPublishable(memo, tag) {
 
 /**
  * Drops the publish tag from the text shown to visitors: it is an internal publishing switch.
+ * Only the tag token and the horizontal space that separated it from neighbouring words go;
+ * line breaks and paragraphs stay as they were written.
  * @param {string} content
  * @param {string} tag
  */
 export function displayText(content, tag) {
   assertTag(tag);
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const marker = new RegExp(`(?:^|\\s)#${escaped}(?=$|\\s)`, 'g');
-  return content.replace(marker, ' ').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').trim();
+  const space = '[\\p{Zs}\\t]';
+  const marker = new RegExp(`(^|(?<!${space})${space}+)#${escaped}(?:${space}+#${escaped})*(?=$|${space})${space}*`, 'gu');
+  const lines = content.split(/\r\n?|\n/);
+  /** @type {string[]} */
+  const kept = [];
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const cleaned = line.replace(marker, (match, before, offset) => {
+      if (offset + match.length === line.length) return '';
+      return offset === 0 ? before : ' ';
+    });
+    if (cleaned === line || cleaned.trim()) {
+      kept.push(cleaned);
+      continue;
+    }
+    // Drop a tag-only line and avoid doubling the usual blank line between paragraphs.
+    if (kept.length && kept[kept.length - 1].trim() === '' && lines[index + 1]?.trim() === '')
+      index++;
+  }
+  let start = 0;
+  let end = kept.length;
+  while (start < end && !kept[start].trim()) start++;
+  while (end > start && !kept[end - 1].trim()) end--;
+  return kept.slice(start, end).join('\n');
 }
 
 /**
@@ -138,6 +162,12 @@ export async function listMemos(config, filter, fetchImpl = fetch) {
   throw new Error(`GET /api/memos: exceeded ${MAX_PAGES} pages`);
 }
 
+/** @param {string} timestamp */
+function fractionalSecond(timestamp) {
+  const digits = /:\d{2}\.(\d+)(?:Z|[+-]\d{2}:?\d{2})$/i.exec(timestamp)?.[1];
+  return digits ? Number(`0.${digits}`) : 0;
+}
+
 /**
  * @param {MemosConfig} config
  * @param {typeof fetch} [fetchImpl]
@@ -148,5 +178,7 @@ export async function fetchPublishedMoments(config, fetchImpl = fetch) {
   return records
     .filter((record) => isPublishable(record, config.tag))
     .map((record) => toPublicMoment(record, config.tag))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    // Date.parse handles UTC offsets but truncates to milliseconds.
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+      || fractionalSecond(b.createdAt) - fractionalSecond(a.createdAt));
 }
