@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { CHANNELS, filterArchive, formatNumber, POSTS } from './archive';
 import type { ArchivePost } from './archive';
 import EmptyYear from './empty-year.vue';
-import { liveUpdate } from './live';
+import LivePanel from './live-panel.vue';
 import { interpretTerm } from './term';
 
 const presets = ['TERM', 'LIVE'] as const;
@@ -50,11 +50,6 @@ const matches = computed(() => filterArchive(selectedYear.value, topics[topicInd
 const frequency = computed(() =>
   `CH ${formatNumber(presets.indexOf(screenChannel.value) + 1)} · ${screenChannel.value}`,
 );
-const liveEntries = [
-  { label: 'Reading', text: liveUpdate.reading },
-  { label: 'Doing', text: liveUpdate.doing },
-  { label: 'Thinking', text: liveUpdate.thinking },
-].filter(({ text }) => text?.trim());
 
 function tune(channel: ScreenChannel) {
   screenChannel.value = channel;
@@ -73,11 +68,10 @@ async function openFull() {
   const dialog = fullDialog.value;
   if (!dialog || dialog.open || !powered.value) return;
   inlineHeight.value = monitorSlot.value?.offsetHeight;
-  if (screenChannel.value !== 'TERM') tune('TERM');
   dialog.showModal();
   expanded.value = true;
   await nextTick();
-  termInput.value?.focus({ preventScroll: true });
+  (termInput.value ?? dialog.querySelector<HTMLElement>('.live-panel'))?.focus({ preventScroll: true });
 }
 
 async function leaveFull() {
@@ -166,22 +160,7 @@ onMounted(() => { screenReady.value = true; });
           <div class="frequency">
             <span>KOHSRUHE · K–01</span><span aria-live="polite">{{ frequency }}</span>
           </div>
-          <section
-            v-if="screenChannel === 'LIVE'" class="live-panel" aria-labelledby="live-title"
-            :tabindex="liveEntries.length ? 0 : undefined"
-          >
-            <p class="readout">MANUAL UPDATES</p>
-            <h2 id="live-title">Now</h2>
-            <p v-if="liveEntries.length && liveUpdate.updatedAt" class="readout">
-              Updated <time :datetime="liveUpdate.updatedAt">{{ liveUpdate.updatedAt }}</time>
-            </p>
-            <dl v-if="liveEntries.length">
-              <div v-for="{ label, text } in liveEntries" :key="label" class="live-entry">
-                <dt>{{ label }}</dt><dd>{{ text }}</dd>
-              </div>
-            </dl>
-            <p v-else class="readout">No updates yet.</p>
-          </section>
+          <LivePanel v-if="screenChannel === 'LIVE'" :expanded="expanded" />
           <div v-else-if="!archiveOpen" class="term-standby">
             <div v-if="response.kind === 'answer'" role="status" class="term-answer">
               <p class="readout">&gt; {{ submitted }}</p>

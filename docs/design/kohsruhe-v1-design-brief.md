@@ -9,7 +9,7 @@ Kohsruhe 是个人记录站，也是自己的数字分身：留下零散笔记�
 - **视觉与首页：** 首页布局与视觉风格尽量对齐 pseudoyuOS，界面使用英文，内容保留原文，不强制翻译。不沿用《疑犯追踪》（POI）的监控叙事，也不默认复制源码或素材。保留黑色状态栏、米色窗口、纸白正文、黄色焦点、地图经纬网与昼夜切换。首页保留 CRT 和实体旋钮；移动端提供直接导航，不必用旋钮找内容。
 - **TRACE：** 首页地图用 `TRACE` 取代 `Channel Map`，按居住先后展示城市级足迹：Shexian (Anhui) → Guangzhou → Dalian → Karlsruhe → Shanghai。每处均居住过一年以上，不推断具体起止年份。
 - **内容区块：** Blog（含 Weekly、Essays、Notes）、Memos（零散笔记）、Photos（照片）、Media（影音）、Bookmarks（收藏）、Lab（实验室）、Footprints（足迹）。取消 Threads；Now 不设独立栏目。首版只区分公开和仅自己可见，朋友权限留待后续。
-- **CRT：** 只设 TERM 和 LIVE 两个屏内频道。TERM 用终端提示符和示例问题提供本地问答与文章检索，保留 YEAR / TOPIC 筛选和独立的全局搜索。LIVE 只显示手动维护的公开近况（最近在读／做／想），不模拟实时状态。当前不接模型，未来只在访客点击 Ask AI 或输入 `/ask` 时才外发提问。见 [DR-007](../decisions/kohsruhe-decision-records.md#dr-007--now-只在-crt-的-live-频道展示)。
+- **CRT：** 只设 TERM 和 LIVE 两个屏内频道。TERM 用终端提示符和示例问题提供本地问答与文章检索，保留 YEAR / TOPIC 筛选和独立的全局搜索。LIVE 按需读取 Mastodon 公开原创动态，普通模式浏览摘要，FULL 阅读完整内容。当前不接模型，未来只在访客点击 Ask AI 或输入 `/ask` 时才外发提问。见 [DR-007](../decisions/kohsruhe-decision-records.md#dr-007--生活动态只在-crt-的-live-频道展示)。
 
 ## 内容来源与部署
 

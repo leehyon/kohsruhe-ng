@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { cachedFeed, entries, fresh, loadFeed, profile } from './live';
+
+defineProps<{ expanded: boolean }>();
+const posts = ref<ReturnType<typeof entries>>([]);
+const next = ref<string>();
+const loading = ref(false);
+const failed = ref(false);
+const revealed = ref(new Set<string>());
+const scrolled = ref(false);
+
+function onScroll(event: Event) {
+  if (event.currentTarget instanceof HTMLElement) {
+    scrolled.value = event.currentTarget.scrollTop > 0;
+  }
+}
+
+async function load(cursor?: string) {
+  loading.value = true;
+  failed.value = false;
+  try {
+    const page = await loadFeed(cursor);
+    const items = entries(page);
+    posts.value = cursor ? posts.value.concat(items) : items;
+    next.value = page.next;
+  } catch (error) {
+    console.error('Cannot receive LIVE updates', error);
+    failed.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(() => {
+  const cache = cachedFeed();
+  if (cache) {
+    posts.value = entries(cache);
+    if (fresh(cache)) {
+      next.value = cache.next;
+      return;
+    }
+  }
+  load();
+});
+</script>
+
+<template>
+  <section
+    class="live-panel" :class="{ scrolled }" aria-label="Mastodon updates" tabindex="0"
+    @scroll.passive="onScroll"
+  >
+    <div v-if="!next" role="status" class="readout">
+      <template v-if="loading">TUNING IN...</template>
+      <template v-else-if="failed">
+        SIGNAL LOST. {{ posts.length ? 'CACHED FEED.' : '' }}
+        <button type="button" class="term-command" @click="load()">RETRY</button>
+      </template>
+      <template v-else-if="!posts.length">RADIO SILENCE.</template>
+    </div>
+    <article v-for="post in posts" :key="post.id" class="live-entry">
+      <a class="live-time" :href="`${profile}/${post.id}`" target="_blank" rel="noopener noreferrer">
+        <time :datetime="post.date">{{ post.time }} UTC</time>
+      </a>
+      <button v-if="post.warning" class="readout" type="button" :aria-expanded="revealed.has(post.id)"
+        @click="revealed.has(post.id) ? revealed.delete(post.id) : revealed.add(post.id)"
+      >{{ post.warning }} [ {{ revealed.has(post.id) ? 'HIDE' : 'SHOW' }} ]</button>
+      <template v-if="!post.warning || revealed.has(post.id)">
+        <p class="live-body" :class="{ compact: !expanded }"><template v-for="(part, i) in post.body" :key="i">
+          <a v-if="expanded && part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a>
+          <template v-else>{{ part.text }}</template>
+        </template></p>
+        <div v-if="expanded && post.images.length" class="live-images">
+          <a v-for="image in post.images" :key="image.url" :href="image.url" target="_blank" rel="noopener noreferrer">
+            <img :src="image.preview" :alt="image.alt" loading="lazy" referrerpolicy="no-referrer">
+          </a>
+        </div>
+        <span v-else-if="post.images.length" class="readout">[ IMG × {{ post.images.length }} ]</span>
+        <a v-if="post.otherMedia" :href="`${profile}/${post.id}`" target="_blank" rel="noopener noreferrer">[ MEDIA ↗ ]</a>
+      </template>
+    </article>
+    <div v-if="expanded && next" role="status">
+      <span v-if="failed">SIGNAL LOST. </span>
+      <button class="term-command" type="button" :disabled="loading" @click="load(next)">
+        {{ loading ? 'RECEIVING TRANSMISSION...' : failed ? 'RETRY' : 'LOAD MORE' }}
+      </button>
+    </div>
+  </section>
+  <a class="live-source readout" :href="profile" target="_blank" rel="noopener noreferrer">
+    <span>@leehyon@ohai.social ↗</span><span v-if="posts.length">{{ posts.length }} {{ posts.length === 1 ? 'POST' : 'POSTS' }}</span>
+  </a>
+</template>

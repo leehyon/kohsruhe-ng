@@ -561,8 +561,7 @@ html:has(.crt-full[open]) {
   text-overflow: ellipsis;
   flex-shrink: 0;
 }
-.term-ready,
-.live-panel h2 {
+.term-ready {
   margin: 6px 0;
   font-size: 1.2em;
 }
@@ -595,21 +594,66 @@ html:has(.crt-full[open]) {
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
+  scrollbar-width: none;
+  scroll-padding-top: 12px;
 }
-.live-panel dl {
-  margin: 10px 0 0;
+.live-panel::-webkit-scrollbar {
+  display: none;
+}
+.live-panel.scrolled {
+  mask-image: linear-gradient(to bottom, transparent, black 12px);
 }
 .live-entry {
+  max-width: none;
+  min-height: 0;
+  line-height: inherit;
   border-top: 1px solid #bac2ce66;
   padding-block: 6px;
 }
-.live-entry dt {
-  color: var(--yellow);
-  text-transform: uppercase;
+.live-time {
+  text-decoration: none;
 }
-.live-entry dd {
+.live-source {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  text-decoration: none;
+}
+.live-entry a {
+  color: var(--yellow);
+}
+.live-time:hover,
+.live-source:hover {
+  text-decoration: underline;
+}
+.live-source {
+  border-top: 1px solid #bac2ce66;
+  padding-top: 5px;
+  font-size: 0.9em;
+}
+.live-body {
   margin: 0;
   white-space: pre-wrap;
+}
+.live-body.compact {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.live-images {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.live-images a {
+  min-width: 0;
+}
+.live-images img {
+  display: block;
+  width: min(100%, 220px);
+  max-height: 160px;
+  object-fit: cover;
 }
 .filters {
   display: flex;

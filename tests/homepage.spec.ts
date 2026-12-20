@@ -465,7 +465,73 @@ test('CRT boots as a point then a line, collapses, and reboots after rapid toggl
   await expect.poll(async () => (await screen.boundingBox())!.height).toBeGreaterThan(200);
 });
 
+const liveApi = 'https://ohai.social/api/v1/accounts/113175461650196839/statuses*';
+const status = {
+  id: '42', created_at: '2026-12-20T08:16:00.000Z', visibility: 'public',
+  reblog: null, in_reply_to_id: null, content: '<p>First &amp; second<br>今天</p>',
+  spoiler_text: '', sensitive: false, media_attachments: [],
+};
+
+test('LIVE scrolls out through the top edge without a visible scrollbar', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route(liveApi, route => route.fulfill({
+    json: Array.from({ length: 20 }, (_, i) => ({ ...status, id: String(42 - i) })),
+  }));
+  await page.goto('/');
+  await page.getByRole('button', { name: '02 LIVE' }).click();
+  const feed = page.getByRole('region', { name: 'Mastodon updates' });
+  const first = feed.locator('article').first();
+  await expect(first).toBeVisible();
+  await expect(feed).toHaveCSS('scrollbar-width', 'none');
+  await expect(feed).toHaveCSS('mask-image', 'none');
+  await feed.hover();
+  await page.mouse.wheel(0, 350);
+  await expect(first).not.toBeInViewport();
+  await expect(feed).toHaveCSS('mask-image', /linear-gradient/);
+  await feed.press('Home');
+  await expect(first).toBeInViewport();
+  await expect(feed).toHaveCSS('mask-image', 'none');
+});
+
+test('LIVE caches public originals for six hours across reloads and retries stale updates', async ({ page }) => {
+  const start = Date.UTC(2026, 11, 20);
+  await page.clock.setFixedTime(start);
+  let calls = 0;
+  await page.route(liveApi, route => {
+    calls++;
+    if (calls === 2) return route.fulfill({ status: 503 });
+    if (calls === 3) return route.fulfill({ json: [] });
+    return route.fulfill({ json: [
+      status, { ...status, visibility: 'unlisted' }, { ...status, reblog: {} },
+      { ...status, in_reply_to_id: '1' }, { ...status, visibility: 'private' },
+    ] });
+  });
+  await page.goto('/');
+  const live = page.getByRole('button', { name: '02 LIVE' });
+  const feed = page.getByRole('region', { name: 'Mastodon updates' });
+  await expect(live).toBeVisible();
+  expect(calls).toBe(0);
+  await live.click();
+  await expect(feed.locator('article')).toHaveCount(1);
+  await expect(feed).toContainText('First & second');
+  await page.clock.setFixedTime(start + 6 * 3600000 - 1);
+  await page.reload();
+  await live.click();
+  await expect(feed).toContainText('今天');
+  expect(calls).toBe(1);
+  await page.getByRole('button', { name: '01 TERM' }).click();
+  await page.clock.setFixedTime(start + 6 * 3600000);
+  await live.click();
+  await expect(feed).toContainText('SIGNAL LOST');
+  await expect(feed).toContainText('今天');
+  await feed.getByText('RETRY').click();
+  await expect(feed).toContainText('RADIO SILENCE');
+  await expect(feed.locator('article')).toHaveCount(0);
+  expect(calls).toBe(3);
+});
+
 test('TERM archive and LIVE work independently of page navigation', async ({ page }) => {
+  await page.route(liveApi, route => route.fulfill({ json: [] }));
   await page.setViewportSize({ width: 1366, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
@@ -483,7 +549,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await expect(presets.getByRole('button')).toHaveText(['01TERM', '02LIVE']);
   const term = presets.getByRole('button', { name: '01 TERM' });
   const live = presets.getByRole('button', { name: '02 LIVE' });
-  const now = screen.getByRole('region', { name: 'Now' });
+  const now = screen.getByRole('region', { name: 'Mastodon updates' });
   await expect(term).toHaveAttribute('aria-pressed', 'true');
   await expect(screen).toContainText('K–01 / STANDBY');
   await expect(screen.getByRole('textbox', { name: 'Terminal input' })).toBeVisible();
@@ -506,7 +572,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await live.click();
   await expect(live).toHaveAttribute('aria-pressed', 'true');
   await expect(screen).toContainText('CH 02 · LIVE');
-  await expect(now).toContainText('No updates yet.');
+  await expect(now).toContainText('RADIO SILENCE.');
   await expect(results).toHaveCount(0);
   await expect(topic).toBeDisabled();
   await term.click();
@@ -570,7 +636,25 @@ test('TERM handles commands locally and narrows article matches with the dials',
   expect(requests).toEqual([]);
 });
 
-test('FULL fills the viewport with just the terminal and returns focus on exit', async ({ page }) => {
+test('FULL preserves the current channel, expands LIVE and returns focus on exit', async ({ page }) => {
+  await page.route(liveApi, route => {
+    if (new URL(route.request().url()).searchParams.get('max_id') === '42') {
+      return route.fulfill({ json: [{ ...status, id: '41', content: 'Older post' }] });
+    }
+    return route.fulfill({
+      headers: { Link: '<https://ohai.social/?max_id=42>; rel="next"', 'Access-Control-Expose-Headers': 'Link' },
+      json: [{
+        ...status, sensitive: true, spoiler_text: 'Warning',
+        content: '<p><a href="javascript:void(0)">text</a><a href="https://example.org/">#tag</a></p>',
+        media_attachments: [{ type: 'image', url: 'https://example.org/photo.jpg', description: 'Photo' }],
+      }],
+    });
+  });
+  let photoRequests = 0;
+  await page.route('https://example.org/photo.jpg', route => {
+    photoRequests++;
+    return route.fulfill({ body: '', contentType: 'image/jpeg' });
+  });
   await page.setViewportSize({ width: 390, height: 640 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', route => route.fulfill({ json: { moments: [] } }));
@@ -600,10 +684,7 @@ test('FULL fills the viewport with just the terminal and returns focus on exit',
   await expect(screen.locator('#term-results .term-hit')).toHaveCount(2);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
 
-  await page.getByRole('button', { name: '02 LIVE' }).click();
-  await expect(screen).toContainText('CH 02 · LIVE');
   await toggle.press('Enter');
-  await expect(full.locator('#screen')).toContainText('CH 01 · TERM');
   await expect(full.locator('#term-results .term-hit')).toHaveCount(2);
   for (const viewport of [{ width: 1440, height: 900 }, { width: 640, height: 320 }]) {
     await page.setViewportSize(viewport);
@@ -614,6 +695,28 @@ test('FULL fills the viewport with just the terminal and returns focus on exit',
   await exit.click();
   await expect(full).toHaveCount(0);
   await expect(toggle).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole('button', { name: '02 LIVE' }).click();
+  await screen.getByText(/Warning/).click();
+  const timestamp = screen.getByRole('link', { name: '2026.12.20 08:16 UTC' });
+  await expect(timestamp).toHaveText('2026.12.20 08:16 UTC');
+  await expect(timestamp).toHaveAttribute('href', 'https://ohai.social/@leehyon/42');
+  await expect(screen).toContainText('[ IMG × 1 ]');
+  await expect(screen.locator('img')).toHaveCount(0);
+  expect(photoRequests).toBe(0);
+  await toggle.press('Enter');
+  await expect(full.locator('#screen')).toContainText('CH 02 · LIVE');
+  await expect(full.getByRole('region')).toBeFocused();
+  await expect(full.getByAltText('Photo')).toBeVisible();
+  await expect.poll(() => photoRequests).toBe(1);
+  await expect(full.getByRole('link', { name: '#tag' })).toHaveAttribute('href', 'https://example.org/');
+  await expect(full.locator('a[href^="javascript:"]')).toHaveCount(0);
+  await full.getByText('LOAD MORE').click();
+  await expect(full).toContainText('Older post');
+  await exit.click();
+  await expect(screen).toContainText('CH 02 · LIVE');
+  await expect(screen).toContainText('[ IMG × 1 ]');
+  await expect(screen.locator('img')).toHaveCount(0);
   await expect(page.locator('.controls')).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });

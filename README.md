@@ -61,11 +61,11 @@ node scripts/memos-fetch.mjs
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Latest posts）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
 - CRT 有两个频道：`01 TERM` 和 `02 LIVE`。首次进入首页或重新开机都回到 TERM 待机画面；保留亮点展开为横线的开机效果，开启减少动态效果时直接显示。换台只改变屏内内容，不跳页。
 - CRT 底部的 `TERM`、`LIVE`、`FULL` 和 `PWR` 共用相同尺寸和按压反馈。暗红色 `PWR` 与当前频道键在开机时略微压低，亮起琥珀色指示灯。
-- `FULL` 让 TERM 铺满浏览器内容区，隐藏机壳和旋钮并聚焦输入框，保留终端输入和筛选状态。按 `Esc` 或点右下角的 `esc` 回到原位。
+- `FULL` 放大当前频道，隐藏机壳和旋钮，聚焦 TERM 输入框或 LIVE 时间线。按 `Esc` 或点右下角的 `esc` 回到原位。
 - TERM 借鉴 [pseudoyuOS 的频道与终端设计](https://github.com/pseudoyu/pseudoyuOS/blob/28ee5a198ff7b74b6fc722b33296798f19bf789b/src/components/MachineCrt.vue#L786-L807)。点击示例问题，或在 `>_` 后输入并回车。`help` 查看帮助、`about` 了解本站、`archive` 浏览档案、`clear` / `exit` 回到待机。其余输入按关键词匹配公开文章标题、摘要和分类，支持「写过哪些智能家居文章？」等固定问法。所有处理都在浏览器本地完成，不调用模型。
 - `YEAR / TOPIC` 可直接进入档案，也能继续筛选检索结果。点击文章预览摘要。旋钮支持点击、轻触和方向键，Home 键恢复 `ALL`；切台或重新开机不改变旋钮设定。
 - YEAR 预留 2022–2026 年，并包含档案中其他已核实的年份；无日期的演示条目仅在 `ALL` 下显示。整年无文章时显示旅行者号探测器与 `NO SIGNAL · 年份`；开启减少动态效果时画面静止。只有主题不匹配时显示普通的无结果提示。列表隐藏滚动条，仍可用滚轮或触屏滚动。
-- Now 只在 `02 LIVE` 中显示。从 [src/live.ts](src/live.ts) 手动填写要公开的 `reading`、`doing`、`thinking`，可用 `updatedAt`（`YYYY-MM-DD`）标注更新日期。未填写的字段不显示；没有近况时显示 `No updates yet.`，不接实时数据源。
+- 切入 `02 LIVE` 时浏览器才向 [Mastodon](https://ohai.social/@leehyon) 请求最近 20 条动态，只保留公开原创，排除回复和转发。首屏在本地缓存 6 小时，跨刷新复用；到期后下次切入时更新，失败保留旧内容并可重试。列表隐藏滚动条，可用滚轮、触摸或键盘浏览；内容从屏幕上缘渐隐滑出。时间为 UTC，点击时间打开原文。普通模式只显示图片数量，不请求图片；`FULL` 展开正文和链接、按需加载图片预览，并可加载更早的动态。点击图片在新标签打开原图。有内容警告或敏感标记的动态默认折叠。
 - 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、Footprints。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。Memos、Photos、Media、Bookmarks、Lab 只从站点导航或全局搜索打开，不在首页下方展示。
 - Photos 页（`/photos`）是一面照片墙：四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态（去色加扫描线，角标显示 CAM 序号、帧号、本地时间与像素尺寸）。点击或按 Enter 在独立窗口中放大，方向键或 ‹ › 按悬挂顺序切换，触屏左右滑动同理，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；照片为本地自绘的示例图（`public/photos/*.svg`），尺寸写在 `src/photos.ts` 里以便图片到达前就占好位置。
 - Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime），每类 5 条示例。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。表格列为 Title / By / Year / Note，Year 与 Note 只在该类有条目填写时出现。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
