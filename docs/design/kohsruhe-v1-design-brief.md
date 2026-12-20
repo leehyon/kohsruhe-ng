@@ -13,7 +13,8 @@ Kohsruhe 是个人记录站，也是自己的数字分身：留下零散笔记�
 
 ## 内容来源与部署
 
-- **静态内容：** 用 Markdown + Git 管理，Vue 3 + Vite SSG 生成静态页面，部署到 Cloudflare Workers + Static Assets，从 Workers Free 起步。静态文章不依赖 `/api/moments`。
+- **静态内容：** 一篇一个 Markdown 文件，图片分开存放。仅明确公开的文章进入目录，首页最新 5 篇、`/blog`、TERM 和全局搜索共用该目录。Vue 3 + Vite SSG 为每篇文章生成 `/blog/:slug` 静态正文，停用 JavaScript 或 `/api/moments` 不可用时仍可阅读。部署到 Cloudflare Workers + Static Assets，从 Workers Free 起步。
+- **导航：** 栏目和文章都有可复制的链接，展示编号不影响地址。切换页面时保留外围地图、状态栏、昼夜模式和全局搜索；首页 About 仍通过 `/#whoami` 定位。详见 [ADR-004、ADR-005](../decisions/kohsruhe-decision-records.md)。
 - **Memos：** 手机继续用 Memos 记录零散笔记，用户手动给选中的公开记录加发布标签。网站按时间线展示，不索引正文。生产 Worker 每天同步符合发布条件的公开快照到 Workers KV，访客只读取快照；同步失败时可短期保留上一份快照。首版不用 D1，发布规则、时效与撤回边界见 [ADR-002](../decisions/kohsruhe-decision-records.md)。
 
 ## 首版展示与预览
@@ -33,4 +34,4 @@ Kohsruhe 是个人记录站，也是自己的数字分身：留下零散笔记�
 ## 待核实与未决
 
 - **Memos：** 核实生产 Worker 到 Memos 的可达性及附件 API；照片提供方式（未选 R2）仍未定。
-- **数据和上线：** 核实天气、设备与 agent 来源；每次构建读取 `kohsmemo-summary` 的 `latest.json`，静态展示最新 20 条书签及其 TL;DR。逐篇检查隐私、附件和链接。正式域名与旧站存续、搜索与 API 所用包、路由和数据层等实现细节另行决定。
+- **数据和上线：** 核实天气、设备与 agent 来源；每次构建读取 `kohsmemo-summary` 的 `latest.json`，静态展示最新 20 条书签及其 TL;DR。逐篇检查隐私、附件和链接。正式域名与旧站存续、全文搜索、归档筛选、RSS 与正文阅读排版另行决定。

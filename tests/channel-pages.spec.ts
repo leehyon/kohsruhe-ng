@@ -5,6 +5,36 @@ import { BOOKMARKS } from '../src/bookmarks';
 test.describe('channel pages', () => {
   test.use({ viewport: { width: 1366, height: 1000 } });
 
+  test('article history keeps the shell, theme and a single surrounding map', async ({ page }) => {
+    let maps = 0;
+    page.on('request', request => {
+      if (request.url().endsWith('/map/karlsruhe.json')) maps++;
+    });
+    await page.route('**/api/**', route => route.abort());
+    await page.goto('/');
+    const shell = await page.locator('.site').elementHandle();
+    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    const entry = page.locator('#recent .entry').first();
+    await expect(entry).toHaveAttribute('href', '/blog/cusdis-to-remark42');
+    await entry.click();
+    await expect(page).toHaveTitle(/从 Cusdis 到 Remark42/);
+    await expect(page.locator('#desktop [aria-current]')).toHaveText('Blog');
+    await page.goBack();
+    await expect(entry).toBeFocused();
+    await page.goForward();
+    await expect(page.locator('article em')).toContainText('非旧站原文');
+    await page.locator('#desktop').getByRole('link', { name: 'Photos' }).click();
+    await expect(page.locator('.photos-page')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/blog\/cusdis-to-remark42$/);
+    await expect(page.locator('.site')).toHaveClass(/night/);
+    expect(await shell.evaluate(node => node.isConnected)).toBe(true);
+    expect(maps).toBe(1);
+    await page.reload();
+    await expect(page.locator('article em')).toContainText('非旧站原文');
+    await expect(page.locator('.caption')).toContainText('Blog');
+  });
+
   test('Blog, Memos, Photos, Media, Bookmarks and Lab open as pages of their own, and leave the homepage bands to the rest', async ({ page }) => {
     await page.route('**/api/moments', (route) => route.fulfill({
       json: { moments: [{ id: 'memos/1', createdAt: '2026-12-19T08:00:00Z', text: '先记在这里。' }] },
@@ -14,47 +44,47 @@ test.describe('channel pages', () => {
     await expect(records.locator('.channel-heading')).toHaveCount(0);
 
     // the top nav and the channel shortcuts both leave the homepage
-    await page.locator('#desktop').getByRole('button', { name: 'Blog' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
     await expect(page).toHaveURL(/\/blog$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('01');
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
     await expect(page.locator('.channel-heading .count')).toHaveText('5 posts');
     await expect(page.locator('.feed .entry')).toHaveCount(5);
-    await expect(page.locator('#desktop').getByRole('button', { name: 'Blog' }))
+    await expect(page.locator('#desktop').getByRole('link', { name: 'Blog' }))
       .toHaveAttribute('aria-current', 'page');
     await expect(records).toHaveCount(0);
     await expect(page.locator('.machine')).toHaveCount(0);
 
-    await page.locator('#desktop').getByRole('button', { name: 'Memos' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Memos' }).click();
     await expect(page).toHaveURL(/\/memos$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('02');
     await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
     await expect(page.locator('.channel-heading .count')).toHaveText('1 memo');
     await expect(page.locator('.timeline')).toHaveCount(1);
-    await expect(page.locator('#desktop').getByRole('button', { name: 'Memos' }))
+    await expect(page.locator('#desktop').getByRole('link', { name: 'Memos' }))
       .toHaveAttribute('aria-current', 'page');
     await expect(records).toHaveCount(0);
     await expect(page.locator('.machine')).toHaveCount(0);
 
-    await page.locator('#desktop').getByRole('button', { name: 'Photos' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Photos' }).click();
     await expect(page).toHaveURL(/\/photos$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('03');
     await expect(page.locator('.channel-heading h2')).toHaveText('Photos');
     await expect(page.locator('.channel-heading .count')).toHaveText('4 prints');
-    await expect(page.locator('#desktop').getByRole('button', { name: 'Photos' }))
+    await expect(page.locator('#desktop').getByRole('link', { name: 'Photos' }))
       .toHaveAttribute('aria-current', 'page');
     await expect(records).toHaveCount(0);
 
-    await page.locator('#desktop').getByRole('button', { name: 'Media' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Media' }).click();
     await expect(page).toHaveURL(/\/media$/);
     await expect(page.locator('.channel-heading h2')).toHaveText('Media');
 
-    await page.locator('#desktop').getByRole('button', { name: 'Bookmarks' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Bookmarks' }).click();
     await expect(page).toHaveURL(/\/bookmarks$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('05');
     await expect(page.locator('.channel-heading h2')).toHaveText('Bookmarks');
 
-    await page.locator('#desktop').getByRole('button', { name: 'Lab' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Lab' }).click();
     await expect(page).toHaveURL(/\/lab$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('06');
     await expect(page.locator('.channel-heading h2')).toHaveText('Lab');
@@ -77,32 +107,33 @@ test.describe('channel pages', () => {
     await expect(recent.first()).toContainText('从 Cusdis 到 Remark42');
     await expect(page.locator('#records .channel-heading')).toHaveCount(0);
 
-    await page.locator('#desktop').getByRole('button', { name: 'Blog' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
     await expect(page).toHaveURL(/\/blog$/);
     const entries = page.locator('.feed .entry');
     await expect(entries).toHaveCount(5);
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
     await expect(page.locator('.channel-heading .count')).toHaveText('5 posts');
 
-    // a post opens its excerpt on the page, and Back returns focus to the entry it came from
+    // A permalink opens the article, and Back returns focus to the entry it came from.
     const entry = entries.nth(2);
     await entry.click();
+    await expect(page).toHaveURL(/\/blog\/embedded-predictability$/);
     const article = page.locator('article');
     await expect(article.locator('h2')).toHaveText('嵌入式系统的可预测性');
     await expect(article).toContainText('如果一项任务大多数时候只用一毫秒');
     await expect(page.locator('.channel-heading')).toHaveCount(0);
     await expect(page.locator('article .meta')).toContainText('Notes');
-    const back = page.getByRole('button', { name: '← Back to Blog' });
+    const back = page.getByRole('link', { name: '← Back to Blog' });
     await expect(back).toBeVisible();
     await expect(page.locator('.blog-page .band')).toBeFocused();
     await back.click();
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
     await expect(entries.nth(2)).toBeFocused();
 
-    // picking Blog again from the nav while an excerpt is open returns to the list
+    // Picking Blog from the nav returns to the list.
     await entries.first().click();
     await expect(page.locator('article h2')).toHaveText('从 Cusdis 到 Remark42：博客评论系统迁移记');
-    const blog = page.locator('#desktop').getByRole('button', { name: 'Blog' });
+    const blog = page.locator('#desktop').getByRole('link', { name: 'Blog' });
     await blog.click();
     await expect(page).toHaveURL(/\/blog$/);
     await expect(page.locator('.feed .entry')).toHaveCount(5);
@@ -123,10 +154,10 @@ test.describe('channel pages', () => {
     await page.keyboard.press('Control+k');
     await field.fill('第一性原理');
     await field.press('Enter');
-    await expect(page).toHaveURL(/\/blog$/);
+    await expect(page).toHaveURL(/\/blog\/llm-first-principles$/);
     await expect(page.locator('article h2')).toHaveText('第一性原理理解 LLM');
 
-    await page.getByRole('button', { name: '← Back to Blog' }).focus();
+    await page.getByRole('link', { name: '← Back to Blog' }).focus();
     await page.keyboard.press('Control+k');
     await field.fill('Blog');
     await field.press('Enter');
@@ -136,7 +167,7 @@ test.describe('channel pages', () => {
   test('search opens a post on /blog/ without reopening it on a later Blog visit', async ({ page }) => {
     await page.goto('/blog/');
     const channels = page.getByRole('navigation', { name: 'Channels', exact: true });
-    const blog = channels.getByRole('button', { name: 'Blog' });
+    const blog = channels.getByRole('link', { name: 'Blog' });
     const field = page.getByRole('combobox', { name: 'Search' });
     const article = page.locator('main article');
 
@@ -144,13 +175,13 @@ test.describe('channel pages', () => {
     await field.fill('第一性原理');
     await field.press('Enter');
     await expect(article.getByRole('heading')).toHaveText('第一性原理理解 LLM');
-    await expect(page).toHaveURL(/\/blog\/$/);
+    await expect(page).toHaveURL(/\/blog\/llm-first-principles$/);
 
     await blog.click();
     await expect(page.getByRole('heading', { name: 'Blog', exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/\/blog\/$/);
+    await expect(page).toHaveURL(/\/blog$/);
 
-    await channels.getByRole('button', { name: 'Photos' }).click();
+    await channels.getByRole('link', { name: 'Photos' }).click();
     await expect(page).toHaveURL(/\/photos$/);
     await blog.click();
     await expect(page).toHaveURL(/\/blog$/);
@@ -231,7 +262,7 @@ test.describe('channel pages', () => {
 
   test('the Media page keeps books, films, series and games, and switches kinds in place', async ({ page }) => {
     await page.goto('/');
-    await page.locator('#desktop').getByRole('button', { name: 'Media' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Media' }).click();
     await expect(page).toHaveURL(/\/media$/);
     const kinds = page.getByRole('navigation', { name: 'Kinds' });
     await expect(kinds.getByRole('link')).toHaveText(['Book5', 'Movie5', 'Series5', 'Game5']);
@@ -336,12 +367,12 @@ test.describe('channel pages', () => {
     await expect(page).toHaveURL(/\/#whoami$/);
     await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
 
-    await page.locator('#desktop').getByRole('button', { name: 'Media' }).click();
+    await page.locator('#desktop').getByRole('link', { name: 'Media' }).click();
     await expect(page).toHaveURL(/\/media$/);
     await page.keyboard.press('Control+k');
     await field.fill('嵌入式');
     await field.press('Enter');
-    await expect(page).toHaveURL(/\/blog$/);
+    await expect(page).toHaveURL(/\/blog\/embedded-predictability$/);
     await expect(page.locator('article h2')).toHaveText('嵌入式系统的可预测性');
   });
 
@@ -410,7 +441,13 @@ test.describe('channel pages', () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     try {
       const page = await context.newPage();
-      await page.goto('/blog');
+      await page.goto('/');
+      await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
+      await page.locator('.entry').first().click();
+      await expect(page).toHaveURL(/\/blog\/cusdis-to-remark42$/);
+      await expect(page.locator('article em')).toContainText('非旧站原文');
+      await expect(page).toHaveTitle(/从 Cusdis 到 Remark42/);
+      await page.getByRole('link', { name: '← Back to Blog' }).click();
       await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
       await expect(page.locator('.channel-heading .count')).toHaveText('5 posts');
       await expect(page.locator('.feed .entry')).toHaveCount(5);

@@ -1,6 +1,8 @@
 import { ViteSSG } from 'vite-ssg';
-import { RouterView, START_LOCATION } from 'vue-router';
+import { h, type Component } from 'vue';
+import { START_LOCATION } from 'vue-router';
 
+import { BLOG_POSTS, type ArchivePost } from './archive';
 import BlogPage from './blog-page.vue';
 import BookmarksPage from './bookmarks-page.vue';
 import HomePage from './home-page.vue';
@@ -10,13 +12,36 @@ import MediaPage from './media-page.vue';
 import MemosPage from './memos-page.vue';
 import { waitForMemosLayout } from './moments';
 import PhotosPage from './photos-page.vue';
-import { ABOUT_HASH, ABOUT_ID } from './site';
+import { ABOUT_HASH, ABOUT_ID, channels, type ChannelId } from './site';
+import SiteShell from './site-shell.vue';
 
-export const createApp = ViteSSG(RouterView, {
+declare module 'vue-router' {
+  interface RouteMeta {
+    channel: ChannelId;
+    post?: ArchivePost;
+  }
+}
+
+function page(channel: Exclude<ChannelId, 'about'>, component: Component) {
+  return { path: channels[channel].path, component, meta: { channel } };
+}
+
+export const createApp = ViteSSG(SiteShell, {
   async scrollBehavior(to, from, savedPosition) {
-    const toAbout = to.path === '/' && to.hash === ABOUT_HASH;
+    const toAbout = to.meta.channel === 'home' && to.hash === ABOUT_HASH;
+    if (from !== START_LOCATION && to.meta.post) {
+      document.querySelector<HTMLElement>('.blog-page .band')?.focus({ preventScroll: true });
+    } else if (from.meta.post && !toAbout && (to.meta.channel === 'blog' || savedPosition)
+      && !document.activeElement?.closest('nav')) {
+      const entry = document.querySelector<HTMLElement>(`.feed [data-post="${from.meta.post.slug}"]`);
+      entry?.focus({ preventScroll: true });
+      if (entry && !savedPosition && to.meta.channel === 'blog') {
+        entry.scrollIntoView({ block: 'nearest' });
+        return false;
+      }
+    }
     if (savedPosition && !(toAbout && from === START_LOCATION)) {
-      if (to.path === '/memos' && savedPosition.top && await waitForMemosLayout() === false) return false;
+      if (to.meta.channel === 'memos' && savedPosition.top && await waitForMemosLayout() === false) return false;
       return savedPosition;
     }
     if (toAbout) {
@@ -32,16 +57,27 @@ export const createApp = ViteSSG(RouterView, {
         return { el: target, top };
       }
     }
-    if (from.hash === ABOUT_HASH && to.path === '/') return { top: 0, left: 0 };
+    if (to.meta.channel === 'home' && !to.hash) {
+      if (from !== START_LOCATION) document.querySelector<HTMLElement>('.logo')?.focus({ preventScroll: true });
+      return { top: 0, left: 0 };
+    }
     return to.path === from.path ? false : { top: 0, left: 0 };
   },
   routes: [
-    { path: '/', component: HomePage },
-    { path: '/blog', component: BlogPage },
-    { path: '/memos', component: MemosPage },
-    { path: '/photos', component: PhotosPage },
-    { path: '/media', component: MediaPage },
-    { path: '/bookmarks', component: BookmarksPage },
-    { path: '/lab', component: LabPage },
+    page('home', HomePage),
+    page('blog', BlogPage),
+    ...BLOG_POSTS.map(post => ({
+      path: post.path,
+      meta: { channel: 'blog' as const, post },
+      component: async () => {
+        const { default: html } = await post.load();
+        return { render: () => h(BlogPage, { story: { post, html } }) };
+      },
+    })),
+    page('memos', MemosPage),
+    page('photos', PhotosPage),
+    page('media', MediaPage),
+    page('bookmarks', BookmarksPage),
+    page('lab', LabPage),
   ],
 });

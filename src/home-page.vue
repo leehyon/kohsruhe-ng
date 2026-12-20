@@ -1,126 +1,62 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { defineAsyncComponent, nextTick, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
-import { BLOG_POSTS, channelIndex, formatNumber, postLabel } from './archive';
-import type { ArchivePost } from './archive';
+import { BLOG_POSTS } from './archive';
 import ActivityHeading from './activity-heading.vue';
 import ArchiveFeed from './archive-feed.vue';
 import ChannelHeading from './channel-heading.vue';
 import CityTrace from './city-trace.vue';
 import CrtMonitor from './crt-monitor.vue';
-import { ABOUT_HASH, ABOUT_ID, night, useChannelNav } from './site';
-import SiteShell from './site-shell.vue';
+import { ABOUT_ID, channelNumber, channels, formatNumber, night } from './site';
 
 const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
 const route = useRoute();
-const ABOUT = channelIndex('About');
-const aboutActive = computed(() => route.hash === ABOUT_HASH);
-const channel = computed(() => aboutActive.value ? ABOUT : 0);
-const story = ref<ArchivePost>();
-let storyTrigger: HTMLButtonElement | undefined;
-const records = ref<HTMLElement>();
+const router = useRouter();
 const recent = ref<HTMLElement>();
-const section = computed(() => aboutActive.value ? 'About' : story.value ? 'Blog' : 'Home');
-// the homepage previews the latest posts; the whole list lives on /blog
 const latestPosts = BLOG_POSTS.slice(0, 5);
-const BLOG = channelIndex('Blog');
-const MOMENTS = channelIndex('Memos');
-
-function reveal(element = records.value, block: ScrollLogicalPosition = 'start') {
-  element?.focus({ preventScroll: true });
-  element?.scrollIntoView({ block });
-}
-
-async function tune(index: number, revealChannel = false) {
-  if (index !== 0) {
-    await navigate(index);
-    return;
-  }
-  story.value = undefined;
-  if (route.hash) await navigate(0);
-  if (!revealChannel) return;
-
-  await nextTick();
-  document.querySelector<HTMLButtonElement>('.logo')?.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
-}
 
 async function showLatest() {
-  await tune(0);
+  if (route.hash) await router.push(channels.home.path);
   await nextTick();
-  reveal(recent.value);
+  recent.value?.focus({ preventScroll: true });
+  recent.value?.scrollIntoView();
 }
-
-async function openPost(post: ArchivePost, trigger?: Event) {
-  storyTrigger = trigger?.currentTarget instanceof HTMLButtonElement
-    ? trigger.currentTarget
-    : undefined;
-  story.value = post;
-  await nextTick();
-  reveal();
-}
-
-async function closePost() {
-  const previous = story.value?.id;
-  story.value = undefined;
-  await nextTick();
-  reveal((storyTrigger?.isConnected && !storyTrigger.closest('[inert]') ? storyTrigger : undefined)
-    ?? records.value?.querySelector<HTMLButtonElement>(`[data-post="${previous}"]`)
-    ?? records.value, 'nearest');
-}
-
-const { go: navigate } = useChannelNav();
 </script>
 
 <template>
-  <SiteShell :channel="channel" :section="section" @select="(index) => tune(index, true)">
-    <main>
-      <section class="hero" aria-label="Kohsruhe home">
-        <div class="intro">
-          <ActivityHeading />
-          <p class="lead">
-            I’ve lived in each for over a year. Read my
-            <button type="button" class="link" :data-lock="`Channel ${formatNumber(BLOG)}`" @click="tune(BLOG, true)">
-              blog</button>,
-            <button type="button" class="link" :data-lock="`Channel ${formatNumber(MOMENTS)}`" @click="tune(MOMENTS, true)">
-              memos
-            </button>
-            and <button type="button" class="link" data-lock="Latest posts" @click="showLatest">
-              latest posts</button>.
-          </p>
-          <CityTrace />
-        </div>
-
-        <CrtMonitor />
-      </section>
-
-      <div id="records" ref="records" tabindex="-1">
-        <section v-if="story" class="band">
-          <button type="button" class="back link" data-lock="Back" @click="closePost">
-            ← Back to Home
-          </button>
-          <article>
-            <span class="meta">{{ postLabel(story) }} · Sample excerpt</span>
-            <h2 lang="zh-CN">{{ story.title }}</h2>
-            <p lang="zh-CN">{{ story.excerpt }}</p>
-          </article>
-        </section>
-        <template v-else>
-          <section id="recent" ref="recent" class="band" tabindex="-1">
-            <div class="section-head">
-              <h2>Latest posts</h2><span class="meta">{{ formatNumber(latestPosts.length) }} · PREVIEW</span>
-            </div>
-            <ArchiveFeed :posts="latestPosts" @open="openPost" />
-          </section>
-        </template>
+  <main>
+    <section class="hero" aria-label="Kohsruhe home">
+      <div class="intro">
+        <ActivityHeading />
+        <p class="lead">
+          I’ve lived in each for over a year. Read my
+          <RouterLink class="link" :data-lock="`Channel ${channelNumber('blog')}`" :to="channels.blog.path">
+            blog</RouterLink>,
+          <RouterLink class="link" :data-lock="`Channel ${channelNumber('memos')}`" :to="channels.memos.path">
+            memos
+          </RouterLink>
+          and <button type="button" class="link" data-lock="Latest posts" @click="showLatest">
+            latest posts</button>.
+        </p>
+        <CityTrace />
       </div>
-      <section :id="ABOUT_ID" class="band" tabindex="-1" aria-label="About">
-        <ChannelHeading :channel="ABOUT">WHOAMI</ChannelHeading>
-        <p class="lead">Kohsruhe is my personal journal: notes, essays, and small experiments.
-          I've called Shexian, Guangzhou, Dalian, Karlsruhe, and Shanghai home.</p>
-        <Footprints :night="night" />
+      <CrtMonitor />
+    </section>
+
+    <div id="records">
+      <section id="recent" ref="recent" class="band" tabindex="-1">
+        <div class="section-head">
+          <h2>Latest posts</h2><span class="meta">{{ formatNumber(latestPosts.length) }} · PREVIEW</span>
+        </div>
+        <ArchiveFeed :posts="latestPosts" />
       </section>
-    </main>
-  </SiteShell>
+    </div>
+    <section :id="ABOUT_ID" class="band" tabindex="-1" aria-label="About">
+      <ChannelHeading channel="about">WHOAMI</ChannelHeading>
+      <p class="lead">Kohsruhe is my personal journal: notes, essays, and small experiments.
+        I've called Shexian, Guangzhou, Dalian, Karlsruhe, and Shanghai home.</p>
+      <Footprints :night="night" />
+    </section>
+  </main>
 </template>

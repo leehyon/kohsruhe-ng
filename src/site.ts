@@ -1,29 +1,29 @@
-import { ref, shallowRef } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref } from 'vue';
 
-import { CHANNELS, PAGE_CHANNELS } from './archive';
-import type { ArchivePost } from './archive';
-
-/** Day or night, shared by the window frame and whatever it holds (the CRT, the map). */
 export const night = ref(false);
-
-/** A post picked from the search palette on another page; its channel page opens it. */
-export const pendingPost = shallowRef<ArchivePost>();
-
 export const ABOUT_ID = 'whoami';
 export const ABOUT_HASH = `#${ABOUT_ID}`;
-export const ABOUT_PATH = `/${ABOUT_HASH}`;
 
-export function channelPath(index: number) {
-  const name = CHANNELS[index]?.name;
-  if (name === 'About') return ABOUT_PATH;
-  return name && (PAGE_CHANNELS as readonly string[]).includes(name) ? `/${name.toLowerCase()}` : '/';
+export const channels = {
+  home: { path: '/', name: 'Home', alias: '首页' },
+  blog: { path: '/blog', name: 'Blog', alias: '博客' },
+  memos: { path: '/memos', name: 'Memos', alias: '零散笔记' },
+  photos: { path: '/photos', name: 'Photos', alias: '照片' },
+  media: { path: '/media', name: 'Media', alias: '影音' },
+  bookmarks: { path: '/bookmarks', name: 'Bookmarks', alias: '收藏' },
+  lab: { path: '/lab', name: 'Lab', alias: '实验室' },
+  about: { path: `/${ABOUT_HASH}`, name: 'About', alias: '关于 · 足迹', keywords: 'Footprints' },
+};
+
+export type ChannelId = keyof typeof channels;
+export const navigation = (Object.keys(channels) as ChannelId[]).map((id, index) => ({
+  ...channels[id], id, number: formatNumber(index),
+}));
+
+export function formatNumber(value: number) {
+  return String(value).padStart(2, '0');
 }
 
-export function useChannelNav() {
-  const router = useRouter();
-  async function go(index: number) {
-    await router.push(channelPath(index));
-  }
-  return { go };
+export function channelNumber(id: ChannelId) {
+  return navigation.find(item => item.id === id)!.number;
 }

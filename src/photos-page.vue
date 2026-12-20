@@ -3,15 +3,9 @@
 // Chip row, feed-on-hover and the print grid follow pseudoyuOS PhotoGrid.vue. See public/pseudoyuOS-LICENSE.txt.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-import { channelIndex } from './archive';
 import ChannelHeading from './channel-heading.vue';
 import ImageViewer from './image-viewer.vue';
 import { PHOTOS } from './photos';
-import SiteShell from './site-shell.vue';
-import { useChannelNav } from './site';
-
-const { go } = useChannelNav();
-const CHANNEL = channelIndex('Photos');
 
 const view = ref<'cover' | 'contain'>('contain');
 const open = ref(-1);
@@ -83,10 +77,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <SiteShell :channel="CHANNEL" section="Photos" sections=".prints figure" @select="go">
-    <main class="photos-page">
+  <main class="photos-page">
     <section class="band">
-      <ChannelHeading :channel="CHANNEL">{{ PHOTOS.length }} prints</ChannelHeading>
+      <ChannelHeading channel="photos">{{ PHOTOS.length }} prints</ChannelHeading>
       <div class="head">
         <span class="seg" role="group" aria-label="View">
           <button :class="{ on: view === 'cover' }" :aria-pressed="view === 'cover'" @click="view = 'cover'">Crop</button>
@@ -133,8 +126,7 @@ onBeforeUnmount(() => {
     <ImageViewer v-if="open >= 0" :photos="PHOTOS" :index="open"
       @close="open = -1" @step="open = $event"
     />
-    </main>
-  </SiteShell>
+  </main>
 </template>
 
 <style scoped>

@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import { channelIndex } from './archive';
 import { BOOKMARKS, hostOf } from './bookmarks';
 import ChannelHeading from './channel-heading.vue';
-import SiteShell from './site-shell.vue';
-import { useChannelNav } from './site';
 
-const { go } = useChannelNav();
-const CHANNEL = channelIndex('Bookmarks');
 const dayFormat = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
@@ -15,40 +10,38 @@ const dayFormat = new Intl.DateTimeFormat('en-US', {
 </script>
 
 <template>
-  <SiteShell :channel="CHANNEL" section="Bookmarks" sections=".band" @select="go">
-    <main class="bookmarks-page">
-      <section class="band">
-        <ChannelHeading :channel="CHANNEL">{{ BOOKMARKS.length }} {{ BOOKMARKS.length === 1 ? 'link' : 'links' }}</ChannelHeading>
-        <p class="bookmark-overview">LATEST 20 · AI-SUMMARIZED · DATES IN UTC</p>
+  <main class="bookmarks-page">
+    <section class="band">
+      <ChannelHeading channel="bookmarks">{{ BOOKMARKS.length }} {{ BOOKMARKS.length === 1 ? 'link' : 'links' }}</ChannelHeading>
+      <p class="bookmark-overview">LATEST 20 · AI-SUMMARIZED · DATES IN UTC</p>
 
-        <p v-if="!BOOKMARKS.length" class="bookmark-empty">No bookmarks published yet.</p>
-        <ul v-else class="bookmark-list" role="list">
-          <li v-for="entry in BOOKMARKS" :key="entry.url" class="bookmark-entry">
-            <div class="bookmark-source">
-              <time :datetime="entry.date">{{ dayFormat.format(new Date(entry.date)) }}</time>
-              <span class="bookmark-host">{{ hostOf(entry.url) }}</span>
-            </div>
-            <h3 class="bookmark-title">
-              <a
-                :href="entry.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                :data-lock="hostOf(entry.url)"
-              >{{ entry.title }} <span aria-hidden="true">↗</span></a>
-            </h3>
-            <p v-if="entry.tldr" class="bookmark-tldr" lang="zh-CN">{{ entry.tldr }}</p>
-          </li>
-        </ul>
-        <p class="bookmark-more">
-          <a
-            href="https://github.com/leehyon/kohsmemo-summary"
-            target="_blank"
-            rel="noopener noreferrer"
-          >Browse older bookmarks <span aria-hidden="true">↗</span></a>
-        </p>
-      </section>
-    </main>
-  </SiteShell>
+      <p v-if="!BOOKMARKS.length" class="bookmark-empty">No bookmarks published yet.</p>
+      <ul v-else class="bookmark-list" role="list">
+        <li v-for="entry in BOOKMARKS" :key="entry.url" class="bookmark-entry">
+          <div class="bookmark-source">
+            <time :datetime="entry.date">{{ dayFormat.format(new Date(entry.date)) }}</time>
+            <span class="bookmark-host">{{ hostOf(entry.url) }}</span>
+          </div>
+          <h3 class="bookmark-title">
+            <a
+              :href="entry.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              :data-lock="hostOf(entry.url)"
+            >{{ entry.title }} <span aria-hidden="true">↗</span></a>
+          </h3>
+          <p v-if="entry.tldr" class="bookmark-tldr" lang="zh-CN">{{ entry.tldr }}</p>
+        </li>
+      </ul>
+      <p class="bookmark-more">
+        <a
+          href="https://github.com/leehyon/kohsmemo-summary"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Browse older bookmarks <span aria-hidden="true">↗</span></a>
+      </p>
+    </section>
+  </main>
 </template>
 
 <style scoped>

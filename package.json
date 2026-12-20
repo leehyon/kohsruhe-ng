@@ -13,16 +13,20 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "@unhead/vue": "^3.5.5",
     "vite-ssg": "^29.1.0",
     "vue": "^3.5.0",
     "vue-router": "^4.6.0"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
+    "@types/markdown-it": "^14.1.2",
     "@vitejs/plugin-vue": "^6.0.0",
+    "markdown-it": "^14.1.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.0",
     "vue-tsc": "^3.2.0",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.176.0",
+    "yaml": "^2.8.1"
   }
 }

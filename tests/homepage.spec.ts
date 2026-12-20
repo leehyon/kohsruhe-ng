@@ -221,14 +221,14 @@ test('one follow frame tracks hover, presses, keyboard focus and changing labels
   await page.mouse.move(2, 2);
   await expect(frame).toHaveCount(0);
   await page.keyboard.press('Tab');
-  await expect(page.locator('.lead button').first()).toBeFocused();
+  await expect(page.locator('.lead a').first()).toBeFocused();
   await expect(frame).toHaveText('Channel 01');
   await page.keyboard.press('Tab');
   await expect(frame).toHaveText('Channel 02');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(async () => {
     const box = await frame.boundingBox();
-    const link = await page.locator('.lead button').nth(1).boundingBox();
+    const link = await page.locator('.lead a').nth(1).boundingBox();
     return box && link && Math.abs(box.y - link.y + 4);
   }).toBeLessThan(1);
   const year = page.getByRole('button', { name: 'Year: ALL' });
@@ -253,12 +253,12 @@ test('changes the page channel, CRT power and theme after hydration', async ({ p
   await page.goto('/');
   await expect(page.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
   await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Blog' }).click();
+    .getByRole('link', { name: 'Blog' }).click();
   await expect(page).toHaveURL(/\/blog$/);
   await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
   await expect(page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('button', { name: 'Kohsruhe home' }).click();
+    .getByRole('link', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('link', { name: 'Kohsruhe home' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText('CH 01 · TERM')).toBeVisible();
 
@@ -855,12 +855,12 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(page).toHaveURL(/\/blog$/);
   await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
 
-  // Enter on a post opens it on the Blog page
+  // Enter on a post opens its permalink
   await page.keyboard.press('Control+k');
   await field.fill('嵌入式');
   await field.press('Enter');
   await expect(palette).toHaveCount(0);
-  await expect(page).toHaveURL(/\/blog$/);
+  await expect(page).toHaveURL(/\/blog\/embedded-predictability$/);
   await expect(page.locator('article h2')).toHaveText('嵌入式系统的可预测性');
   await expect(page.locator('#records')).toHaveCount(0);
 
@@ -877,7 +877,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(openButton).toBeFocused();
 
   // Slash opens it from the page, but is just a character while typing in a field
-  await page.getByRole('button', { name: '← Back to Blog' }).focus();
+  await page.getByRole('link', { name: '← Back to Blog' }).focus();
   await page.keyboard.press('/');
   await expect(field).toBeFocused();
   await page.keyboard.press('/');
@@ -964,7 +964,7 @@ test.describe('global search on a landscape phone', () => {
     const last = list.getByRole('option').last();
     await expect(last).toBeInViewport({ ratio: 1 });
     await last.tap();
-    await expect(page).toHaveURL(/\/blog$/);
+    await expect(page).toHaveURL(/\/blog\/llm-first-principles$/);
     await expect(page.locator('article h2')).toHaveText('第一性原理理解 LLM');
     await opener.tap();
     await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
@@ -1074,7 +1074,7 @@ test('exposes direct touch navigation without horizontal overflow', async ({ pag
   await page.goto('/');
   await expect(page.locator('.timeline')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Channel shortcuts' })
-    .getByRole('button', { name: 'Memos' }).click();
+    .getByRole('link', { name: 'Memos' }).click();
   await expect(page).toHaveURL(/\/memos$/);
   await expect(page.locator('.timeline')).toHaveCount(3);
   await expect(page.locator('.timeline p').first()).toHaveText('先记在这里。');

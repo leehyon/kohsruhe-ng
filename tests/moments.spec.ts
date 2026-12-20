@@ -51,7 +51,7 @@ test('Memos is a page of its own that shows what the endpoint returns and stays 
   await expect(page.locator('#records')).not.toContainText('傍晚的光留在屏幕里。');
 
   await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Memos' }).click();
+    .getByRole('link', { name: 'Memos' }).click();
   await expect(page).toHaveURL(/\/memos$/);
   await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
   await expect(page.locator('.channel-heading .number')).toHaveText('02');
@@ -59,7 +59,7 @@ test('Memos is a page of its own that shows what the endpoint returns and stays 
   await expect(page.locator('.timeline')).toHaveCount(3);
   await expect(page.locator('.timeline p')).toHaveText(MOMENTS.map((moment) => moment.text));
   await expect(page.locator('.timeline .meta').first()).toHaveText(/19 Dec 2026/);
-  await expect(page.locator('#desktop').getByRole('button', { name: 'Memos' }))
+  await expect(page.locator('#desktop').getByRole('link', { name: 'Memos' }))
     .toHaveAttribute('aria-current', 'page');
   // the Memos page has no homepage bands and no CRT
   await expect(page.locator('#records')).toHaveCount(0);
@@ -123,9 +123,9 @@ test('Memos page reports empty, unavailable and single-record states', async ({ 
   await page.unroute('**/api/moments');
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [MOMENTS[0]] } }));
   const channels = page.getByRole('navigation', { name: 'Channels', exact: true });
-  await channels.getByRole('button', { name: 'Photos' }).click();
+  await channels.getByRole('link', { name: 'Photos' }).click();
   await expect(page).toHaveURL(/\/photos$/);
-  await channels.getByRole('button', { name: 'Memos' }).click();
+  await channels.getByRole('link', { name: 'Memos' }).click();
   await expect(page.locator('.timeline')).toHaveCount(1);
   await expect(page.locator('.channel-heading .count')).toHaveText('1 memo');
 });
@@ -156,7 +156,7 @@ test('channel switches start at the top and browser history restores scroll', as
   await expect(page.locator('.timeline')).toHaveCount(25);
   await page.evaluate(() => window.scrollTo(0, 1000));
   const channels = page.getByRole('navigation', { name: 'Channels', exact: true });
-  await channels.getByRole('button', { name: 'Photos' }).click();
+  await channels.getByRole('link', { name: 'Photos' }).click();
   await expect(page).toHaveURL(/\/photos$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 100));

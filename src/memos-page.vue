@@ -4,14 +4,8 @@
 // after hydration, like the rest of the dynamic state.
 import { computed } from 'vue';
 
-import { channelIndex } from './archive';
 import ChannelHeading from './channel-heading.vue';
 import { formatMomentTime, momentsNotice, useMoments } from './moments';
-import SiteShell from './site-shell.vue';
-import { useChannelNav } from './site';
-
-const { go } = useChannelNav();
-const CHANNEL = channelIndex('Memos');
 
 const { moments, state } = useMoments();
 const count = computed(() => {
@@ -25,18 +19,16 @@ const notice = computed(() => momentsNotice(state.value, moments.value.length));
 </script>
 
 <template>
-  <SiteShell :channel="CHANNEL" section="Memos" sections=".band" @select="go">
-    <main class="memos-page">
-      <section class="band">
-        <ChannelHeading :channel="CHANNEL">{{ count }}</ChannelHeading>
-        <p v-if="notice" class="meta notice" aria-live="polite">{{ notice }}</p>
-        <div v-for="moment in moments" :key="moment.id" class="timeline">
-          <span class="meta">{{ formatMomentTime(moment.createdAt) }}</span>
-          <p lang="zh-CN">{{ moment.text }}</p>
-        </div>
-      </section>
-    </main>
-  </SiteShell>
+  <main class="memos-page">
+    <section class="band">
+      <ChannelHeading channel="memos">{{ count }}</ChannelHeading>
+      <p v-if="notice" class="meta notice" aria-live="polite">{{ notice }}</p>
+      <div v-for="moment in moments" :key="moment.id" class="timeline">
+        <span class="meta">{{ formatMomentTime(moment.createdAt) }}</span>
+        <p lang="zh-CN">{{ moment.text }}</p>
+      </div>
+    </section>
+  </main>
 </template>
 
 <style scoped>

@@ -86,8 +86,8 @@ onMounted(() => {
   resizes = new ResizeObserver(later);
   resizes.observe(document.body);
   changes = new MutationObserver(later);
-  const records = document.querySelector('#records') ?? document.querySelector('.win main');
-  if (records) changes.observe(records, { childList: true, subtree: true });
+  const win = document.querySelector('.win');
+  if (win) changes.observe(win, { childList: true, subtree: true });
   window.addEventListener('scroll', () => {
     moving ||= requestAnimationFrame(() => {
       moving = 0;

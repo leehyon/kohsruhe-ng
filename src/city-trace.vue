@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
-import { formatNumber } from './archive';
+import { formatNumber } from './site';
 
 const CITIES = [
   { name: 'Shexian (Anhui)', label: 'SHX', lat: 29.87, lon: 118.42, dx: -30, dy: 16 },

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
-import { BLOG_POSTS, filterArchive, formatNumber, TOP_TAGS } from './archive';
+import { BLOG_POSTS, filterArchive, TOP_TAGS } from './archive';
+import { formatNumber } from './site';
 import type { ArchivePost } from './archive';
 import EmptyYear from './empty-year.vue';
 import LivePanel from './live-panel.vue';
@@ -33,7 +34,7 @@ let resultsScrollTop = 0;
 
 const yearIndex = ref(0);
 const tagIndex = ref(0);
-const publishedYears = new Set(BLOG_POSTS.flatMap(({ year }) => year === undefined ? [] : [year]));
+const publishedYears = new Set(BLOG_POSTS.map(post => post.year));
 const years = [...new Set([2022, 2023, 2024, 2025, 2026, ...publishedYears])]
   .sort((a, b) => b - a);
 const selectedYear = computed<number | undefined>(() => years[yearIndex.value - 1]);
@@ -123,7 +124,7 @@ async function openScreenPost(post: ArchivePost) {
 }
 
 async function closeScreenPost() {
-  const id = screenStory.value?.id;
+  const id = screenStory.value?.slug;
   screenStory.value = undefined;
   await nextTick();
   if (!screenResults.value) return;
@@ -220,15 +221,16 @@ onMounted(() => { screenReady.value = true; });
                   <article class="term-preview" lang="zh-CN">
                     <h2>{{ screenStory.title }}</h2>
                     <p>{{ screenStory.excerpt }}</p>
+                    <RouterLink class="link" :to="screenStory.path">Read post →</RouterLink>
                   </article>
                 </template>
                 <template v-else>
                   <button
                     v-for="post in matches"
-                    :key="post.id"
+                    :key="post.slug"
                     class="term-hit"
-                    :data-post="post.id"
-                    :data-lock="`Post ${formatNumber(post.id)}`"
+                    :data-post="post.slug"
+                    :data-lock="`Post ${post.number}`"
                     lang="zh-CN"
                     type="button"
                     @click="openScreenPost(post)"

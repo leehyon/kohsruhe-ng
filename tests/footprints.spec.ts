@@ -158,11 +158,11 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await map.getByRole('button', { name: 'Fit all' }).click();
     await expect(popup).toHaveCount(0);
     await expect(canvas).toHaveAttribute('data-view', '166');
-    await page.getByRole('button', { name: 'Kohsruhe home' }).click();
+    await page.getByRole('link', { name: 'Kohsruhe home' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(canvas).toBeAttached();
     await expect(page.locator('body')).not.toHaveAttribute('data-destroyed', 'yes');
-    await page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('button', { name: 'Blog' }).click();
+    await page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('link', { name: 'Blog' }).click();
     await expect(page).toHaveURL(/\/blog$/);
     await expect(page.locator('body')).toHaveAttribute('data-destroyed', 'yes');
     await page.clock.setFixedTime(new Date('2028-06-15T12:00:00Z'));

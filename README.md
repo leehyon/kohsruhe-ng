@@ -11,9 +11,32 @@ npm ci
 npm run dev
 ```
 
-使用 `npm run build` 执行类型检查并预渲染首页。每次构建从 [kohsmemo-summary](https://github.com/leehyon/kohsmemo-summary/blob/main/latest.json) 拉取 `latest.json`，更新静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)；上游不可访问或数据格式异常时构建失败，不会覆盖上次快照。该步骤需要网络连接。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本。此分支没有创建或部署 Cloudflare 资源。
+使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。每次构建从 [kohsmemo-summary](https://github.com/leehyon/kohsmemo-summary/blob/main/latest.json) 拉取 `latest.json`，更新静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)；上游不可访问或数据格式异常时构建失败，不会覆盖上次快照。该步骤需要网络连接。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本。此分支没有创建或部署 Cloudflare 资源。
 
 执行 `npx playwright install chromium` 安装测试浏览器后，运行 `npm run build` 和 `npm test`，验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。
+
+## 写 Blog
+
+在 [content/posts](content/posts) 下每篇建一个 `.md` 文件。例如：
+
+```markdown
+---
+slug: first-note
+title: 第一篇笔记
+date: 2026-12-20
+kind: Notes
+tags: [coding, design]
+excerpt: 在这里写一段独立的摘要。
+status: draft
+---
+
+这里写正文。可以使用 **Markdown**。
+```
+
+- 所有文件必须声明唯一 `slug`（小写英文字母、数字，单个连字符分隔）和 `status`（`public`、`private`、`draft`）。只有 `public` 发布。发布后保留 `slug`，改标题、文件名或日期不会改变 `/blog/first-note`。
+- 公开文章必须有标题、真实日历日期 `YYYY-MM-DD`、分类 `Weekly` / `Essays` / `Notes`、字符串标签数组（可为 `[]`）、摘要和正文。日期用于倒序排列，不是定时发布开关；同日按 slug 升序。原始 HTML 不执行。
+- 例如把图片放在 `content/images/first-note/chart.png`，正文写 `![说明](chart.png)`。仅支持同一 slug 下的文件名（英文字母、数字、`_`、`-`，扩展名 png、jpg、jpeg、webp、gif 或 avif）。只有被公开文章引用的图片会发布，缺图会中止构建。
+- `private` 和 `draft` 只控制站点输出，**不能保护公开 Git 仓库中的源码和历史**。不要把私密材料提交到公开仓库，也不要把文章附件放进会直接复制的 `public/`。撤回已发布内容需要重新构建和部署。
 
 ## Memos
 
@@ -56,7 +79,7 @@ node scripts/memos-fetch.mjs
 
 - 首页标题每 5.2 秒轮换一组文案，共用的词始终保留，每次改口都先划掉原词，再解码新词。点击或按 Enter 可换句；悬停、聚焦、移出视口或切到后台时暂停轮换，开启减少动态效果时只手动切换。动效改编自 pseudoyuOS 的 MachineHome（[MIT 许可](public/pseudoyuOS-LICENSE.txt)）。
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
-- 首页在 hero 下方展示最新文章（Latest posts，前 5 篇），点击条目可查看摘要。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和 Footprints；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 页列出全部样例文章，在页内查看摘要后可用 Back to Blog 返回列表并恢复原条目焦点；不生成独立文章页，也没有迁移旧站正文。状态栏时间来自访客设备。
+- 首页在 hero 下方展示最新文章（Latest posts，前 5 篇）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和 Footprints；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。当前五篇及日期均为预览样例，没有迁移旧站正文。状态栏时间来自访客设备。
 - 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板一次列出站点栏目与公开静态文章样例，支持按栏目名（含中文别名）、博客子类型（Weekly / Essays / Notes）、标题与摘要查找。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Latest posts、About）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
 - CRT 有两个频道：`01 TERM` 和 `02 LIVE`。首次进入首页或重新开机都回到 TERM 待机画面；保留亮点展开为横线的开机效果，开启减少动态效果时直接显示。换台只改变屏内内容，不跳页。
@@ -72,7 +95,7 @@ node scripts/memos-fetch.mjs
 - Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime），每类 5 条示例。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。表格列为 Title / By / Year / Note，Year 与 Note 只在该类有条目填写时出现。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
 - Bookmarks 页（`/bookmarks`）按上游顺序静态展示最近 20 条外部书签，不再按日期分组；每条显示 UTC 收录日期、标题、来源域名和 AI 生成的 TL;DR（有则完整显示）。标题链接到原文，列表末尾的 `Browse older bookmarks` 链接到旧仓库完整归档；访客浏览时不会请求 GitHub 索引。
 - Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。条目为示例，数据在 `src/lab.ts`。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。
-- Blog、Memos、Photos、Media、Bookmarks 与 Lab 共用与首页一致的窗口框架（`src/site-shell.vue`）：状态栏、标题条、频道快捷键、页脚、全局搜索和滚动刻度尺。全局搜索中的 Blog 文章在 Blog 页打开摘要。
+- 同一文档内切换栏目和文章时，[SiteShell](src/site-shell.vue) 常驻：外围地图、状态栏、标题条、频道快捷键、页脚、全局搜索和滚动刻度尺不随页面重新挂载。全局搜索直达文章永久链接，TERM 保留屏内摘要并提供正文链接。
 - Memos 页（`/memos`）按时间倒序列出 `/api/moments` 返回的真实速记，每条显示本地时间与正文；标题栏右侧显示条数（`LOADING` / `UNAVAILABLE` / `N memos`），没有数据时显示对应提示（`Loading memos…` / `No memos yet.` / `Memos unavailable.`），不再显示静态样例，也不在构建产物里放正文。API 响应使用 `no-store`，不在 KV 之外增加 HTTP 缓存。
 - 每次进入 Memos 页都会重新读取公开快照；长链接自动折行，去除发布标签时保留正文的段落和缩进。若快照中有无法解析的条目，整份时间线显示 `Memos unavailable.`，不把无效数据当作空列表。切换到其他页面时从顶部开始，浏览器前进和后退恢复历史滚动位置。
 - 没有接入 AI 或 D1/R2。后续边界见[设计决策记录](docs/decisions/kohsruhe-decision-records.md)。

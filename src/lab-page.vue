@@ -3,14 +3,9 @@
 // ListProjects.vue (a numbers row, then a table with a band per group). See public/pseudoyuOS-LICENSE.txt.
 import { computed } from 'vue';
 
-import { channelIndex } from './archive';
 import ChannelHeading from './channel-heading.vue';
 import { hostOf, lab } from './lab';
-import SiteShell from './site-shell.vue';
-import { useChannelNav } from './site';
 
-const { go } = useChannelNav();
-const CHANNEL = channelIndex('Lab');
 const groups = Object.keys(lab);
 const all = computed(() => groups.flatMap((group) => lab[group]));
 // the numbers row: counted from the list itself
@@ -23,43 +18,41 @@ const numbers = computed(() => [
 </script>
 
 <template>
-  <SiteShell :channel="CHANNEL" section="Lab" sections=".band" @select="go">
-    <main class="lab-page">
-      <section class="band">
-        <ChannelHeading :channel="CHANNEL">{{ all.length }} projects</ChannelHeading>
-        <dl class="nums">
-          <div v-for="[label, value] in numbers" :key="label">
-            <dt>{{ label }}</dt>
-            <dd>{{ value }}</dd>
-          </div>
-        </dl>
-        <div class="tbl">
-          <div class="tr head" aria-hidden="true">
-            <span>Name</span><span>What it is</span><span>Where</span>
-          </div>
-          <template v-for="group in groups" :key="group">
-            <div class="tr band">
-              <span>{{ group }} <i class="mono muted">{{ lab[group].length }}</i></span>
-            </div>
-            <component
-              :is="entry.link ? 'a' : 'div'"
-              v-for="entry in lab[group]"
-              :key="entry.name"
-              class="tr"
-              :href="entry.link"
-              :target="entry.link ? '_blank' : undefined"
-              :rel="entry.link ? 'noopener' : undefined"
-              :data-lock="entry.link ? hostOf(entry.link) : undefined"
-            >
-              <span class="title" lang="zh-CN">{{ entry.name }}</span>
-              <span class="sec">{{ entry.desc }}</span>
-              <span class="mono muted">{{ entry.link ? hostOf(entry.link) : 'local' }}</span>
-            </component>
-          </template>
+  <main class="lab-page">
+    <section class="band">
+      <ChannelHeading channel="lab">{{ all.length }} projects</ChannelHeading>
+      <dl class="nums">
+        <div v-for="[label, value] in numbers" :key="label">
+          <dt>{{ label }}</dt>
+          <dd>{{ value }}</dd>
         </div>
-      </section>
-    </main>
-  </SiteShell>
+      </dl>
+      <div class="tbl">
+        <div class="tr head" aria-hidden="true">
+          <span>Name</span><span>What it is</span><span>Where</span>
+        </div>
+        <template v-for="group in groups" :key="group">
+          <div class="tr band">
+            <span>{{ group }} <i class="mono muted">{{ lab[group].length }}</i></span>
+          </div>
+          <component
+            :is="entry.link ? 'a' : 'div'"
+            v-for="entry in lab[group]"
+            :key="entry.name"
+            class="tr"
+            :href="entry.link"
+            :target="entry.link ? '_blank' : undefined"
+            :rel="entry.link ? 'noopener' : undefined"
+            :data-lock="entry.link ? hostOf(entry.link) : undefined"
+          >
+            <span class="title" lang="zh-CN">{{ entry.name }}</span>
+            <span class="sec">{{ entry.desc }}</span>
+            <span class="mono muted">{{ entry.link ? hostOf(entry.link) : 'local' }}</span>
+          </component>
+        </template>
+      </div>
+    </section>
+  </main>
 </template>
 
 <style scoped>

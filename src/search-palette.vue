@@ -2,23 +2,24 @@
 // Adapted from pseudoyuOS MachineLayer.vue and machine.css. See public/pseudoyuOS-LICENSE.txt.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import { BLOG_POSTS, CHANNELS, formatNumber, matchesPost, postLabel } from './archive';
+import { useRouter } from 'vue-router';
+import { BLOG_POSTS, matchesPost } from './archive';
+import { navigation } from './site';
 import type { ArchivePost } from './archive';
 
-const emit = defineEmits<{
-  channel: [index: number];
-  post: [post: ArchivePost];
-}>();
+const router = useRouter();
 
 interface ChannelItem {
   kind: 'channel';
   t: string;
   d: string;
-  index: number;
+  path: string;
+  no: string;
   keywords?: string;
 }
 interface PostItem {
   kind: 'post';
+  path: string;
   t: string;
   d: string;
   no: string;
@@ -26,16 +27,17 @@ interface PostItem {
 }
 type Item = ChannelItem | PostItem;
 
-const channels: ChannelItem[] = CHANNELS.map((channel, index) => ({
-  kind: 'channel', t: channel.name, d: channel.alias, index,
+const channels: ChannelItem[] = navigation.map(channel => ({
+  kind: 'channel', t: channel.name, d: channel.alias, path: channel.path, no: channel.number,
   keywords: 'keywords' in channel ? channel.keywords : undefined,
 }));
 const records: PostItem[] = BLOG_POSTS.map((post): PostItem => {
   return {
     kind: 'post',
+    path: post.path,
     t: post.title,
-    d: [postLabel(post), post.year].filter((part) => part !== undefined).join(' · '),
-    no: formatNumber(post.id),
+    d: `${post.kind} · ${post.year}`,
+    no: post.number,
     post,
   };
 });
@@ -52,7 +54,7 @@ const items = computed<Item[]>(() => {
   if (!term) return [...channels.slice(0, 5), ...records.slice(0, 5)];
   const has = (text: string) => text.toLowerCase().includes(term);
   const channelHits = channels.filter((item) =>
-    [item.t, item.d, item.keywords ?? '', formatNumber(item.index)].some(has));
+    [item.t, item.d, item.keywords ?? '', item.no].some(has));
   const postHits = records.filter((item) =>
     has(item.d) || has(item.no) || matchesPost(item.post, term));
   return [...channelHits, ...postHits].slice(0, 9);
@@ -83,8 +85,7 @@ function run(item: Item | undefined) {
   if (!item) return;
   dialog.value?.close();
   opener = null;
-  if (item.kind === 'channel') emit('channel', item.index);
-  else emit('post', item.post);
+  void router.push(item.path);
 }
 
 function onInputKey(event: KeyboardEvent) {
@@ -169,7 +170,7 @@ defineExpose({ open: openPalette });
         <li
           v-for="(item, index) in items"
           :id="`pal-${index}`"
-          :key="item.kind === 'channel' ? `channel-${item.index}` : `post-${item.post.id}`"
+          :key="item.path"
           role="option"
           :aria-selected="index === selected"
           :class="{ on: index === selected }"

@@ -5,15 +5,9 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 
-import { channelIndex } from './archive';
 import ChannelHeading from './channel-heading.vue';
 import { MEDIA_KINDS, media } from './media';
 import type { MediaKind } from './media';
-import SiteShell from './site-shell.vue';
-import { useChannelNav } from './site';
-
-const { go } = useChannelNav();
-const CHANNEL = channelIndex('Media');
 
 const route = useRoute();
 const type = computed<MediaKind>(() => {
@@ -34,10 +28,9 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
 </script>
 
 <template>
-  <SiteShell :channel="CHANNEL" section="Media" sections=".band" @select="go">
-    <main class="media-page">
-      <section class="band">
-      <ChannelHeading :channel="CHANNEL">{{ rows.length }} kept</ChannelHeading>
+  <main class="media-page">
+    <section class="band">
+      <ChannelHeading channel="media">{{ rows.length }} kept</ChannelHeading>
       <nav class="seg" aria-label="Kinds">
         <RouterLink
           v-for="kind in MEDIA_KINDS"
@@ -63,8 +56,7 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
         </div>
       </div>
     </section>
-    </main>
-  </SiteShell>
+  </main>
 </template>
 
 <style scoped>

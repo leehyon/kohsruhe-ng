@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { formatNumber, NO_RESULTS, postLabel } from './archive';
+import { NO_RESULTS } from './archive';
 import type { ArchivePost } from './archive';
 
 defineProps<{ posts: ArchivePost[] }>();
-defineEmits<{ open: [post: ArchivePost] }>();
 </script>
 
 <template>
@@ -11,20 +10,19 @@ defineEmits<{ open: [post: ArchivePost] }>();
     <div class="table-head" aria-hidden="true">
       <span>No.</span><span>Channel</span><span>Title</span>
     </div>
-    <button
+    <RouterLink
       v-for="post in posts"
-      :key="post.id"
-      type="button"
+      :key="post.slug"
+      :to="post.path"
       class="entry"
-      :data-post="post.id"
-      :data-lock="`Post ${formatNumber(post.id)} · ${postLabel(post)}`"
-      @click="$emit('open', post)"
+      :data-post="post.slug"
+      :data-lock="`Post ${post.number} · ${post.kind}`"
     >
-      <span class="meta">{{ formatNumber(post.id) }}</span>
-      <span class="meta">{{ postLabel(post) }}</span>
+      <span class="meta">{{ post.number }}</span>
+      <span class="meta">{{ post.kind }}</span>
       <span class="title" lang="zh-CN">{{ post.title }}</span>
       <span class="arrow" aria-hidden="true">→</span>
-    </button>
+    </RouterLink>
   </div>
   <p v-else>{{ NO_RESULTS }}</p>
 </template>
