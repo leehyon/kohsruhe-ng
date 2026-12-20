@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The Bookmarks page: links worth coming back to, one row each, each leaving the site in a new tab. Layout follows
-// pseudoyuOS's friends table (pages/friends.md). See public/pseudoyuOS-LICENSE.txt.
 import { channelIndex } from './archive';
 import { BOOKMARKS, hostOf } from './bookmarks';
 import ChannelHeading from './channel-heading.vue';
@@ -9,109 +7,146 @@ import { useChannelNav } from './site';
 
 const { go } = useChannelNav();
 const CHANNEL = channelIndex('Bookmarks');
+const dayFormat = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
 </script>
 
 <template>
   <SiteShell :channel="CHANNEL" section="Bookmarks" sections=".band" @select="go">
     <main class="bookmarks-page">
       <section class="band">
-        <ChannelHeading :channel="CHANNEL">{{ BOOKMARKS.length }} kept</ChannelHeading>
-        <div class="tbl">
-          <div class="tr head" aria-hidden="true">
-            <span>Title</span><span>Why</span><span>Where</span>
-          </div>
+        <ChannelHeading :channel="CHANNEL">{{ BOOKMARKS.length }} {{ BOOKMARKS.length === 1 ? 'link' : 'links' }}</ChannelHeading>
+        <p class="bookmark-overview">LATEST 20 · AI-SUMMARIZED · DATES IN UTC</p>
+
+        <p v-if="!BOOKMARKS.length" class="bookmark-empty">No bookmarks published yet.</p>
+        <ul v-else class="bookmark-list" role="list">
+          <li v-for="entry in BOOKMARKS" :key="entry.url" class="bookmark-entry">
+            <div class="bookmark-source">
+              <time :datetime="entry.date">{{ dayFormat.format(new Date(entry.date)) }}</time>
+              <span class="bookmark-host">{{ hostOf(entry.url) }}</span>
+            </div>
+            <h3 class="bookmark-title">
+              <a
+                :href="entry.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                :data-lock="hostOf(entry.url)"
+              >{{ entry.title }} <span aria-hidden="true">↗</span></a>
+            </h3>
+            <p v-if="entry.tldr" class="bookmark-tldr" lang="zh-CN">{{ entry.tldr }}</p>
+          </li>
+        </ul>
+        <p class="bookmark-more">
           <a
-            v-for="entry in BOOKMARKS"
-            :key="entry.url"
-            class="tr"
-            :href="entry.url"
+            href="https://github.com/leehyon/kohsmemo-summary"
             target="_blank"
-            rel="noopener"
-            :data-lock="hostOf(entry.url)"
-          >
-            <span class="title" lang="zh-CN">{{ entry.title }}</span>
-            <span class="sec">{{ entry.note }}</span>
-            <span class="mono muted">{{ hostOf(entry.url) }}</span>
-          </a>
-        </div>
+            rel="noopener noreferrer"
+          >Browse older bookmarks <span aria-hidden="true">↗</span></a>
+        </p>
       </section>
     </main>
   </SiteShell>
 </template>
 
 <style scoped>
-.band {
-  padding: 31px 39px 35px;
+.bookmark-overview {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font: 11px/1.5 var(--mono);
 }
-/* tables: a sunken list with a raised header */
-.tbl {
-  padding: 1px;
-  background: var(--well);
-  border: 1px solid var(--rule);
-  box-shadow: inset 1px 1px var(--line);
-  font: 13.5px/20px system-ui, "Microsoft YaHei", sans-serif;
+.bookmark-more {
+  margin: 14px 0 0;
+  text-align: right;
+  font: 11px/1.5 var(--mono);
 }
-.tr {
+.bookmark-more a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+}
+.bookmark-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.bookmark-entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 200px;
-  gap: 12px;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 12px;
+  grid-template-columns: 7ch minmax(0, 1fr) minmax(0, 22%);
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 11px 0;
   border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.bookmark-source {
+  display: contents;
+}
+.bookmark-source time,
+.bookmark-host {
+  grid-row: 1;
+  color: var(--muted);
+  font: 11px/1.5 var(--mono);
+}
+.bookmark-source time {
+  grid-column: 1;
+  text-transform: uppercase;
+}
+.bookmark-host {
+  grid-column: 3;
+  text-align: right;
+}
+.bookmark-title {
+  grid-area: 1 / 2;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.bookmark-title a {
   color: inherit;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
 }
-.tr:last-child {
-  border-bottom: 0;
+.bookmark-title a:hover,
+.bookmark-title a:focus-visible {
+  text-decoration-color: var(--rule);
 }
-.tr.head {
-  min-height: 24px;
-  font: 600 12px/16px system-ui, "Microsoft YaHei", sans-serif;
+.bookmark-title span {
   color: var(--muted);
-  background: var(--paper);
-  border-bottom: 1px solid var(--rule);
+  font: 11px var(--mono);
 }
-a.tr:hover {
-  background: var(--paper);
+.bookmark-tldr {
+  grid-column: 2 / -1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
 }
-.tr .title {
-  overflow-wrap: anywhere;
-}
-.sec {
+.bookmark-empty {
+  margin: 0;
   color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.mono {
-  font: 400 12px/1 var(--mono);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.muted {
-  color: var(--muted);
-}
-@media (max-width: 920px) {
-  .band {
-    padding: 24px 23px;
-  }
-}
-@media (max-width: 720px) {
-  .tr:not(.head) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
-  .tr :nth-child(2) {
-    font-size: 12px;
-  }
-  .tr.head {
-    display: none;
-  }
+  font: 12px/1.6 var(--mono);
 }
 @media (max-width: 620px) {
-  .band {
-    padding: 22px 13px;
+  .bookmark-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .bookmark-source {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .bookmark-source time {
+    flex: none;
+  }
+  .bookmark-title,
+  .bookmark-tldr {
+    grid-area: auto;
   }
 }
 </style>

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vue-tsc --noEmit && vite-ssg build",
+    "build": "node scripts/bookmarks-build.mjs && vue-tsc --noEmit && vite-ssg build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "playwright test"
   },

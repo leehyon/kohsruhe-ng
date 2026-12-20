@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { BOOKMARKS } from '../src/bookmarks';
+
 test.describe('channel pages', () => {
   test.use({ viewport: { width: 1366, height: 1000 } });
 
@@ -162,16 +164,35 @@ test.describe('channel pages', () => {
     await expect(kinds.getByRole('link', { name: /Book/ })).toHaveAttribute('aria-current', 'page');
   });
 
-  test('the Bookmarks page keeps links that leave the site, and the Lab page counts what it lists', async ({ page }) => {
+  test('the Bookmarks page shows the latest summaries, and the Lab page counts what it lists', async ({ page }) => {
     await page.goto('/bookmarks');
-    await expect(page.locator('.channel-heading .count')).toHaveText('6 kept');
-    const links = page.locator('.tbl a.tr');
-    await expect(links).toHaveCount(6);
-    await expect(page.locator('.tbl .tr.head')).toHaveText('TitleWhyWhere');
-    await expect(links.first()).toHaveAttribute('target', '_blank');
-    await expect(links.first()).toHaveAttribute('rel', 'noopener');
-    await expect(links.first()).toContainText('example.com');
-    await expect(links.first().locator('.sec')).toHaveText('把设备接进家里之前先读一遍。');
+    const entries = page.locator('.bookmark-entry');
+    const links = entries.getByRole('link');
+    await expect(entries).toHaveCount(BOOKMARKS.length);
+    await expect(page.locator('.bookmark-overview')).toContainText('LATEST 20 · AI-SUMMARIZED');
+    const archive = page.getByRole('link', { name: 'Browse older bookmarks' });
+    await expect(archive)
+      .toHaveAttribute('href', 'https://github.com/leehyon/kohsmemo-summary');
+    if (BOOKMARKS.length) {
+      await expect(page.locator('.bookmark-list + .bookmark-more').getByRole('link')).toHaveText(/Browse older bookmarks/);
+      await expect(links.first()).toHaveAttribute('target', '_blank');
+      await expect(links.first()).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(links.first()).toHaveAttribute('href', BOOKMARKS[0].url);
+      await expect(entries.locator('time')).toHaveCount(BOOKMARKS.length);
+      expect(await entries.locator('time').evaluateAll((dates) =>
+        dates.map((date) => date.getAttribute('datetime')),
+      )).toEqual(BOOKMARKS.map(({ date }) => date));
+      await expect(entries.locator('.bookmark-tldr')).toHaveText(BOOKMARKS.flatMap(({ tldr }) => tldr ? [tldr] : []));
+      if (BOOKMARKS.some(({ tldr }) => tldr)) {
+        const rightGap = await entries.locator('.bookmark-tldr').first().evaluate((summary) => {
+          const row = summary.closest('.bookmark-entry')!;
+          return row.getBoundingClientRect().right - summary.getBoundingClientRect().right;
+        });
+        expect(rightGap).toBeCloseTo(0, 0);
+      }
+    } else {
+      await expect(page.locator('.bookmark-empty')).toBeVisible();
+    }
 
     await page.goto('/lab');
     await expect(page.locator('.channel-heading .count')).toHaveText('6 projects');
@@ -185,6 +206,19 @@ test.describe('channel pages', () => {
     // a project without a link stays on the page; one with a link leaves it
     await expect(page.locator('.tbl a.tr')).toHaveCount(2);
     await expect(page.locator('.tbl a.tr').first()).toHaveAttribute('href', 'https://example.com/migration');
+  });
+
+  test('the Bookmarks reading list fits a phone viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/bookmarks');
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await expect(page.locator('.bookmark-overview')).toBeVisible();
+    const entries = page.locator('.bookmark-entry');
+    for (let index = 0; index < await entries.count(); index++) {
+      const box = await entries.nth(index).boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect(box && box.x + box.width).toBeLessThanOrEqual(390);
+    }
   });
 
   test('global search on a channel page returns to the homepage with the pick', async ({ page }) => {
@@ -224,7 +258,10 @@ test.describe('channel pages', () => {
       await expect(page.locator('.tbl .tr')).toHaveCount(6);
       await page.goto('/bookmarks');
       await expect(page.locator('.channel-heading h2')).toHaveText('Bookmarks');
-      await expect(page.locator('.tbl a.tr')).toHaveCount(6);
+      await expect(page.locator('.bookmark-entry')).toHaveCount(BOOKMARKS.length);
+      await expect(page.locator('.channel-heading .count'))
+        .toHaveText(`${BOOKMARKS.length} ${BOOKMARKS.length === 1 ? 'link' : 'links'}`);
+      await expect(page.locator('.bookmark-tldr')).toHaveCount(BOOKMARKS.filter(({ tldr }) => tldr).length);
       await page.goto('/lab');
       await expect(page.locator('.channel-heading h2')).toHaveText('Lab');
       await expect(page.locator('.tbl .tr')).toHaveCount(10);

@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-使用 `npm run build` 执行类型检查并预渲染首页。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本。此分支没有创建或部署 Cloudflare 资源。
+使用 `npm run build` 执行类型检查并预渲染首页。每次构建从 [kohsmemo-summary](https://github.com/leehyon/kohsmemo-summary/blob/main/latest.json) 拉取 `latest.json`，更新静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)；上游不可访问或数据格式异常时构建失败，不会覆盖上次快照。该步骤需要网络连接。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本。此分支没有创建或部署 Cloudflare 资源。
 
 执行 `npx playwright install chromium` 安装测试浏览器后，运行 `npm run build` 和 `npm test`，验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。
 
@@ -69,7 +69,7 @@ node scripts/memos-fetch.mjs
 - 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、Footprints。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。Memos、Photos、Media、Bookmarks、Lab 只从站点导航或全局搜索打开，不在首页下方展示。
 - Photos 页（`/photos`）是一面照片墙：四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态（去色加扫描线，角标显示 CAM 序号、帧号、本地时间与像素尺寸）。点击或按 Enter 在独立窗口中放大，方向键或 ‹ › 按悬挂顺序切换，触屏左右滑动同理，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；照片为本地自绘的示例图（`public/photos/*.svg`），尺寸写在 `src/photos.ts` 里以便图片到达前就占好位置。
 - Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime），每类 5 条示例。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。表格列为 Title / By / Year / Note，Year 与 Note 只在该类有条目填写时出现。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
-- Bookmarks 页（`/bookmarks`）是一张收藏表：Title / Why / Where 三列，每行是一个外链（`target="_blank"`，`rel="noopener"`），Where 显示域名。条目为示例，地址用 `example.com` 等占位域名，数据在 `src/bookmarks.ts`。布局改编自 pseudoyuOS 的 friends 表格（同一 MIT 许可）。
+- Bookmarks 页（`/bookmarks`）按上游顺序静态展示最近 20 条外部书签，不再按日期分组；每条显示 UTC 收录日期、标题、来源域名和 AI 生成的 TL;DR（有则完整显示）。标题链接到原文，列表末尾的 `Browse older bookmarks` 链接到旧仓库完整归档；访客浏览时不会请求 GitHub 索引。
 - Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。条目为示例，数据在 `src/lab.ts`。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。
 - Memos、Photos、Media、Bookmarks 与 Lab 共用与首页一致的窗口框架（`src/site-shell.vue`）：状态栏、标题条、频道快捷键、页脚、全局搜索和滚动刻度尺；在这些页面里选择其他频道或文章会回到首页并打开对应栏目。
 - Memos 页（`/memos`）按时间倒序列出 `/api/moments` 返回的真实速记，每条显示本地时间与正文；标题栏右侧显示条数（`LOADING` / `UNAVAILABLE` / `N memos`），没有数据时显示对应提示（`Loading memos…` / `No memos yet.` / `Memos unavailable.`），不再显示静态样例，也不在构建产物里放正文。API 响应使用 `no-store`，不在 KV 之外增加 HTTP 缓存。
