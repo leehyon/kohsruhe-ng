@@ -12,7 +12,7 @@ export function interpretTerm(input: string): TermResponse {
     case 'help':
     case '帮助':
     case '你能做什么':
-      return { kind: 'answer', text: 'Type a topic to find posts. Use archive to browse, clear to start over. YEAR and TOPIC filter results.' };
+      return { kind: 'answer', text: 'Type a topic to find blog posts. Use archive to browse, clear to start over. Filter by year with the left dial and tag with the right.' };
     case 'about':
     case 'what is kohsruhe':
     case '这里是什么地方':

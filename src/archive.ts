@@ -27,6 +27,7 @@ type BlogKind = 'Weekly' | 'Essays' | 'Notes';
 type SamplePost = {
   channel: PublicChannelId;
   kind?: BlogKind;
+  tags?: string[];
   year?: number;
   title: string;
   excerpt: string;
@@ -46,6 +47,7 @@ const SAMPLES: SampleInput[] = [
   {
     channel: 'Blog',
     kind: 'Essays',
+    tags: ['cusdis', 'self-host', 'remark42', 'cloudflare'],
     year: 2026,
     title: '从 Cusdis 到 Remark42：博客评论系统迁移记',
     excerpt: '换一套评论系统，旧留言要怎么带走？从迁移前的备份，到迁移后逐条核对回复关系。',
@@ -53,6 +55,7 @@ const SAMPLES: SampleInput[] = [
   {
     channel: 'Blog',
     kind: 'Weekly',
+    tags: ['newsletter', 'vlog', 'review'],
     year: 2026,
     title: '周报 #13 记一次失败的小红书起号经历',
     excerpt: '回看一次没能持续下去的尝试：最初想写给谁看，又是从哪一步开始偏离的？',
@@ -60,6 +63,7 @@ const SAMPLES: SampleInput[] = [
   {
     channel: 'Blog',
     kind: 'Notes',
+    tags: ['coding', 'cpp', 'design'],
     year: 2026,
     title: '嵌入式系统的可预测性',
     excerpt: '如果一项任务大多数时候只用一毫秒，偶尔却要十毫秒，该用哪个数字来安排下一项任务？',
@@ -67,6 +71,7 @@ const SAMPLES: SampleInput[] = [
   {
     channel: 'Blog',
     kind: 'Weekly',
+    tags: ['newsletter', 'llm', 'home', 'vibe-coding'],
     year: 2026,
     title: '周报 #10 智能家居和 Vibe Coding 的尝试',
     excerpt: '从一盏灯的开关开始，想想哪些家务值得交给自动化。',
@@ -74,6 +79,7 @@ const SAMPLES: SampleInput[] = [
   {
     channel: 'Blog',
     kind: 'Notes',
+    tags: ['llm', 'view', 'first-principle'],
     year: 2026,
     title: '第一性原理理解 LLM',
     excerpt: '从预测下一个词元开始，拆解一段文字如何变成模型的输入。',
@@ -107,10 +113,21 @@ export function matchesPost(post: ArchivePost, term: string) {
     .some((field) => field.toLowerCase().includes(term));
 }
 
-export function filterArchive(year?: number, topic?: PublicChannelId, query = '') {
+export const BLOG_POSTS = POSTS.filter(post => post.channel === channelIndex('Blog'));
+
+const tagCounts = new Map<string, number>();
+for (const post of BLOG_POSTS) {
+  for (const tag of new Set(post.tags)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+}
+export const TOP_TAGS = [...tagCounts]
+  .sort((a, b) => b[1] - a[1])
+  .slice(0, 7)
+  .map(([tag]) => tag);
+
+export function filterArchive(year?: number, tag?: string, query = '') {
   const term = query.toLowerCase();
-  return POSTS.filter((post) =>
-    (year === undefined || post.year === year) && (topic === undefined || post.channel === topic)
+  return BLOG_POSTS.filter((post) =>
+    (year === undefined || post.year === year) && (tag === undefined || post.tags?.includes(tag))
     && (!term || matchesPost(post, term)),
   );
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { cachedFeed, entries, fresh, loadFeed, profile } from './live';
 
 defineProps<{ expanded: boolean }>();
@@ -9,6 +9,28 @@ const loading = ref(false);
 const failed = ref(false);
 const revealed = ref(new Set<string>());
 const scrolled = ref(false);
+const panel = ref<HTMLElement>();
+let destination: number | undefined;
+
+function step(direction: -1 | 1) {
+  const feed = panel.value;
+  if (!feed) return false;
+  const current = destination ?? feed.scrollTop;
+  const bottom = feed.scrollHeight - feed.clientHeight;
+  // Layout offsets stay stable while the CRT boot animation scales the screen.
+  const entries = feed.querySelectorAll<HTMLElement>('.live-entry');
+  const stops = [0, ...Array.from(entries, entry => Math.min(entry.offsetTop, bottom)), bottom];
+  const target = direction === 1
+    ? stops.find(y => y > current + 1)
+    : stops.reverse().find(y => y < current - 1);
+  if (target === undefined) return false;
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  destination = smooth ? target : undefined;
+  feed.scrollTo({ top: target, behavior: smooth ? 'smooth' : 'instant' });
+  return true;
+}
+
+defineExpose({ step, hasPosts: computed(() => posts.value.length > 0) });
 
 function onScroll(event: Event) {
   if (event.currentTarget instanceof HTMLElement) {
@@ -47,8 +69,10 @@ onMounted(() => {
 
 <template>
   <section
-    class="live-panel" :class="{ scrolled }" aria-label="Mastodon updates" tabindex="0"
+    ref="panel" class="live-panel" :class="{ scrolled }" aria-label="Mastodon updates" tabindex="0"
     @scroll.passive="onScroll"
+    @scrollend="destination = undefined" @wheel.passive="destination = undefined"
+    @pointerdown="destination = undefined" @keydown="destination = undefined"
   >
     <div v-if="!next" role="status" class="readout">
       <template v-if="loading">TUNING IN...</template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
-import { CHANNELS, filterArchive, formatNumber, POSTS } from './archive';
+import { BLOG_POSTS, filterArchive, formatNumber, TOP_TAGS } from './archive';
 import type { ArchivePost } from './archive';
 import EmptyYear from './empty-year.vue';
 import LivePanel from './live-panel.vue';
@@ -32,8 +32,8 @@ const screenBack = ref<HTMLButtonElement>();
 let resultsScrollTop = 0;
 
 const yearIndex = ref(0);
-const topicIndex = ref(0);
-const publishedYears = new Set(POSTS.flatMap(({ year }) => year === undefined ? [] : [year]));
+const tagIndex = ref(0);
+const publishedYears = new Set(BLOG_POSTS.flatMap(({ year }) => year === undefined ? [] : [year]));
 const years = [...new Set([2022, 2023, 2024, 2025, 2026, ...publishedYears])]
   .sort((a, b) => b - a);
 const selectedYear = computed<number | undefined>(() => years[yearIndex.value - 1]);
@@ -41,17 +41,31 @@ const emptyYear = computed(() => {
   const year = selectedYear.value;
   return year !== undefined && !publishedYears.has(year) ? year : undefined;
 });
-const topics = [...new Set(POSTS.map(({ channel }) => channel))].sort((a, b) => a - b);
 const dials = [
   { label: 'Year', index: yearIndex, options: ['ALL', ...years.map(String)] },
-  { label: 'Topic', index: topicIndex, options: ['ALL', ...topics.map((id) => CHANNELS[id].name)] },
+  { label: 'Tag', index: tagIndex, options: ['ALL', ...TOP_TAGS] },
 ];
-const matches = computed(() => filterArchive(selectedYear.value, topics[topicIndex.value - 1], query.value));
+const matches = computed(() => filterArchive(selectedYear.value, TOP_TAGS[tagIndex.value - 1], query.value));
+const livePanel = ref<InstanceType<typeof LivePanel>>();
+const dialDivisions = 16;
+const dialTicks = 13;
+const dialStep = 360 / dialDivisions;
+const liveDials = [
+  { label: 'Newer post', direction: -1, tick: ref(0) },
+  { label: 'Older post', direction: 1, tick: ref(0) },
+] as const;
+
+function stepLive(dial: typeof liveDials[number]) {
+  if (livePanel.value?.step(dial.direction)) dial.tick.value = (dial.tick.value + 1) % dialTicks;
+}
 const frequency = computed(() =>
   `CH ${formatNumber(presets.indexOf(screenChannel.value) + 1)} · ${screenChannel.value}`,
 );
 
 function tune(channel: ScreenChannel) {
+  if (channel === 'LIVE' && screenChannel.value !== channel) {
+    for (const dial of liveDials) dial.tick.value = 0;
+  }
   screenChannel.value = channel;
   screenStory.value = undefined;
 }
@@ -95,7 +109,7 @@ async function toggleArchive() {
   (archiveOpen.value ? archiveView.value : archiveCommand.value)?.focus({ preventScroll: true });
 }
 
-watch([yearIndex, topicIndex], () => {
+watch([yearIndex, tagIndex], () => {
   screenStory.value = undefined;
   if (screenResults.value) screenResults.value.scrollTop = 0;
 });
@@ -118,8 +132,8 @@ async function closeScreenPost() {
     ?.focus({ preventScroll: true });
 }
 
-function dialAngle(index: number, count: number) {
-  return -125 + (250 * index) / Math.max(1, count - 1);
+function dialAngle(tick: number) {
+  return (tick - (dialTicks - 1) / 2) * dialStep;
 }
 
 function setDial(dial: (typeof dials)[number], index: number) {
@@ -160,7 +174,7 @@ onMounted(() => { screenReady.value = true; });
           <div class="frequency">
             <span>KOHSRUHE · K–01</span><span aria-live="polite">{{ frequency }}</span>
           </div>
-          <LivePanel v-if="screenChannel === 'LIVE'" :expanded="expanded" />
+          <LivePanel v-if="screenChannel === 'LIVE'" ref="livePanel" :expanded="expanded" />
           <div v-else-if="!archiveOpen" class="term-standby">
             <div v-if="response.kind === 'answer'" role="status" class="term-answer">
               <p class="readout">&gt; {{ submitted }}</p>
@@ -219,7 +233,7 @@ onMounted(() => { screenReady.value = true; });
                     type="button"
                     @click="openScreenPost(post)"
                   >{{ post.title }}</button>
-                  <p v-if="!matches.length" class="readout">No matches. Try another topic or reset the dials.</p>
+                  <p v-if="!matches.length" class="readout">No matches. Try another tag or reset the dials.</p>
                 </template>
               </div>
             </template>
@@ -236,22 +250,37 @@ onMounted(() => { screenReady.value = true; });
       </div>
     </div>
     <div class="controls">
-      <div class="knobs" role="group" aria-label="Archive filters">
+      <div v-if="screenChannel === 'TERM'" class="knobs" role="group" aria-label="Archive filters">
         <div v-for="dial in dials" :key="dial.label" class="knob">
+          <i v-for="n in dialTicks" :key="n" aria-hidden="true"
+            :style="{ transform: `rotate(${dialAngle(n - 1)}deg)` }"></i>
           <button
             class="dial"
             type="button"
             :aria-label="`${dial.label}: ${dial.options[dial.index.value]}`"
             :data-lock="`${dial.label} · ${dial.options[dial.index.value]}`"
-            :style="{ '--turn': `${dialAngle(dial.index.value, dial.options.length)}deg` }"
-            :disabled="!powered || screenChannel !== 'TERM'"
+            :style="{ '--turn': `${dialAngle(dial.index.value)}deg` }"
+            :disabled="!powered"
             @click="stepDial(dial, 1)"
             @keydown.left.prevent="stepDial(dial, -1)"
             @keydown.right.prevent="stepDial(dial, 1)"
             @keydown.home.prevent="setDial(dial, 0)"
             @keydown.end.prevent="setDial(dial, dial.options.length - 1)"
           ><span class="needle"></span></button>
-          <span>{{ dial.label }}</span>
+        </div>
+      </div>
+      <div v-else class="knobs" role="group" aria-label="LIVE navigation">
+        <div v-for="dial in liveDials" :key="dial.label" class="knob">
+          <i v-for="n in dialTicks" :key="n" aria-hidden="true"
+            :style="{ transform: `rotate(${dialAngle(n - 1)}deg)` }"></i>
+          <button
+            class="dial" type="button" :aria-label="dial.label" :data-lock="dial.label"
+            :style="{ '--turn': `${dialAngle(dial.tick.value)}deg` }"
+            :disabled="!powered || !livePanel?.hasPosts"
+            @click="stepLive(dial)"
+            @keydown.left.prevent="stepLive(liveDials[0])"
+            @keydown.right.prevent="stepLive(liveDials[1])"
+          ><span class="needle"></span></button>
         </div>
       </div>
       <div class="presets" role="group" aria-label="Channel presets">

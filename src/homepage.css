@@ -589,6 +589,7 @@ html:has(.crt-full[open]) {
   gap: 4px;
 }
 .live-panel {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -782,15 +783,22 @@ html:has(.crt-full[open]) {
   margin-right: auto;
 }
 .knob {
+  position: relative;
   display: grid;
   place-items: center;
-  grid-template-rows: 34px auto;
-  min-width: 44px;
-  gap: 2px;
-  font-size: 10px;
-  line-height: 1.2;
-  letter-spacing: 0.065em;
-  text-transform: uppercase;
+  width: 46px;
+  height: 48px;
+}
+.knob i {
+  position: absolute;
+  width: 1px;
+  height: 46px;
+  background: linear-gradient(var(--case-ink) 4px, transparent 4px);
+  pointer-events: none;
+}
+.knob i:nth-child(even) {
+  height: 42px;
+  background: linear-gradient(var(--rivet) 2px, transparent 2px);
 }
 .dial {
   position: relative;

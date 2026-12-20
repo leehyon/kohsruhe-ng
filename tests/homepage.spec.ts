@@ -342,20 +342,25 @@ test('dials intersect archive filters without changing the channel feed', async 
     await expect(page.locator('.lockf.on')).toHaveCount(0);
     const year = page.getByRole('button', { name: 'Year: 2026' });
     await expect(year).toBeVisible();
+    await expect(year).toHaveCSS('--turn', '-112.5deg');
     await expect(hits).toHaveCount(5);
-    await page.getByRole('button', { name: 'Topic: ALL' }).press('ArrowRight');
-    await expect(hits).toHaveCount(5);
-    const blog = page.getByRole('button', { name: 'Topic: Blog' });
-    await expect(blog).toBeVisible();
-    await blog.press('End');
-    await expect(hits).toHaveCount(0);
-    await expect(page.locator('#term-results')).toContainText('No matches.');
-    const footprints = page.getByRole('button', { name: 'Topic: Footprints' });
+    const tag = page.getByRole('button', { name: /^Tag:/ });
+    await tag.press('ArrowRight');
+    await expect(tag).toHaveAccessibleName('Tag: newsletter');
+    await expect(tag).toHaveCSS('--turn', '-112.5deg');
+    await expect(hits).toHaveText([/周报 #13/, /周报 #10/]);
+    await tag.tap();
+    await expect(tag).toHaveAccessibleName('Tag: llm');
+    await expect(tag).toHaveCSS('--turn', '-90deg');
+    await expect(hits).toHaveText([/周报 #10/, /第一性原理/]);
     await year.press('Home');
-    await expect(hits).toHaveCount(1);
-    await expect(hits.first()).toHaveText('一段散步路线');
-    await footprints.press('Home');
-    await expect(hits).toHaveCount(6);
+    await expect(tag).toHaveAccessibleName('Tag: llm');
+    for (let i = 0; i < 5; i++) await tag.press('ArrowRight');
+    await expect(tag).toHaveAccessibleName('Tag: vlog');
+    await tag.press('ArrowRight');
+    await expect(tag).toHaveAccessibleName('Tag: ALL');
+    await expect(hits).toHaveCount(5);
+    await expect(page.locator('#term-results')).not.toContainText('一段散步路线');
     await expect(page.locator('#recent .entry')).toHaveCount(5);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
@@ -369,8 +374,8 @@ test('empty years show no signal without changing the selected filters', async (
   await page.goto('/');
   const dial = page.getByRole('button', { name: /^Year:/ });
   const scene = page.locator('#screen .empty-year');
-  const topic = page.getByRole('button', { name: /^Topic:/ });
-  await topic.press('ArrowRight');
+  const tag = page.getByRole('button', { name: /^Tag:/ });
+  await tag.press('ArrowRight');
   await dial.press('End');
   for (const year of [2022, 2023, 2024, 2025]) {
     await expect(dial).toHaveAccessibleName(`Year: ${year}`);
@@ -380,7 +385,7 @@ test('empty years show no signal without changing the selected filters', async (
     await dial.press('ArrowLeft');
   }
   await expect(scene).toHaveCount(0);
-  await expect(page.locator('.term-hit')).toHaveCount(5);
+  await expect(page.locator('.term-hit')).toHaveCount(2);
   await dial.click();
   await expect(scene.locator('.voyager')).toHaveCSS('animation-name', 'none');
   const power = page.getByRole('button', { name: 'CRT power' });
@@ -390,9 +395,9 @@ test('empty years show no signal without changing the selected filters', async (
   await expect(page.getByText('K–01 / STANDBY')).toBeVisible();
   await page.getByRole('button', { name: 'Open archive' }).click();
   await expect(scene).toBeVisible();
-  await expect(topic).toHaveAccessibleName('Topic: Blog');
+  await expect(tag).toHaveAccessibleName('Tag: newsletter');
   await dial.press('Home');
-  await expect(page.locator('.term-hit')).toHaveCount(5);
+  await expect(page.locator('.term-hit')).toHaveCount(2);
 });
 
 test('CRT boots as a point then a line, collapses, and reboots after rapid toggles', async ({ page }) => {
@@ -493,6 +498,79 @@ test('LIVE scrolls out through the top edge without a visible scrollbar', async 
   await expect(feed).toHaveCSS('mask-image', 'none');
 });
 
+test('LIVE dials step between variable-height posts and resume after manual scrolling', async ({ page }) => {
+  await page.route(liveApi, route => route.fulfill({
+    json: Array.from({ length: 20 }, (_, i) => ({
+      ...status, id: String(42 - i), content: i % 2 ? 'Short' : status.content,
+    })),
+  }));
+  await page.goto('/');
+  const termControls = page.getByRole('group', { name: 'Archive filters' });
+  const termDials = termControls.getByRole('button');
+  const readTicks = (group: typeof termControls) =>
+    group.locator('.knob i').evaluateAll((els: HTMLElement[]) => els.map(el => el.style.transform));
+  const termTicks = await readTicks(termControls);
+  const startAngle = await termDials.first().evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--turn')));
+  const tickMarks = Array.from({ length: 13 }, (_, i) => `rotate(${(i - 6) * 22.5}deg)`);
+  expect(termTicks).toEqual([...tickMarks, ...tickMarks]);
+  expect(startAngle).toBe(-135);
+  await page.getByRole('button', { name: '02 LIVE' }).click();
+  expect(await readTicks(page.getByRole('group', { name: 'LIVE navigation' }))).toEqual(termTicks);
+  const newer = page.getByRole('button', { name: 'Newer post' });
+  const older = page.getByRole('button', { name: 'Older post' });
+  const feed = page.getByRole('region', { name: 'Mastodon updates' });
+  const offset = (i: number) => feed.locator('article').nth(i).evaluate((el: HTMLElement) =>
+    el.offsetTop - el.parentElement!.scrollTop);
+  await expect(newer).toHaveCSS('--turn', `${startAngle}deg`);
+  await expect(older).toHaveCSS('--turn', `${startAngle}deg`);
+  await newer.click();
+  expect(await offset(0)).toBe(0);
+  await expect(newer).toHaveCSS('--turn', `${startAngle}deg`);
+  await older.click();
+  await expect.poll(() => offset(1)).toBe(0);
+  await expect(older).toHaveCSS('--turn', `${startAngle + 22.5}deg`);
+  await older.click();
+  await expect.poll(() => offset(2)).toBe(0);
+  await feed.evaluate(el => { el.scrollTop += 25; });
+  await older.press('Enter');
+  await expect.poll(() => offset(3)).toBe(0);
+  await newer.click();
+  await expect.poll(() => offset(2)).toBe(0);
+  await expect(newer).toHaveCSS('--turn', `${startAngle + 22.5}deg`);
+  await feed.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await older.click();
+  expect(await feed.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBe(0);
+  await page.getByRole('button', { name: '01 TERM' }).click();
+  await page.getByRole('button', { name: '02 LIVE' }).click();
+  await expect(newer).toHaveCSS('--turn', `${startAngle}deg`);
+  await expect(older).toHaveCSS('--turn', `${startAngle}deg`);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (let i = 0; i < 12; i++) await older.press('Enter');
+  await expect(older).toHaveCSS('--turn', '135deg');
+  await expect.poll(() => offset(12)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const passesThroughTop = await older.locator('.needle').evaluate(async (needle) => {
+    const button = needle.closest('button')!;
+    getComputedStyle(needle).transform;
+    button.click();
+    await Promise.resolve();
+    const turn = needle.getAnimations().find(animation =>
+      animation instanceof CSSTransition && animation.transitionProperty === 'transform');
+    const duration = turn?.effect?.getComputedTiming().duration;
+    if (!turn || typeof duration !== 'number') return false;
+    turn.pause();
+    turn.currentTime = duration / 2;
+    // The counterclockwise path crosses the upper half, not the empty bottom arc.
+    const throughTop = new DOMMatrixReadOnly(getComputedStyle(needle).transform).a > 0;
+    turn.finish();
+    return throughTop;
+  });
+  expect(passesThroughTop).toBe(true);
+  await expect(older).toHaveCSS('--turn', `${startAngle}deg`);
+  await expect.poll(() => offset(13)).toBe(0);
+});
+
 test('LIVE caches public originals for six hours across reloads and retries stale updates', async ({ page }) => {
   const start = Date.UTC(2026, 11, 20);
   await page.clock.setFixedTime(start);
@@ -558,10 +636,10 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   const archive = screen.getByRole('button', { name: 'Open archive' });
   await archive.press('Enter');
   await expect(screen.getByRole('region', { name: 'Archive' })).toBeFocused();
-  const topic = page.getByRole('button', { name: /^Topic:/ });
-  await topic.press('ArrowRight');
+  const tag = page.getByRole('button', { name: /^Tag:/ });
+  await tag.press('ArrowRight');
   const results = screen.locator('#term-results');
-  await expect(results.getByRole('button')).toHaveCount(5);
+  await expect(results.getByRole('button')).toHaveCount(2);
   const result = results.getByRole('button', { name: /周报 #10/ });
   await result.click();
   await expect(screen.locator('article')).toContainText('哪些家务值得交给自动化');
@@ -574,11 +652,11 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await expect(screen).toContainText('CH 02 · LIVE');
   await expect(now).toContainText('RADIO SILENCE.');
   await expect(results).toHaveCount(0);
-  await expect(topic).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Older post' })).toBeDisabled();
   await term.click();
   await expect(now).toHaveCount(0);
-  await expect(topic).toHaveAccessibleName('Topic: Blog');
-  await expect(results.getByRole('button')).toHaveCount(5);
+  await expect(tag).toHaveAccessibleName('Tag: newsletter');
+  await expect(results.getByRole('button')).toHaveCount(2);
   await screen.getByRole('button', { name: 'Exit archive' }).click();
   await expect(archive).toBeFocused();
   await live.click();
@@ -613,9 +691,9 @@ test('TERM handles commands locally and narrows article matches with the dials',
   const hits = screen.locator('#term-results .term-hit');
   await expect(hits).toHaveCount(1);
   await expect(hits).toContainText('周报 #10');
-  await page.getByRole('button', { name: /^Topic:/ }).press('End');
+  await page.getByRole('button', { name: /^Tag:/ }).press('End');
   await expect(screen).toContainText('No matches.');
-  await page.getByRole('button', { name: /^Topic:/ }).press('Home');
+  await page.getByRole('button', { name: /^Tag:/ }).press('Home');
   await expect(hits).toContainText('周报 #10');
   await input.fill('写过哪些智能家居文章？');
   await input.press('Enter');
