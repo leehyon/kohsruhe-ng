@@ -54,7 +54,7 @@ node scripts/memos-fetch.mjs
 
 ## 预览范围
 
-- 首页标题每 5.2 秒轮换一组文案，原词划掉后逐步解码改口词。点击或按 Enter 可换句；悬停、聚焦、移出视口或切到后台时暂停轮换，开启减少动态效果时只手动切换。动效改编自 pseudoyuOS 的 MachineHome（[MIT 许可](public/pseudoyuOS-LICENSE.txt)）。
+- 首页标题每 5.2 秒轮换一组文案，共用的词始终保留，每次改口都先划掉原词，再解码新词。点击或按 Enter 可换句；悬停、聚焦、移出视口或切到后台时暂停轮换，开启减少动态效果时只手动切换。动效改编自 pseudoyuOS 的 MachineHome（[MIT 许可](public/pseudoyuOS-LICENSE.txt)）。
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
 - 频道与样例摘要在首页内切换；Photos、Media、Bookmarks 和 Lab 是独立页面（`/photos`、`/media`、`/bookmarks`、`/lab`），不生成独立文章页，也没有迁移旧站正文。状态栏时间来自访客设备。
 - 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板一次列出站点栏目与公开静态文章样例，支持按栏目名（含中文别名）、博客子类型（Weekly / Essays / Notes）、标题与摘要查找。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。

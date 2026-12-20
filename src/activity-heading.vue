@@ -2,25 +2,36 @@
 // Adapted from pseudoyuOS MachineHome.vue. See public/pseudoyuOS-LICENSE.txt.
 import { onMounted, onUnmounted, ref } from 'vue';
 
+// Only the changing parts participate in the strike and decode sequence.
 const ACTIVITIES = [
-  ['going to bed early', 'doomscrolling'],
-  ['running', 'playing video games'],
-  ['writing code', 'reviewing AI-generated code'],
-  ['reading books', 'asking AI to read them'],
-  ['learning new things', 'installing new tools'],
-  ['touching grass', 'touching keycaps'],
-  ['fixing bugs', 'creating new ones'],
-  ['being productive', 'customizing the terminal'],
-  ['living in the future', 'debugging the present'],
-] as const;
+  { lead: 'posting', struck: ['daily', 'weekly'], after: 'occasionally', tail: '' },
+  { lead: '', struck: ['reading'], after: 'asking AI to read', tail: 'books' },
+  { lead: '', struck: ['fixing'], after: 'shipping', tail: 'bugs' },
+  { lead: '', struck: ['running'], after: 'playing video games', tail: '' },
+  { lead: 'touching', struck: ['grass'], after: 'keycaps', tail: '' },
+  { lead: '', struck: ['going to bed early'], after: 'doomscrolling', tail: '' },
+  { lead: 'talking to', struck: ['humans'], after: 'agents', tail: '' },
+  { lead: '', struck: ['writing'], after: 'reviewing AI-generated', tail: 'code' },
+  { lead: '', struck: ['learning new things'], after: 'installing new tools', tail: '' },
+  { lead: '', struck: ['being productive'], after: 'customizing the terminal', tail: '', compact: true },
+  { lead: '', struck: ['living in the future'], after: 'debugging the present', tail: '', compact: true },
+];
+
+const STRIKE_MS = 420;
+const READ_MS = 380;
+
+/** The whole line as read aloud: lead-in, struck words and correction. */
+function sentence({ lead, struck, after, tail }: (typeof ACTIVITIES)[number]) {
+  return [lead, ...struck, after, tail].filter(Boolean).join(' ') + '.';
+}
 const GLYPHS = '#%&/<>=+*01';
 
 const button = ref<HTMLButtonElement>();
 const active = ref(0);
 const ready = ref(false);
-const turned = ref(false);
-const struck = ref(false);
-const decoding = ref(false);
+const strikeCount = ref(0);
+const visibleCount = ref(1);
+const sequencing = ref(false);
 const shown = ref<string[]>([]);
 let visible = false;
 let motion: MediaQueryList | undefined;
@@ -32,12 +43,11 @@ let decodeTimer: number;
 function clearSequence() {
   window.clearTimeout(strikeTimer);
   window.clearInterval(decodeTimer);
-  decoding.value = false;
+  sequencing.value = false;
   shown.value = [];
 }
 
-function decode() {
-  const text = ACTIVITIES[active.value][1];
+function decode(text: string, complete: () => void) {
   let step = 0;
   decodeTimer = window.setInterval(() => {
     const resolved = Math.floor(text.length * ++step / 12);
@@ -45,41 +55,49 @@ function decode() {
       GLYPHS[Math.floor(Math.random() * GLYPHS.length)],
     );
     shown.value = (text.slice(0, resolved) + noise).split(' ');
-    if (step === 12) clearSequence();
+    if (step === 12) {
+      window.clearInterval(decodeTimer);
+      shown.value = [];
+      complete();
+    }
   }, 34);
 }
 
-function startSequence() {
+function startSequence(delay = READ_MS) {
   clearSequence();
-  struck.value = Boolean(motion?.matches);
-  if (struck.value) return;
-
-  decoding.value = turned.value;
-  strikeTimer = window.setTimeout(() => {
-    struck.value = true;
-    if (turned.value) strikeTimer = window.setTimeout(decode, 420);
-  }, turned.value ? 380 : 900);
+  strikeCount.value = 0;
+  if (motion?.matches) return;
+  visibleCount.value = 1;
+  sequencing.value = true;
+  const { struck, after } = ACTIVITIES[active.value];
+  function strikeNext() {
+    strikeCount.value++;
+    strikeTimer = window.setTimeout(() => {
+      if (visibleCount.value === struck.length) {
+        decode(after, clearSequence);
+      } else {
+        decode(struck[visibleCount.value], () => {
+          visibleCount.value++;
+          strikeTimer = window.setTimeout(strikeNext, READ_MS);
+        });
+      }
+    }, STRIKE_MS);
+  }
+  strikeTimer = window.setTimeout(strikeNext, delay);
 }
 
 function nextActivity() {
   active.value = (active.value + 1) % ACTIVITIES.length;
-  turned.value = true;
   startSequence();
-}
-
-function syncMotion() {
-  clearSequence();
-  turned.value = false;
-  struck.value = true;
 }
 
 onMounted(() => {
   motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  motion.addEventListener('change', syncMotion);
+  motion.addEventListener('change', clearSequence);
   observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
   if (button.value) observer.observe(button.value);
   ready.value = true;
-  startSequence();
+  startSequence(900);
   rotation = window.setInterval(() => {
     if (!visible || document.hidden || motion?.matches) return;
     if (!button.value?.matches(':hover, :focus')) nextActivity();
@@ -90,7 +108,7 @@ onUnmounted(() => {
   clearSequence();
   window.clearInterval(rotation);
   observer?.disconnect();
-  motion?.removeEventListener('change', syncMotion);
+  motion?.removeEventListener('change', clearSequence);
 });
 </script>
 
@@ -104,26 +122,41 @@ onUnmounted(() => {
       ref="button"
       class="activity-next"
       type="button"
-      :aria-label="`${ACTIVITIES[active][0]} ${ACTIVITIES[active][1]}.`"
+      :aria-label="sentence(ACTIVITIES[active])"
       aria-description="Show next activity"
       :data-lock="`Activity ${active + 1}/${ACTIVITIES.length} · Click for another`"
       :disabled="!ready"
       @click="nextActivity"
     >
       <span
-        v-for="([before, after], index) in ACTIVITIES"
-        :key="before"
+        v-for="(item, index) in ACTIVITIES"
+        :key="item.after"
         class="activity-pair"
-        :class="{ turned: turned && active === index, struck: struck && active === index }"
+        :class="{ compact: item.compact }"
         :aria-hidden="index !== active ? true : undefined"
-      ><s>{{ before }}</s>{{ ' ' }}<template
-        v-for="(word, i) in after.split(' ')" :key="i"
-      >{{ i ? ' ' : '' }}<span
-        class="activity-correction"
-        :class="{ decoding: decoding && active === index }"
-      >{{ word }}<span
-        v-if="decoding && active === index" class="noise" aria-hidden="true"
-      >{{ shown[i] }}</span></span></template>.</span>
+      >
+        <template v-if="item.lead">{{ item.lead }}{{ ' ' }}</template>
+        <template v-for="(word, i) in item.struck" :key="word">
+          <template v-if="index !== active || !sequencing || i < visibleCount || (i === visibleCount && shown.length)">
+            {{ i ? ' ' : '' }}<s :class="{
+              struck: ready && index === active && (!sequencing || i < strikeCount),
+              decoding: index === active && sequencing && i === visibleCount,
+            }">{{ word }}<span
+              v-if="index === active && sequencing && i === visibleCount" class="noise" aria-hidden="true"
+            >{{ shown[0] }}</span></s>
+          </template>
+        </template>
+        <template v-if="index !== active || !sequencing || (visibleCount === item.struck.length && shown.length)">
+          <template v-for="(word, i) in item.after.split(' ')" :key="i">
+            {{ ' ' }}<span
+              class="activity-correction"
+              :class="{ decoding: sequencing && active === index }"
+            >{{ word }}<span
+              v-if="sequencing && active === index" class="noise" aria-hidden="true"
+            >{{ shown[i] }}</span></span>
+          </template>
+        </template>
+        <span v-if="item.tail" class="activity-tail">{{ ' ' }}{{ item.tail }}</span>.</span>
     </button>
   </h1>
 </template>
@@ -144,7 +177,7 @@ onUnmounted(() => {
   width: 100%;
   padding-block: 0.1em;
   font: inherit;
-  font-size: min(1em, 10cqi);
+  font-size: min(1em, 9.5cqi);
   letter-spacing: inherit;
   text-align: left;
   overflow-wrap: anywhere;
@@ -161,6 +194,9 @@ onUnmounted(() => {
 }
 .activity-pair[aria-hidden="true"] {
   visibility: hidden;
+}
+.activity-pair.compact {
+  font-size: min(1em, 7.8cqi);
 }
 .location,
 .activity-pair {
@@ -185,10 +221,10 @@ onUnmounted(() => {
 .activity-next:enabled s {
   text-decoration: none;
 }
-.struck s {
+s.struck {
   color: var(--muted);
 }
-.struck:hover s {
+.activity-pair:hover s.struck {
   color: #59554d;
 }
 s::before,
@@ -209,7 +245,7 @@ s::after {
   transform: scaleX(0);
   transform-origin: left center;
 }
-.struck s::after {
+s.struck::after {
   transform: scaleX(1);
 }
 /* Each word wraps independently; only the temporary glyph layer is constrained. */
@@ -247,29 +283,20 @@ s::after {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .struck s {
+  s.struck {
     transition: color 120ms 300ms;
   }
-  .struck s::before {
-    animation: lock 620ms steps(1) both;
+  s.struck::before {
+    animation: lock 540ms steps(1) forwards;
   }
-  .struck s::after {
+  s.struck::after {
     transition: transform 220ms steps(5, end) 110ms;
-  }
-  .turned {
-    animation: flash 240ms steps(1);
   }
   @keyframes lock {
     0% { opacity: 1; inset: -0.22em -0.3em; }
     18% { inset: -0.04em -0.1em; }
     72% { opacity: 1; }
     73%, 100% { opacity: 0; }
-  }
-  @keyframes flash {
-    0% { opacity: 0; }
-    30% { opacity: 1; }
-    50% { opacity: 0.2; }
-    65%, 100% { opacity: 1; }
   }
 }
 </style>

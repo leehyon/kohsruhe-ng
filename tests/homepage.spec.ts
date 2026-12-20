@@ -9,9 +9,10 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
     await page.goto('/');
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveAccessibleName(
-      'Leehyon, in Putuo, Shanghai, is going to bed early doomscrolling.',
+      'Leehyon, in Putuo, Shanghai, is posting daily weekly occasionally.',
     );
-    await expect(heading.locator('s:visible')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(heading.locator('s:visible').first()).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(heading.locator('s:visible')).toHaveText(['daily', 'weekly']);
     const trace = page.getByRole('img', { name: /places I lived for over a year/i });
     await expect(trace).toHaveAccessibleName(
       'Places I lived for over a year, in order: ' +
@@ -28,20 +29,22 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
   }
 });
 
-test('cycles all nine activities without moving TRACE or the CRT', async ({ page }) => {
+test('cycles all activities without moving TRACE or the CRT', async ({ page }) => {
   const lines = [
-    'going to bed early doomscrolling.',
+    'posting daily weekly occasionally.',
+    'reading asking AI to read books.',
+    'fixing shipping bugs.',
     'running playing video games.',
-    'writing code reviewing AI-generated code.',
-    'reading books asking AI to read them.',
+    'touching grass keycaps.',
+    'going to bed early doomscrolling.',
+    'talking to humans agents.',
+    'writing reviewing AI-generated code.',
     'learning new things installing new tools.',
-    'touching grass touching keycaps.',
-    'fixing bugs creating new ones.',
     'being productive customizing the terminal.',
     'living in the future debugging the present.',
   ];
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const width of [320, 390, 1024, 1366]) {
+  for (const width of [320, 390, 921, 1024, 1101, 1366]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     const next = page.getByRole('heading', { level: 1 }).getByRole('button');
@@ -52,12 +55,14 @@ test('cycles all nine activities without moving TRACE or the CRT', async ({ page
     const crtBounds = await crt.boundingBox();
     for (const line of lines) {
       await expect(next).toHaveAccessibleName(line);
+      await expect(next.locator('.activity-pair:visible')).toHaveText(line);
       expect(await next.evaluate((button) => {
         const pair = button.querySelector('.activity-pair:not([aria-hidden])')!;
         const range = document.createRange();
         range.selectNodeContents(pair);
         const box = button.getBoundingClientRect();
-        return button.scrollHeight <= button.clientHeight &&
+        return pair.getBoundingClientRect().height <= 2 * parseFloat(getComputedStyle(pair).lineHeight) &&
+          button.scrollHeight <= button.clientHeight &&
           Array.from(range.getClientRects()).every(({ left, right }) =>
             left >= box.left - 1 && right <= box.right + 1,
           );
@@ -71,34 +76,91 @@ test('cycles all nine activities without moving TRACE or the CRT', async ({ page
   }
 });
 
+test('the TRACE frame ends on the CRT bottom edge above 920px', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [921, 1024, 1100, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    const edges = await page.evaluate(() => {
+      const bottom = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().bottom;
+      return {
+        trace: bottom('#trace'),
+        crt: bottom('.hero .machine'),
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+    expect(edges.scrollWidth, `${width}px`).toBe(width);
+    expect(edges.trace, `${width}px`).toBeCloseTo(edges.crt, 0);
+  }
+  // Under 921px the stack is one column, so the trace keeps its own height instead of chasing the CRT
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  expect(await page.locator('#trace').evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(200);
+});
+
 test('locks, strikes and decodes the latest activity even after rapid clicks', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.clock.install();
+  const start = new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 1000));
   await page.goto('/');
   const next = page.locator('.activity-next');
   const pair = next.locator('.activity-pair:visible');
   await expect(next).toBeEnabled();
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 100)));
-  await expect(pair).not.toHaveClass(/struck/);
+  await expect(pair).toHaveText('posting daily.');
   await page.clock.runFor(900);
-  await expect(pair).toHaveClass(/struck/);
-  await expect(pair.locator('.noise')).toHaveCount(0);
-  await next.click();
-  await page.clock.runFor(850);
-  await expect(pair.locator('.noise').first()).toHaveText(/^p[#%&/<>=+*01]+$/);
-  await next.click();
-  await expect(next).toHaveAccessibleName('writing code reviewing AI-generated code.');
-  await page.clock.runFor(379);
-  await expect(pair).not.toHaveClass(/struck/);
-  await page.clock.runFor(1);
-  await expect(pair).toHaveClass(/struck/);
-  await page.clock.runFor(420 + 33);
-  await expect(pair.locator('.noise').first()).toBeEmpty();
-  await page.clock.runFor(1);
-  await expect(pair.locator('.noise').first()).toHaveText(/^re[#%&/<>=+*01]+$/);
+  await expect(pair.locator('s.struck')).toHaveText(['daily']);
+  await expect(pair).toHaveText('posting daily.');
+  await page.clock.runFor(420 + 34);
+  await expect(pair.locator('s.decoding .noise')).toHaveText(/^[#%&/<>=+*01]{6}$/);
+  await expect(pair.locator('s.struck')).toHaveText(['daily']);
+  await expect(pair.locator('.activity-correction')).toHaveCount(0);
   await page.clock.runFor(11 * 34);
+  await expect(pair).toHaveText('posting daily weekly.');
   await expect(pair.locator('.noise')).toHaveCount(0);
-  await expect(pair).toHaveText('writing code reviewing AI-generated code.');
+  await expect(pair.locator('s.struck')).toHaveText(['daily']);
+  await page.clock.runFor(379);
+  await expect(pair.locator('s.struck')).toHaveText(['daily']);
+  await page.clock.runFor(1);
+  await expect(pair.locator('s.struck')).toHaveText(['daily', 'weekly']);
+  await expect(pair.locator('.activity-correction')).toHaveCount(0);
+  await page.clock.runFor(420 + 34);
+  await expect(pair.locator('.activity-correction .noise')).toHaveText(/^o[#%&/<>=+*01]{11}$/);
+  await page.clock.runFor(11 * 34);
+  await expect(pair).toHaveText('posting daily weekly occasionally.');
+  await next.click();
+  await expect(pair).toHaveText('reading books.');
+  const books = await pair.locator('.activity-tail').elementHandle();
+  await page.clock.runFor(850);
+  expect(await books!.isVisible()).toBe(true);
+  await expect(pair.locator('.noise').first()).toHaveText(/^a[#%&/<>=+*01]+$/);
+  await next.click();
+  await expect(pair).toHaveText('fixing bugs.');
+  const bugs = await pair.locator('.activity-tail').elementHandle();
+  await page.clock.runFor(379);
+  await expect(pair.locator('s.struck')).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(pair.locator('s.struck')).toHaveText('fixing');
+  expect(await bugs!.isVisible()).toBe(true);
+  await page.clock.runFor(420 + 33);
+  await expect(pair).toHaveText('fixing bugs.');
+  await page.clock.runFor(35);
+  expect(await bugs!.isVisible()).toBe(true);
+  await expect(pair.locator('.noise').first()).toHaveText(/^s[#%&/<>=+*01]+$/);
+  await page.clock.runFor(10 * 34);
+  await expect(pair.locator('.noise')).toHaveCount(0);
+  await expect(pair).toHaveText('fixing shipping bugs.');
+  expect(await bugs!.isVisible()).toBe(true);
+
+  for (let i = 0; i < 5; i++) await next.press('Enter');
+  await expect(pair).toHaveText('writing code.');
+  const code = await pair.locator('.activity-tail').elementHandle();
+  await page.clock.runFor(850);
+  await expect(pair.locator('s.struck')).toHaveText('writing');
+  expect(await code!.isVisible()).toBe(true);
+  await page.clock.runFor(400);
+  await expect(pair).toHaveText('writing reviewing AI-generated code.');
+  expect(await code!.isVisible()).toBe(true);
 });
 
 test('pauses rotation on hover, focus, offscreen and reduced motion', async ({ page }) => {
@@ -108,26 +170,26 @@ test('pauses rotation on hover, focus, offscreen and reduced motion', async ({ p
   const next = page.locator('.activity-next');
   await next.hover();
   await page.clock.fastForward(5300);
-  await expect(next).toHaveAccessibleName('going to bed early doomscrolling.');
+  await expect(next).toHaveAccessibleName('posting daily weekly occasionally.');
   await next.focus();
   await page.mouse.move(0, 0);
   await page.clock.fastForward(5300);
-  await expect(next).toHaveAccessibleName('going to bed early doomscrolling.');
+  await expect(next).toHaveAccessibleName('posting daily weekly occasionally.');
   await next.blur();
   await page.clock.fastForward(5300);
-  await expect(next).toHaveAccessibleName('running playing video games.');
+  await expect(next).toHaveAccessibleName('reading asking AI to read books.');
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(next).not.toBeInViewport();
   await page.clock.fastForward(5300);
-  await expect(next).toHaveAccessibleName('running playing video games.');
+  await expect(next).toHaveAccessibleName('reading asking AI to read books.');
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(next).toBeInViewport();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(next.locator('.noise')).toHaveCount(0);
   await page.clock.fastForward(14000);
-  await expect(next).toHaveAccessibleName('running playing video games.');
+  await expect(next).toHaveAccessibleName('reading asking AI to read books.');
   await next.click();
-  await expect(next).toHaveAccessibleName('writing code reviewing AI-generated code.');
+  await expect(next).toHaveAccessibleName('fixing shipping bugs.');
   await expect(next.locator('.activity-pair:visible')).toHaveCSS('animation-name', 'none');
   await expect(next.locator('.noise')).toHaveCount(0);
 });
@@ -147,7 +209,7 @@ test('one follow frame tracks hover, presses, keyboard focus and changing labels
   await expect(frame).toHaveCSS('pointer-events', 'none');
   await expect(frame).toHaveCSS('transition-duration', '0s');
   await next.hover();
-  await expect(frame).toHaveText('Activity 1/9 · Click for another');
+  await expect(frame).toHaveText('Activity 1/11 · Click for another');
   const bounds = (await next.locator('.activity-pair:visible').boundingBox())!;
   await expect.poll(() => frame.boundingBox()).toEqual({
     x: bounds.x - 4, y: bounds.y - 4, width: bounds.width + 8, height: bounds.height + 8,
@@ -155,7 +217,7 @@ test('one follow frame tracks hover, presses, keyboard focus and changing labels
   await page.mouse.down();
   expect((await frame.boundingBox())!.width).toBe(bounds.width + 2);
   await page.mouse.up();
-  await expect(frame).toHaveText('Activity 2/9 · Click for another');
+  await expect(frame).toHaveText('Activity 2/11 · Click for another');
   await page.mouse.move(2, 2);
   await expect(frame).toHaveCount(0);
   await page.keyboard.press('Tab');

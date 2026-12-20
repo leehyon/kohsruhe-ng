@@ -973,6 +973,14 @@ footer {
     color: #171611;
   }
 }
+/* Let the CRT set the row height and TRACE fill the remaining space. */
+@media (min-width: 921px) {
+  .chart,
+  #trace {
+    min-height: 0;
+    flex: 1 1 0;
+  }
+}
 @media (max-width: 920px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
