@@ -60,7 +60,9 @@ node scripts/memos-fetch.mjs
 - 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板一次列出站点栏目与公开静态文章样例，支持按栏目名（含中文别名）、博客子类型（Weekly / Essays / Notes）、标题与摘要查找。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Memos、Latest posts）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
 - CRT 有两个频道：`01 TERM` 和 `02 LIVE`。首次进入首页或重新开机都回到 TERM 待机画面；保留亮点展开为横线的开机效果，开启减少动态效果时直接显示。换台只改变屏内内容，不跳页。
-- TERM 借鉴 [pseudoyuOS 的频道与终端设计](https://github.com/pseudoyu/pseudoyuOS/blob/28ee5a198ff7b74b6fc722b33296798f19bf789b/src/components/MachineCrt.vue#L786-L807)。点击 `> archive` 或操作 `YEAR / TOPIC` 进入屏内档案，可以预览文章摘要；`> exit` 回到待机。没有常驻搜索框。旋钮支持点击、轻触和方向键，Home 键恢复 `ALL`；切台或重新开机不改变旋钮设定。
+- `FULL` 在当前页面内放大 CRT 并切到 TERM，保留终端输入和筛选状态。按 `Esc` 或点 `EXIT` 回到原位。
+- TERM 借鉴 [pseudoyuOS 的频道与终端设计](https://github.com/pseudoyu/pseudoyuOS/blob/28ee5a198ff7b74b6fc722b33296798f19bf789b/src/components/MachineCrt.vue#L786-L807)。点击示例问题，或在 `>_` 后输入并回车。`help` 查看帮助、`about` 了解本站、`archive` 浏览档案、`clear` / `exit` 回到待机。其余输入按关键词匹配公开文章标题、摘要和分类，支持「写过哪些智能家居文章？」等固定问法。所有处理都在浏览器本地完成，不调用模型。
+- `YEAR / TOPIC` 可直接进入档案，也能继续筛选检索结果。点击文章预览摘要。旋钮支持点击、轻触和方向键，Home 键恢复 `ALL`；切台或重新开机不改变旋钮设定。
 - YEAR 预留 2022–2026 年，并包含档案中其他已核实的年份；无日期的演示条目仅在 `ALL` 下显示。整年无文章时显示旅行者号探测器与 `NO SIGNAL · 年份`；开启减少动态效果时画面静止。只有主题不匹配时显示普通的无结果提示。列表隐藏滚动条，仍可用滚轮或触屏滚动。
 - Now 只在 `02 LIVE` 中显示。从 [src/live.ts](src/live.ts) 手动填写要公开的 `reading`、`doing`、`thinking`，可用 `updatedAt`（`YYYY-MM-DD`）标注更新日期。未填写的字段不显示；没有近况时显示 `No updates yet.`，不接实时数据源。
 - 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、Footprints。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。Photos、Media、Bookmarks、Lab 只从站点导航或全局搜索打开，不在首页下方展示。

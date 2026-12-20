@@ -424,7 +424,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   const now = screen.getByRole('region', { name: 'Now' });
   await expect(term).toHaveAttribute('aria-pressed', 'true');
   await expect(screen).toContainText('K–01 / STANDBY');
-  await expect(screen.locator('input')).toHaveCount(0);
+  await expect(screen.getByRole('textbox', { name: 'Terminal input' })).toBeVisible();
   await expect(now).toHaveCount(0);
 
   const archive = screen.getByRole('button', { name: 'Open archive' });
@@ -464,6 +464,86 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   expect(await records.innerHTML()).toBe(previous);
   await expect(blog).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('TERM handles commands locally and narrows article matches with the dials', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/moments', route => route.fulfill({ json: { moments: [] } }));
+  await page.goto('/');
+  const screen = page.locator('#screen');
+  const input = screen.getByRole('textbox', { name: 'Terminal input' });
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (['fetch', 'xhr'].includes(request.resourceType())) requests.push(request.url());
+  });
+  await screen.getByText('What is Kohsruhe?').click();
+  await expect(screen.getByRole('status')).toContainText('personal site');
+  await input.fill('clear');
+  await input.press('Enter');
+  await screen.getByRole('button', { name: 'Any posts about smart homes?' }).click();
+  const hits = screen.locator('#term-results .term-hit');
+  await expect(hits).toHaveCount(1);
+  await expect(hits).toContainText('周报 #10');
+  await page.getByRole('button', { name: /^Topic:/ }).press('End');
+  await expect(screen).toContainText('No matches.');
+  await page.getByRole('button', { name: /^Topic:/ }).press('Home');
+  await expect(hits).toContainText('周报 #10');
+  await input.fill('写过哪些智能家居文章？');
+  await input.press('Enter');
+  await expect(hits).toHaveCount(1);
+  await expect(hits).toContainText('周报 #10');
+  await input.fill('搜索 备份');
+  await input.press('Enter');
+  await expect(hits).toContainText('Remark42');
+  await input.fill('weekly');
+  await screen.getByRole('button', { name: 'Run command' }).click();
+  await expect(hits).toHaveCount(2);
+  await input.press('/');
+  await expect(input).toHaveValue('/');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await input.fill('/ask hello');
+  await input.press('Enter');
+  await expect(screen.getByRole('status')).toContainText('AI is not connected');
+  expect(requests).toEqual([]);
+});
+
+test('FULL expands the same CRT and restores the page position on exit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/moments', route => route.fulfill({ json: { moments: [] } }));
+  await page.goto('/');
+  const toggle = page.getByRole('button', { name: 'Expand CRT' });
+  await toggle.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  const screen = page.locator('#screen');
+  const beforeHeight = (await screen.boundingBox())!.height;
+  const input = screen.getByRole('textbox', { name: 'Terminal input' });
+  await input.fill('Weekly');
+
+  await toggle.press('Enter');
+  const full = page.getByRole('dialog', { name: 'Expanded CRT' });
+  const exit = full.getByRole('button', { name: 'Exit expanded CRT' });
+  await expect(exit).toBeFocused();
+  await expect(full.locator('#screen')).toBeVisible();
+  expect((await screen.boundingBox())!.height).toBeGreaterThan(beforeHeight);
+  await expect(input).toHaveValue('Weekly');
+  await input.press('Enter');
+  await expect(full.locator('#term-results .term-hit')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(full).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await expect(screen.locator('#term-results .term-hit')).toHaveCount(2);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+
+  await page.getByRole('button', { name: '02 LIVE' }).click();
+  await expect(screen).toContainText('CH 02 · LIVE');
+  await toggle.press('Enter');
+  await expect(full.locator('#screen')).toContainText('CH 01 · TERM');
+  await expect(full.locator('#term-results .term-hit')).toHaveCount(2);
+  await exit.click();
+  await expect(full).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('Ctrl+K opens one global search over channels and posts without touching the CRT', async ({ page }) => {

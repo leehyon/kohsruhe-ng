@@ -2,7 +2,7 @@
 // Adapted from pseudoyuOS MachineLayer.vue and machine.css. See public/pseudoyuOS-LICENSE.txt.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import { CHANNELS, formatNumber, postLabel, POSTS } from './archive';
+import { CHANNELS, formatNumber, matchesPost, postLabel, POSTS } from './archive';
 import type { ArchivePost } from './archive';
 
 const emit = defineEmits<{
@@ -51,10 +51,8 @@ const items = computed<Item[]>(() => {
   const has = (text: string) => text.toLowerCase().includes(term);
   const channelHits = channels.filter((item) =>
     [item.t, item.d, formatNumber(item.index)].some(has));
-  const postHits = records.filter((item) => {
-    const { name, alias } = CHANNELS[item.post.channel];
-    return [item.t, item.d, item.no, item.post.excerpt, name, alias].some(has);
-  });
+  const postHits = records.filter((item) =>
+    has(item.d) || has(item.no) || matchesPost(item.post, term));
   return [...channelHits, ...postHits].slice(0, 9);
 });
 

@@ -1,0 +1,36 @@
+export type TermResponse =
+  | { kind: 'answer'; text: string }
+  | { kind: 'archive'; query: string }
+  | { kind: 'clear' };
+
+export function interpretTerm(input: string): TermResponse {
+  const question = input.trim().replace(/[?？!！。]+$/, '').trim();
+  switch (question.toLowerCase()) {
+    case 'clear':
+    case 'exit':
+      return { kind: 'clear' };
+    case 'help':
+    case '帮助':
+    case '你能做什么':
+      return { kind: 'answer', text: 'Type a topic to find posts. Use archive to browse, clear to start over. YEAR and TOPIC filter results.' };
+    case 'about':
+    case 'what is kohsruhe':
+    case '这里是什么地方':
+      return { kind: 'answer', text: 'Kohsruhe is Leehyon’s personal site. Blog collects longer posts; Memos holds short notes.' };
+    case 'archive':
+    case '有哪些文章':
+      return { kind: 'archive', query: '' };
+  }
+  if (/^\/ask(?:\s|$)/i.test(question))
+    return { kind: 'answer', text: 'AI is not connected. Try a topic or type help.' };
+
+  const query = question
+    .replace(/^(?:你)?(?:写过哪些|有没有关于|有没有|找一下|找找|搜索|关于)\s*/, '')
+    .replace(/^关于/, '')
+    .replace(/(?:相关的?|的)?文章(?:吗)?$/, '')
+    .replace(/^(?:find|search|(?:any )?posts about)\s+/i, '')
+    .trim();
+  return query
+    ? { kind: 'archive', query: /^smart homes?$/i.test(query) ? '智能家居' : query }
+    : { kind: 'answer', text: 'Enter a topic or type archive to browse all posts.' };
+}

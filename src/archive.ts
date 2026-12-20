@@ -101,8 +101,16 @@ export function postLabel(post: ArchivePost) {
   return post.kind ?? CHANNELS[post.channel].name;
 }
 
-export function filterArchive(year?: number, topic?: PublicChannelId) {
+export function matchesPost(post: ArchivePost, term: string) {
+  const { name, alias } = CHANNELS[post.channel];
+  return [post.title, post.excerpt, postLabel(post), name, alias]
+    .some((field) => field.toLowerCase().includes(term));
+}
+
+export function filterArchive(year?: number, topic?: PublicChannelId, query = '') {
+  const term = query.toLowerCase();
   return POSTS.filter((post) =>
-    (year === undefined || post.year === year) && (topic === undefined || post.channel === topic),
+    (year === undefined || post.year === year) && (topic === undefined || post.channel === topic)
+    && (!term || matchesPost(post, term)),
   );
 }

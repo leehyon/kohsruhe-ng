@@ -308,6 +308,48 @@ button.cell:not(.search):hover {
     inset -2px -2px var(--rivet),
     3px 3px var(--edge);
 }
+.crt-full {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(8px, 2vw, 24px);
+  border: 0;
+  background: transparent;
+  overscroll-behavior: contain;
+}
+.crt-full[open] {
+  display: flex;
+  justify-content: center;
+}
+.crt-full::backdrop {
+  background: #08090ced;
+}
+html:has(.crt-full[open]) {
+  overflow: hidden;
+}
+.crt-full .machine {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1200px);
+  min-height: 100%;
+}
+.crt-full .hood {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.crt-full .glass {
+  flex: 1;
+  min-height: 220px;
+  height: auto;
+}
+.crt-full #term-results {
+  max-height: none;
+}
 .screws i {
   position: absolute;
   width: 8px;
@@ -469,6 +511,41 @@ button.cell:not(.search):hover {
 }
 .term-standby {
   margin-block: auto;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.term-answer p {
+  margin: 0 0 4px;
+}
+.term-prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #bac2ce66;
+  color: var(--yellow);
+}
+.term-prompt input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: #eee6d0;
+  caret-color: var(--yellow);
+  font: inherit;
+}
+.term-prompt input::placeholder {
+  color: #bac2ce;
+}
+.term-prompt button {
+  padding: 4px 8px;
+  font-size: 18px;
+}
+.term-archive > .readout {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 .term-ready,
 .live-panel h2 {
@@ -1000,6 +1077,9 @@ footer {
   .presets .key {
     min-height: 44px;
     padding-inline: 4px;
+  }
+  .full-key {
+    min-height: 44px;
   }
   #power {
     min-height: 44px;
