@@ -316,39 +316,53 @@ button.cell:not(.search):hover {
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: clamp(8px, 2vw, 24px);
+  padding: 0;
   border: 0;
-  background: transparent;
-  overscroll-behavior: contain;
-}
-.crt-full[open] {
-  display: flex;
-  justify-content: center;
-}
-.crt-full::backdrop {
-  background: #08090ced;
+  overflow: hidden;
+  background: #0b0c10;
 }
 html:has(.crt-full[open]) {
   overflow: hidden;
 }
-.crt-full .machine {
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 1200px);
-  min-height: 100%;
-}
-.crt-full .hood {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
+.crt-full .machine,
+.crt-full .hood,
 .crt-full .glass {
-  flex: 1;
-  min-height: 220px;
-  height: auto;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.crt-full :is(.hardware, .screws, .grille, .controls) {
+  display: none;
+}
+.crt-full #screen {
+  padding: clamp(12px, 10dvh, 96px) clamp(14px, 8vw, 160px) clamp(64px, 12dvh, 112px);
+  font-size: clamp(16px, 1.65vw, 20px);
+  line-height: 1.5;
+}
+.crt-full .screen-ready #screen {
+  animation: none;
 }
 .crt-full #term-results {
   max-height: none;
+}
+.full-exit {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid #bac2ce66;
+  color: #bac2ce;
+  font: 12px var(--mono);
+}
+.full-exit:hover,
+.full-exit:focus-visible {
+  color: var(--yellow);
+  border-color: currentColor;
 }
 .screws i {
   position: absolute;
@@ -708,17 +722,32 @@ html:has(.crt-full[open]) {
   }
 }
 .controls {
+  --panel: #d9d6cf;
+  --key-face: #e8e6e0;
+  --key-inset: #c7c4bb;
+  --key-edge: #8e8b81;
+  --key-highlight: #f4f2ee;
+  --key-ink: #34332f;
+  --power-indicator: #39734b;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
   padding: 7px 9px 6px;
   min-height: 63px;
-  background: linear-gradient(var(--ledge), var(--shell));
-  box-shadow:
-    inset 1px 2px 2px #1c1a143b,
-    inset -1px -1px var(--light);
-  border-top: 1px solid var(--rivet);
+  color: var(--key-ink);
+  background: var(--panel);
+  border-top: 1px solid var(--key-edge);
+}
+.night .controls {
+  --panel: #2d2d2b;
+  --key-face: #3c3c39;
+  --key-inset: #282826;
+  --key-edge: #6d6c65;
+  --key-highlight: #53534f;
+  --key-ink: #e5e3db;
+  --power-indicator: #81b78b;
 }
 .knobs {
   display: flex;
@@ -741,7 +770,7 @@ html:has(.crt-full[open]) {
   top: 0;
   width: 48px;
   height: 48px;
-  stroke: var(--case-ink);
+  stroke: currentColor;
   stroke-width: 1.5;
   pointer-events: none;
 }
@@ -750,17 +779,9 @@ html:has(.crt-full[open]) {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 37% 35%,
-    var(--light),
-    var(--shell) 53%,
-    var(--ledge)
-  );
-  border: 1px solid var(--edge);
-  box-shadow:
-    0 2px var(--rivet),
-    inset 1px 1px var(--light),
-    inset -2px -2px var(--rivet);
+  background: var(--key-face);
+  border: 1px solid var(--key-edge);
+  box-shadow: inset 0 1px var(--key-highlight), 0 1px var(--key-edge);
 }
 .dial::before {
   content: "";
@@ -779,14 +800,12 @@ html:has(.crt-full[open]) {
   margin: 2px auto 0;
   width: 2px;
   height: 10px;
-  background: var(--case-ink);
+  background: currentColor;
 }
 .presets {
   display: flex;
-  border: 1px solid var(--rivet);
-  padding: 2px;
+  gap: 4px;
 }
-.key,
 .direct button {
   border: 1px solid var(--edge);
   background: linear-gradient(var(--light), var(--shell));
@@ -795,51 +814,43 @@ html:has(.crt-full[open]) {
     inset -1px -1px var(--rivet),
     0 1px var(--rivet);
 }
-.key {
+.controls .key {
   position: relative;
-  min-height: 32px;
-  padding: 0 9px;
-  font: 11px var(--mono);
-  white-space: nowrap;
-}
-.presets .key {
   display: grid;
   place-content: center;
-  min-height: 40px;
-  text-align: center;
-  padding: 0 6px;
-  font-size: 10px;
-}
-.presets .key + .key {
-  margin-left: -1px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 5px;
+  border: 1px solid var(--key-edge);
+  border-radius: 2px;
+  background: var(--key-face);
+  box-shadow: inset 0 1px var(--key-highlight), 0 1px var(--key-edge);
+  font: 600 10px/1.2 var(--mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 .presets b {
-  font-size: 12px;
+  font-size: 11px;
 }
-.presets .key:not(:disabled)[aria-pressed="true"]::before,
 #power::before {
   content: "";
-  position: absolute;
-  left: 3px;
-  top: 3px;
   width: 6px;
   height: 6px;
-  border: 1px solid #161410;
-  background: var(--yellow);
+  margin: 0 auto 4px;
+  border: 1px solid var(--key-edge);
+  border-radius: 50%;
+  background: var(--panel);
 }
-#power {
-  padding-left: 20px;
-  min-width: 61px;
+#power[aria-pressed="true"]::before {
+  border-color: var(--power-indicator);
+  background: var(--power-indicator);
 }
-#power::before {
-  left: 7px;
-  top: calc(50% - 3px);
-  background: #26251d;
+.controls .key[aria-pressed="true"]:not(:disabled),
+.controls .key:active:not(:disabled) {
+  background: var(--key-inset);
+  box-shadow: inset 0 1px 2px var(--key-edge);
 }
-.off #power::before {
-  background: transparent;
-}
-.controls button:not(:disabled):active {
+.dial:not(:disabled):active {
   transform: translateY(1px);
 }
 .controls button:disabled {
@@ -1068,26 +1079,10 @@ footer {
   .controls {
     gap: 5px;
     padding-inline: 5px;
-    flex-wrap: wrap;
   }
   .knobs {
     gap: 7px;
     flex-basis: 100%;
-  }
-  .presets .key {
-    min-height: 44px;
-    padding-inline: 4px;
-  }
-  .full-key {
-    min-height: 44px;
-  }
-  #power {
-    min-height: 44px;
-    min-width: 45px;
-    padding: 0 4px 0 14px;
-  }
-  #power::before {
-    left: 4px;
   }
   .table-head {
     display: none;
@@ -1111,10 +1106,6 @@ footer {
   }
 }
 @media (max-width: 360px) {
-  .presets .key {
-    font-size: 9px;
-    padding-inline: 3px;
-  }
   .knobs {
     gap: 5px;
   }

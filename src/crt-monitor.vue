@@ -15,6 +15,7 @@ const screenReady = ref(false);
 const expanded = ref(false);
 const fullDialog = ref<HTMLDialogElement>();
 const fullButton = ref<HTMLButtonElement>();
+const termInput = ref<HTMLInputElement>();
 const monitorSlot = ref<HTMLElement>();
 const inlineHeight = ref<number>();
 const prompt = ref('');
@@ -68,17 +69,20 @@ function togglePower() {
   powered.value = !powered.value;
 }
 
-async function toggleFull() {
+async function openFull() {
   const dialog = fullDialog.value;
-  if (!dialog) return;
-  if (dialog.open) {
-    dialog.close();
-  } else {
-    inlineHeight.value = monitorSlot.value?.offsetHeight;
-    if (screenChannel.value !== 'TERM') tune('TERM');
-    dialog.showModal();
-  }
-  expanded.value = dialog.open;
+  if (!dialog || dialog.open || !powered.value) return;
+  inlineHeight.value = monitorSlot.value?.offsetHeight;
+  if (screenChannel.value !== 'TERM') tune('TERM');
+  dialog.showModal();
+  expanded.value = true;
+  await nextTick();
+  termInput.value?.focus({ preventScroll: true });
+}
+
+async function leaveFull() {
+  fullDialog.value?.close();
+  expanded.value = false;
   await nextTick();
   fullButton.value?.focus({ preventScroll: true });
 }
@@ -138,7 +142,7 @@ onMounted(() => { screenReady.value = true; });
 </script>
 
 <template>
-  <dialog ref="fullDialog" class="crt-full" aria-label="Expanded CRT" @cancel.prevent="toggleFull" />
+  <dialog ref="fullDialog" class="crt-full" aria-label="Expanded CRT" @cancel.prevent="leaveFull" />
   <div ref="monitorSlot" :style="expanded ? { minHeight: `${inlineHeight ?? 0}px` } : undefined">
   <Teleport :to="fullDialog ?? 'body'" :disabled="!expanded">
   <aside
@@ -244,7 +248,7 @@ onMounted(() => { screenReady.value = true; });
           <form v-if="screenChannel === 'TERM'" class="term-prompt" @submit.prevent="run(prompt)">
             <label for="term-input">&gt;_</label>
             <input
-              id="term-input" v-model="prompt" aria-label="Terminal input" placeholder="Type help to start"
+              id="term-input" ref="termInput" v-model="prompt" aria-label="Terminal input" placeholder="Type help to start"
               maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false"
             >
             <button type="submit" aria-label="Run command" :disabled="!prompt.trim()">↵</button>
@@ -292,17 +296,19 @@ onMounted(() => { screenReady.value = true; });
         ><b>{{ formatNumber(index + 1) }}</b>{{ preset }}</button>
       </div>
       <button
-        ref="fullButton" class="key full-key" type="button"
-        :aria-label="expanded ? 'Exit expanded CRT' : 'Expand CRT'"
-        :data-lock="expanded ? 'Exit expanded CRT' : 'Expand CRT'"
-        :aria-pressed="expanded" @click="toggleFull"
-      >{{ expanded ? 'EXIT' : 'FULL' }}</button>
+        ref="fullButton" class="key" type="button"
+        aria-label="Expand CRT" data-lock="Expand CRT" :disabled="!powered" @click="openFull"
+      >FULL</button>
       <button
         id="power" class="key" type="button" aria-label="CRT power"
         :data-lock="powered ? 'Power off' : 'Power on'"
         :aria-pressed="powered" @click="togglePower"
       >PWR</button>
     </div>
+    <button
+      v-if="expanded" class="full-exit" type="button" aria-label="Exit expanded CRT"
+      @click="leaveFull"
+    >esc</button>
   </aside>
   </Teleport>
   </div>

@@ -508,7 +508,7 @@ test('TERM handles commands locally and narrows article matches with the dials',
   expect(requests).toEqual([]);
 });
 
-test('FULL expands the same CRT and restores the page position on exit', async ({ page }) => {
+test('FULL fills the viewport with just the terminal and returns focus on exit', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', route => route.fulfill({ json: { moments: [] } }));
@@ -517,16 +517,18 @@ test('FULL expands the same CRT and restores the page position on exit', async (
   await toggle.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   const screen = page.locator('#screen');
-  const beforeHeight = (await screen.boundingBox())!.height;
   const input = screen.getByRole('textbox', { name: 'Terminal input' });
   await input.fill('Weekly');
 
   await toggle.press('Enter');
   const full = page.getByRole('dialog', { name: 'Expanded CRT' });
   const exit = full.getByRole('button', { name: 'Exit expanded CRT' });
-  await expect(exit).toBeFocused();
-  await expect(full.locator('#screen')).toBeVisible();
-  expect((await screen.boundingBox())!.height).toBeGreaterThan(beforeHeight);
+  await expect(input).toBeFocused();
+  expect(await screen.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 640 });
+  await expect(full.locator('.hardware')).toBeHidden();
+  await expect(full.locator('.controls')).toBeHidden();
+  await expect(exit).toHaveText('esc');
+  await expect(exit).toBeInViewport({ ratio: 1 });
   await expect(input).toHaveValue('Weekly');
   await input.press('Enter');
   await expect(full.locator('#term-results .term-hit')).toHaveCount(2);
@@ -541,8 +543,16 @@ test('FULL expands the same CRT and restores the page position on exit', async (
   await toggle.press('Enter');
   await expect(full.locator('#screen')).toContainText('CH 01 · TERM');
   await expect(full.locator('#term-results .term-hit')).toHaveCount(2);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 640, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    expect(await screen.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+    await expect(input).toBeInViewport({ ratio: 1 });
+    await expect(exit).toBeInViewport({ ratio: 1 });
+  }
   await exit.click();
   await expect(full).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await expect(page.locator('.controls')).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
