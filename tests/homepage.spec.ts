@@ -254,11 +254,12 @@ test('changes the page channel, CRT power and theme after hydration', async ({ p
   await expect(page.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
   await page.getByRole('navigation', { name: 'Channels', exact: true })
     .getByRole('button', { name: 'Blog' }).click();
-  await expect(page.locator('#records h2')).toHaveText('Blog');
-  await expect(page.getByText('CH 01 · TERM')).toBeVisible();
+  await expect(page).toHaveURL(/\/blog$/);
+  await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
   await expect(page.getByRole('navigation', { name: 'Channels', exact: true })
     .getByRole('button', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: 'Kohsruhe home' }).click();
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText('CH 01 · TERM')).toBeVisible();
 
   const power = page.getByRole('button', { name: 'CRT power' });
@@ -616,10 +617,10 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Channels', exact: true });
   await expect(nav.getByRole('button', { name: /^(Now|Threads|LIVE)$/ })).toHaveCount(0);
-  const blog = nav.getByRole('button', { name: 'Blog' });
-  await blog.click();
+  const footprints = nav.getByRole('button', { name: 'Footprints' });
+  await footprints.click();
   const records = page.locator('#records');
-  await expect(records.getByRole('heading')).toHaveText('Blog');
+  await expect(records.getByRole('heading')).toHaveText('Footprints');
   await page.evaluate(() => window.scrollTo(0, 0));
   const previous = await records.innerHTML();
   const screen = page.locator('#screen');
@@ -668,7 +669,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await expect(archive).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   expect(await records.innerHTML()).toBe(previous);
-  await expect(blog).toHaveAttribute('aria-current', 'page');
+  await expect(footprints).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
@@ -850,14 +851,17 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette.locator('li.on')).toContainText('Blog');
   await field.press('Enter');
   await expect(palette).toHaveCount(0);
-  await expect(records.getByRole('heading')).toHaveText('Blog');
+  await expect(page).toHaveURL(/\/blog$/);
+  await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
 
-  // Enter on a post opens it in the page band
+  // Enter on a post opens it on the Blog page
   await page.keyboard.press('Control+k');
   await field.fill('嵌入式');
   await field.press('Enter');
   await expect(palette).toHaveCount(0);
-  await expect(records.locator('article h2')).toHaveText('嵌入式系统的可预测性');
+  await expect(page).toHaveURL(/\/blog$/);
+  await expect(page.locator('article h2')).toHaveText('嵌入式系统的可预测性');
+  await expect(page.locator('#records')).toHaveCount(0);
 
   // The open button, backdrop click and Tab trap
   const openButton = page.getByRole('button', { name: 'Search channels and posts' });
@@ -872,7 +876,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(openButton).toBeFocused();
 
   // Slash opens it from the page, but is just a character while typing in a field
-  await screen.getByRole('button', { name: 'Open archive' }).focus();
+  await page.getByRole('button', { name: '← Back to Blog' }).focus();
   await page.keyboard.press('/');
   await expect(field).toBeFocused();
   await page.keyboard.press('/');
@@ -959,7 +963,8 @@ test.describe('global search on a landscape phone', () => {
     const last = list.getByRole('option').last();
     await expect(last).toBeInViewport({ ratio: 1 });
     await last.tap();
-    await expect(page.locator('#records article h2')).toHaveText('第一性原理理解 LLM');
+    await expect(page).toHaveURL(/\/blog$/);
+    await expect(page.locator('article h2')).toHaveText('第一性原理理解 LLM');
     await opener.tap();
     await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
   });
@@ -995,23 +1000,19 @@ test('channel headings match navigation and keep the year controls in Footprints
   const records = page.locator('#records');
   await expect(records.locator('.channel-heading')).toHaveCount(0);
   const channels = page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('button');
-  // Memos, Photos, Media, Bookmarks and Lab are pages of their own, covered by tests/channel-pages.spec.ts
-  for (const channel of [1, 7]) {
-    const button = channels.nth(channel);
-    const name = await button.innerText();
-    await button.click();
-    const heading = records.locator('.channel-heading');
-    await expect(records.getByRole('heading', { level: 2 })).toHaveText([name]);
-    await expect(heading.locator('.number')).toHaveText(`0${channel}`);
-    await expect(heading.locator('.scale')).toBeVisible();
-    await expect(heading.locator('.count')).toHaveText(
-      name === 'Footprints' ? '166 places' : 'PREVIEW',
-    );
-    await expect(records.getByRole('group', { name: 'Visit year' })).toHaveCount(name === 'Footprints' ? 1 : 0);
-    const content = name === 'Footprints' ? '.atlas' : '.entry';
-    await expect(records.locator(content).first()).toBeVisible();
-    expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  }
+  // Blog and the other channel pages are pages of their own, covered by tests/channel-pages.spec.ts;
+  // Footprints is the only channel left with a heading band on the homepage
+  const button = channels.nth(7);
+  const name = await button.innerText();
+  await button.click();
+  const heading = records.locator('.channel-heading');
+  await expect(records.getByRole('heading', { level: 2 })).toHaveText([name]);
+  await expect(heading.locator('.number')).toHaveText('07');
+  await expect(heading.locator('.scale')).toBeVisible();
+  await expect(heading.locator('.count')).toHaveText('166 places');
+  await expect(records.getByRole('group', { name: 'Visit year' })).toHaveCount(1);
+  await expect(records.locator('.atlas')).toBeVisible();
+  expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('exposes direct touch navigation without horizontal overflow', async ({ page }) => {

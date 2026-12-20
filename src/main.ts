@@ -1,6 +1,7 @@
 import { ViteSSG } from 'vite-ssg';
 import { RouterView } from 'vue-router';
 
+import BlogPage from './blog-page.vue';
 import BookmarksPage from './bookmarks-page.vue';
 import HomePage from './home-page.vue';
 import './homepage.css';
@@ -20,6 +21,7 @@ export const createApp = ViteSSG(RouterView, {
   },
   routes: [
     { path: '/', component: HomePage },
+    { path: '/blog', component: BlogPage },
     { path: '/memos', component: MemosPage },
     { path: '/photos', component: PhotosPage },
     { path: '/media', component: MediaPage },

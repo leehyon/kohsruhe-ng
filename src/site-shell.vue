@@ -31,23 +31,33 @@ const route = useRoute();
 const router = useRouter();
 let timer: number | undefined;
 
+function isCurrentPage(path: string) {
+  const target = router.resolve(path).matched.at(-1);
+  return target !== undefined && route.matched.at(-1) === target;
+}
+
 function pick(index: number) {
-  // the page channels are pages of their own; the other channels are bands on the homepage
+  // the page channels are pages of their own; the other channels are bands on the homepage.
+  // Choosing the page you are already on lets it reset its own view (Blog returns to its list).
   const path = channelPath(index);
   if (path !== '/') {
-    void router.push(path);
+    if (isCurrentPage(path)) emit('select', index);
+    else void router.push(path);
     return;
   }
   emit('select', index);
 }
 
 async function pickPost(post: ArchivePost) {
-  if (route.path === '/') {
+  // a post opens on its channel's page; the page hands it to its own list, or the homepage
+  // picks up a pending post once it mounts
+  const path = channelPath(post.channel);
+  if (isCurrentPage(path)) {
     emit('post', post);
     return;
   }
   pendingPost.value = post;
-  await router.push('/');
+  if (await router.push(path) && pendingPost.value === post) pendingPost.value = undefined;
 }
 
 function toggleNight() {

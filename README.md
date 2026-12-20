@@ -56,7 +56,7 @@ node scripts/memos-fetch.mjs
 
 - 首页标题每 5.2 秒轮换一组文案，共用的词始终保留，每次改口都先划掉原词，再解码新词。点击或按 Enter 可换句；悬停、聚焦、移出视口或切到后台时暂停轮换，开启减少动态效果时只手动切换。动效改编自 pseudoyuOS 的 MachineHome（[MIT 许可](public/pseudoyuOS-LICENSE.txt)）。
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
-- 频道与样例摘要在首页内切换；Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`），不生成独立文章页，也没有迁移旧站正文。状态栏时间来自访客设备。
+- 首页默认在 hero 下方只展示最新文章（Latest posts，前 5 篇），点击条目可在首页查看摘要；Footprints 仍在首页切换。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 页列出全部样例文章，在页内查看摘要后可用 Back to Blog 返回列表并恢复原条目焦点；不生成独立文章页，也没有迁移旧站正文。状态栏时间来自访客设备。
 - 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板一次列出站点栏目与公开静态文章样例，支持按栏目名（含中文别名）、博客子类型（Weekly / Essays / Notes）、标题与摘要查找。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Latest posts）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
 - CRT 有两个频道：`01 TERM` 和 `02 LIVE`。首次进入首页或重新开机都回到 TERM 待机画面；保留亮点展开为横线的开机效果，开启减少动态效果时直接显示。换台只改变屏内内容，不跳页。
@@ -67,12 +67,12 @@ node scripts/memos-fetch.mjs
 - 年份预留 2022–2026 年，并包含 Blog 中其他已核实的年份。整年无文章时显示旅行者号探测器与 `NO SIGNAL · 年份`；开启减少动态效果时画面静止。只有标签不匹配时显示普通的无结果提示。列表隐藏滚动条，仍可用滚轮或触屏滚动。
 - `TERM` 和 `LIVE` 的旋钮都按整圈 16 等分排布，每步 22.5°；正上方有一条刻度，左右各六条对称排列，底部留白。切入 `LIVE` 时，两个旋钮都从与 `TERM` 的 `ALL` 相同的刻度起步。左旋钮移向较新的动态，右旋钮移向较旧的动态；每步顺时针转一格，到第 13 格后再拧一步，指针会沿刻度逆时针转回起点，动态列表不循环。可随时手动滚动，开启减少动态效果时直接定位。
 - 切入 `02 LIVE` 时浏览器才向 [Mastodon](https://ohai.social/@leehyon) 请求最近 20 条动态，只保留公开原创，排除回复和转发。首屏在本地缓存 6 小时，跨刷新复用；到期后下次切入时更新，失败保留旧内容并可重试。列表隐藏滚动条，可用滚轮、触摸或键盘浏览；内容从屏幕上缘渐隐滑出。时间为 UTC，点击时间打开原文。普通模式只显示图片数量，不请求图片；`FULL` 展开正文和链接、按需加载图片预览，并可加载更早的动态。点击图片在新标签打开原图。有内容警告或敏感标记的动态默认折叠。
-- 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、Footprints。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。Memos、Photos、Media、Bookmarks、Lab 只从站点导航或全局搜索打开，不在首页下方展示。
+- 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、Footprints。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。
 - Photos 页（`/photos`）是一面照片墙：四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态（去色加扫描线，角标显示 CAM 序号、帧号、本地时间与像素尺寸）。点击或按 Enter 在独立窗口中放大，方向键或 ‹ › 按悬挂顺序切换，触屏左右滑动同理，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；照片为本地自绘的示例图（`public/photos/*.svg`），尺寸写在 `src/photos.ts` 里以便图片到达前就占好位置。
 - Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime），每类 5 条示例。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。表格列为 Title / By / Year / Note，Year 与 Note 只在该类有条目填写时出现。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
 - Bookmarks 页（`/bookmarks`）按上游顺序静态展示最近 20 条外部书签，不再按日期分组；每条显示 UTC 收录日期、标题、来源域名和 AI 生成的 TL;DR（有则完整显示）。标题链接到原文，列表末尾的 `Browse older bookmarks` 链接到旧仓库完整归档；访客浏览时不会请求 GitHub 索引。
 - Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。条目为示例，数据在 `src/lab.ts`。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。
-- Memos、Photos、Media、Bookmarks 与 Lab 共用与首页一致的窗口框架（`src/site-shell.vue`）：状态栏、标题条、频道快捷键、页脚、全局搜索和滚动刻度尺；在这些页面里选择其他频道或文章会回到首页并打开对应栏目。
+- Blog、Memos、Photos、Media、Bookmarks 与 Lab 共用与首页一致的窗口框架（`src/site-shell.vue`）：状态栏、标题条、频道快捷键、页脚、全局搜索和滚动刻度尺。全局搜索中的 Blog 文章在 Blog 页打开摘要。
 - Memos 页（`/memos`）按时间倒序列出 `/api/moments` 返回的真实速记，每条显示本地时间与正文；标题栏右侧显示条数（`LOADING` / `UNAVAILABLE` / `N memos`），没有数据时显示对应提示（`Loading memos…` / `No memos yet.` / `Memos unavailable.`），不再显示静态样例，也不在构建产物里放正文。API 响应使用 `no-store`，不在 KV 之外增加 HTTP 缓存。
 - 每次进入 Memos 页都会重新读取公开快照；长链接自动折行，去除发布标签时保留正文的段落和缩进。若快照中有无法解析的条目，整份时间线显示 `Memos unavailable.`，不把无效数据当作空列表。切换到其他页面时从顶部开始，浏览器前进和后退恢复历史滚动位置。
 - 没有接入 AI 或 D1/R2。后续边界见[设计决策记录](docs/decisions/kohsruhe-decision-records.md)。

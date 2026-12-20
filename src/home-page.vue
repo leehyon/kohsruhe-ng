@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue';
 
-import { CHANNELS, channelIndex, formatNumber, postLabel, POSTS } from './archive';
+import { BLOG_POSTS, CHANNELS, channelIndex, formatNumber, postLabel } from './archive';
 import type { ArchivePost } from './archive';
 import ActivityHeading from './activity-heading.vue';
 import ArchiveFeed from './archive-feed.vue';
-import ChannelHeading from './channel-heading.vue';
 import CityTrace from './city-trace.vue';
 import CrtMonitor from './crt-monitor.vue';
 import { channelPath, night, pendingChannel, pendingPost, useChannelNav } from './site';
@@ -19,8 +18,8 @@ const records = ref<HTMLElement>();
 const recent = ref<HTMLElement>();
 const channelName = computed(() => CHANNELS[channel.value].name);
 const path = computed(() => story.value ? CHANNELS[story.value.channel].name : channelName.value);
-const channelPosts = computed(() => POSTS.filter((post) => post.channel === channel.value));
-const latestPosts = POSTS.slice(0, 5);
+// the homepage previews the latest posts; the whole list lives on /blog
+const latestPosts = BLOG_POSTS.slice(0, 5);
 const BLOG = channelIndex('Blog');
 const MOMENTS = channelIndex('Memos');
 
@@ -125,17 +124,13 @@ onMounted(async () => {
         <template v-else-if="channel === 0">
           <section id="recent" ref="recent" class="band" tabindex="-1">
             <div class="section-head">
-              <h2>Latest posts</h2><span class="meta">05 · PREVIEW</span>
+              <h2>Latest posts</h2><span class="meta">{{ formatNumber(latestPosts.length) }} · PREVIEW</span>
             </div>
             <ArchiveFeed :posts="latestPosts" @open="openPost" />
           </section>
         </template>
         <section v-else-if="channelName === 'Footprints'" class="band">
           <Footprints :night="night" :channel="channel" />
-        </section>
-        <section v-else class="band">
-          <ChannelHeading :channel="channel" />
-          <ArchiveFeed :posts="channelPosts" @open="openPost" />
         </section>
       </div>
     </main>

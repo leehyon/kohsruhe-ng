@@ -5,7 +5,7 @@ import { CHANNELS, formatNumber } from './archive';
 const props = defineProps<{ channel: number }>();
 const name = computed(() => CHANNELS[props.channel].name);
 const drawings: Partial<Record<(typeof CHANNELS)[number]['name'], string>> = {
-  Blog: 'M10 10H38V34H10Z M10 16H38 M16 22H32 M16 28H26 M31 6L36 9L24 21L19 22L20 17Z',
+  Blog: 'M10 9H16Q21 9 24 12Q27 9 32 9H38V31H32Q27 31 24 34Q21 31 16 31H10Z M24 12V34 M14 16H19 M14 21H19 M14 26H17 M29 16H34 M29 21H34 M29 26H32',
   Photos: 'M8 14H16L19 9H29L32 14H40V35H8Z M31 24a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M34 18h2',
   Media: 'M9 12H39V34H9Z M20 17V29L30 23Z M12 38H36 M24 34V38',
   Memos: 'M12 8H36V27L27 36H12Z M27 36V27H36 M17 15H31 M17 21H31 M17 27H22',

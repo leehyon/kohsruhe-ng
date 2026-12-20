@@ -12,7 +12,7 @@ export const CHANNELS = [
 export type ChannelName = (typeof CHANNELS)[number]['name'];
 
 /** Channels that are pages of their own; every other channel is a band on the homepage. */
-export const PAGE_CHANNELS = ['Memos', 'Photos', 'Media', 'Bookmarks', 'Lab'] as const satisfies readonly ChannelName[];
+export const PAGE_CHANNELS = ['Blog', 'Memos', 'Photos', 'Media', 'Bookmarks', 'Lab'] as const satisfies readonly ChannelName[];
 /** Channels whose posts are still listed on the homepage. */
 const ARCHIVE_CHANNELS = ['Blog', 'Footprints'] as const satisfies readonly ChannelName[];
 
