@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CHANNELS, formatNumber, NO_RESULTS } from './archive';
+import { formatNumber, NO_RESULTS, postLabel } from './archive';
 import type { ArchivePost } from './archive';
 
 defineProps<{ posts: ArchivePost[] }>();
@@ -17,11 +17,11 @@ defineEmits<{ open: [post: ArchivePost] }>();
       type="button"
       class="entry"
       :data-post="post.id"
-      :data-lock="`Post ${formatNumber(post.id)} · ${CHANNELS[post.channel].name}`"
+      :data-lock="`Post ${formatNumber(post.id)} · ${postLabel(post)}`"
       @click="$emit('open', post)"
     >
       <span class="meta">{{ formatNumber(post.id) }}</span>
-      <span class="meta">{{ CHANNELS[post.channel].name }}</span>
+      <span class="meta">{{ postLabel(post) }}</span>
       <span class="title" lang="zh-CN">{{ post.title }}</span>
       <span class="arrow" aria-hidden="true">→</span>
     </button>

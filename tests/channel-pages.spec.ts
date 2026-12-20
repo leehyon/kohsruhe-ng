@@ -1,0 +1,244 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('channel pages', () => {
+  test.use({ viewport: { width: 1366, height: 1000 } });
+
+  test('Photos, Media, Bookmarks and Lab open as pages of their own, and leave the homepage bands to the rest', async ({ page }) => {
+    await page.goto('/');
+    const records = page.locator('#records');
+    await expect(records.locator('.channel-heading')).toHaveCount(0);
+
+    // the top nav and the channel shortcuts both leave the homepage
+    await page.locator('#desktop').getByRole('button', { name: 'Photos' }).click();
+    await expect(page).toHaveURL(/\/photos$/);
+    await expect(page.locator('.channel-heading .number')).toHaveText('03');
+    await expect(page.locator('.channel-heading h2')).toHaveText('Photos');
+    await expect(page.locator('.channel-heading .count')).toHaveText('4 prints');
+    await expect(page.locator('#desktop').getByRole('button', { name: 'Photos' }))
+      .toHaveAttribute('aria-current', 'page');
+    await expect(records).toHaveCount(0);
+
+    await page.locator('#desktop').getByRole('button', { name: 'Media' }).click();
+    await expect(page).toHaveURL(/\/media$/);
+    await expect(page.locator('.channel-heading h2')).toHaveText('Media');
+
+    await page.locator('#desktop').getByRole('button', { name: 'Bookmarks' }).click();
+    await expect(page).toHaveURL(/\/bookmarks$/);
+    await expect(page.locator('.channel-heading .number')).toHaveText('05');
+    await expect(page.locator('.channel-heading h2')).toHaveText('Bookmarks');
+
+    await page.locator('#desktop').getByRole('button', { name: 'Lab' }).click();
+    await expect(page).toHaveURL(/\/lab$/);
+    await expect(page.locator('.channel-heading .number')).toHaveText('06');
+    await expect(page.locator('.channel-heading h2')).toHaveText('Lab');
+
+    // a homepage channel comes back to the homepage, on that channel's band
+    await page.locator('#desktop').getByRole('button', { name: 'Blog' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#records .channel-heading h2')).toHaveText('Blog');
+    await expect(page.locator('#records .entry')).toHaveCount(5);
+  });
+
+  test('the Photos page shows prints on a grid, and a print opens large with its neighbours', async ({ page }) => {
+    await page.goto('/photos');
+    const prints = page.locator('.prints figure');
+    await expect(prints).toHaveCount(4);
+    const first = page.locator('.prints img').first();
+    await expect(first).toHaveAttribute('width', '1600');
+    await expect(first).toHaveAttribute('height', '1067');
+    await expect(page.locator('.prints img').nth(1)).toHaveAttribute('height', '1600');
+
+    // Crop / Whole switches between a square crop and each print's own shape
+    const crop = page.getByRole('button', { name: 'Crop' });
+    const whole = page.getByRole('button', { name: 'Whole' });
+    await expect(whole).toHaveAttribute('aria-pressed', 'true');
+    await crop.click();
+    await expect(crop).toHaveAttribute('aria-pressed', 'true');
+    await expect(first).toHaveClass(/crop/);
+    await expect.poll(() => first.evaluate((img) => {
+      const box = img.getBoundingClientRect();
+      return Math.abs(box.width - box.height) < 1;
+    })).toBe(true);
+    await whole.click();
+    await expect(first).toHaveClass(/whole/);
+
+    // hovering a print shows the camera feed; leaving takes it away
+    await first.hover();
+    await expect(page.locator('.shot.feed')).toHaveCount(1);
+    await expect(page.locator('.hud')).toContainText('CAM 01/04');
+    await expect(page.locator('.hud')).toContainText('1600×1067');
+    await page.mouse.move(2, 2);
+    await expect(page.locator('.shot.feed')).toHaveCount(0);
+
+    // a click opens the viewer on that print, with a window of its own
+    await first.click();
+    const viewer = page.getByRole('dialog');
+    await expect(viewer).toBeVisible();
+    await expect(viewer).toHaveAccessibleName('Image: 卡尔苏厄的午后');
+    await expect(viewer.locator('img')).toHaveAttribute('src', '/photos/karlsruhe-afternoon.svg');
+    await expect(viewer.getByRole('button', { name: 'Close' })).toBeFocused();
+    await expect(viewer.getByRole('button', { name: 'Previous image' })).toBeDisabled();
+    await expect(viewer.locator('.at')).toHaveText('CAM 01/04');
+
+    // the arrows step through the prints in the order they hang
+    await page.keyboard.press('ArrowRight');
+    await expect(viewer).toHaveAccessibleName('Image: 雨天里的电车站');
+    await expect(viewer.locator('img')).toHaveAttribute('src', '/photos/tram-in-the-rain.svg');
+    await expect(viewer.locator('.at')).toHaveText('CAM 02/04');
+    await page.keyboard.press('ArrowLeft');
+    await expect(viewer.locator('img')).toHaveAttribute('src', '/photos/karlsruhe-afternoon.svg');
+    await viewer.getByRole('button', { name: 'Next image' }).click();
+    await expect(viewer.locator('.at')).toHaveText('CAM 02/04');
+
+    // Tab stays inside the window, Esc closes it and hands the focus back to the print
+    await page.keyboard.press('Tab');
+    await expect(viewer.locator('button:focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
+    await expect(first).toBeFocused();
+
+    // the keyboard opens a print too
+    await first.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // the last print has no next
+    await page.locator('.prints img').nth(3).click();
+    const last = page.getByRole('dialog', { name: 'Image: 窗台上的罐子' });
+    await expect(last.getByRole('button', { name: 'Next image' })).toBeDisabled();
+    await page.mouse.click(4, 4);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the Media page keeps books, films, series and games, and switches kinds in place', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#desktop').getByRole('button', { name: 'Media' }).click();
+    await expect(page).toHaveURL(/\/media$/);
+    const kinds = page.getByRole('navigation', { name: 'Kinds' });
+    await expect(kinds.getByRole('link')).toHaveText(['Book5', 'Movie5', 'Series5', 'Game5']);
+    await expect(kinds.getByText('Anime')).toHaveCount(0);
+    await expect(page.locator('.channel-heading .count')).toHaveText('5 kept');
+
+    const rows = page.locator('.tbl .tr:not(.head)');
+    await expect(rows).toHaveCount(5);
+    await expect(rows.first()).toContainText('福格行为模型');
+    await expect(page.locator('.tbl .tr.head')).toHaveText('TitleByNote');
+
+    // a kind is a tab: the address is replaced, and the page does not jump back to its top
+    await page.setViewportSize({ width: 1366, height: 500 });
+    await page.evaluate(() => window.scrollTo(0, 500));
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(0);
+    await kinds.getByRole('link', { name: /Movie/ }).click();
+    await expect(page).toHaveURL(/\/media\?type=movie$/);
+    await expect(rows.first()).toContainText('爱情神话');
+    await expect(page.locator('.tbl .tr.head')).toHaveText('TitleByYearNote');
+    await expect(kinds.getByRole('link', { name: /Movie/ })).toHaveAttribute('aria-current', 'page');
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+    // the back button leaves the page rather than walking back through the kinds
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+
+    // a link straight to a kind opens on it; an unknown kind falls back to books
+    await page.goto('/media?type=game');
+    await expect(rows.first()).toContainText('Factorio');
+    await page.goto('/media?type=anime');
+    await expect(rows.first()).toContainText('福格行为模型');
+    await expect(kinds.getByRole('link', { name: /Book/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('the Bookmarks page keeps links that leave the site, and the Lab page counts what it lists', async ({ page }) => {
+    await page.goto('/bookmarks');
+    await expect(page.locator('.channel-heading .count')).toHaveText('6 kept');
+    const links = page.locator('.tbl a.tr');
+    await expect(links).toHaveCount(6);
+    await expect(page.locator('.tbl .tr.head')).toHaveText('TitleWhyWhere');
+    await expect(links.first()).toHaveAttribute('target', '_blank');
+    await expect(links.first()).toHaveAttribute('rel', 'noopener');
+    await expect(links.first()).toContainText('example.com');
+    await expect(links.first().locator('.sec')).toHaveText('把设备接进家里之前先读一遍。');
+
+    await page.goto('/lab');
+    await expect(page.locator('.channel-heading .count')).toHaveText('6 projects');
+    await expect(page.locator('.nums dt')).toHaveText(['Projects', 'Groups', 'With a link', 'Local']);
+    await expect(page.locator('.nums dd')).toHaveText(['6', '3', '2', '4']);
+    // one band per group, with its count beside the name rather than under the Where column
+    await expect(page.locator('.tbl .tr.band')).toHaveText(['Maps 2', 'Writing 2', 'Tools 2']);
+    const rows = page.locator('.tbl .tr:not(.head):not(.band)');
+    await expect(rows).toHaveCount(6);
+    await expect(rows.first()).toContainText('昼夜像素地图');
+    // a project without a link stays on the page; one with a link leaves it
+    await expect(page.locator('.tbl a.tr')).toHaveCount(2);
+    await expect(page.locator('.tbl a.tr').first()).toHaveAttribute('href', 'https://example.com/migration');
+  });
+
+  test('global search on a channel page returns to the homepage with the pick', async ({ page }) => {
+    await page.goto('/photos');
+    const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+    const field = palette.getByRole('combobox', { name: 'Search' });
+
+    await page.keyboard.press('Control+k');
+    await expect(palette).toBeVisible();
+    await field.fill('Blog');
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#records .channel-heading h2')).toHaveText('Blog');
+
+    await page.locator('#desktop').getByRole('button', { name: 'Media' }).click();
+    await expect(page).toHaveURL(/\/media$/);
+    await page.keyboard.press('Control+k');
+    await field.fill('嵌入式');
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#records article h2')).toHaveText('嵌入式系统的可预测性');
+  });
+
+  test('every page stands on its own without JavaScript', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    try {
+      const page = await context.newPage();
+      await page.goto('/photos');
+      await expect(page.locator('.channel-heading h2')).toHaveText('Photos');
+      await expect(page.locator('.prints img')).toHaveCount(4);
+      await page.goto('/media');
+      await expect(page.locator('.channel-heading h2')).toHaveText('Media');
+      await expect(page.locator('.tbl .tr')).toHaveCount(6);
+      await page.goto('/bookmarks');
+      await expect(page.locator('.channel-heading h2')).toHaveText('Bookmarks');
+      await expect(page.locator('.tbl a.tr')).toHaveCount(6);
+      await page.goto('/lab');
+      await expect(page.locator('.channel-heading h2')).toHaveText('Lab');
+      await expect(page.locator('.tbl .tr')).toHaveCount(10);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('a phone shows one print per row, every kind in sight and no table overflowing', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/photos');
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    const boxes = await page.locator('.prints figure').evaluateAll((figures) =>
+      figures.map((figure) => figure.getBoundingClientRect().x));
+    expect(new Set(boxes.map((x) => Math.round(x))).size).toBe(1);
+
+    await page.goto('/media');
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    const kinds = page.getByRole('navigation', { name: 'Kinds' });
+    await expect(kinds).toBeVisible();
+    for (const kind of ['Book', 'Movie', 'Series', 'Game']) {
+      await expect(kinds.getByRole('link', { name: kind })).toBeVisible();
+    }
+
+    // on a phone the table header is dropped and each row stacks into one column
+    for (const path of ['/bookmarks', '/lab']) {
+      await page.goto(path);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      await expect(page.locator('.tbl .tr.head')).toBeHidden();
+      const widths = await page.locator('.tbl .tr:not(.head)').evaluateAll((rows) =>
+        rows.map((row) => row.getBoundingClientRect().width));
+      expect(Math.max(...widths)).toBeLessThanOrEqual(390);
+    }
+  });
+});

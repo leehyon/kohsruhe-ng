@@ -2,9 +2,11 @@
 // Adapted from pseudoyuOS motion.ts (reticle) and machine.css. See public/pseudoyuOS-LICENSE.txt.
 import { onMounted, onUnmounted, ref } from 'vue';
 
-const SECTIONS = '.hero, #records .band';
 const WIDTH = 11;
 
+const props = withDefaults(defineProps<{ sections?: string }>(), {
+  sections: '.hero, #records .band',
+});
 const ruler = ref<HTMLElement>();
 const span = ref<HTMLElement>();
 const shown = ref(false);
@@ -69,7 +71,7 @@ function measure() {
     height: `${length}px`,
     left: `${left}px`,
   });
-  marks.value = [...document.querySelectorAll<HTMLElement>(SECTIONS)]
+  marks.value = [...document.querySelectorAll<HTMLElement>(props.sections)]
     .map((section) => section.getBoundingClientRect().top + window.scrollY);
   place();
 }
@@ -84,7 +86,7 @@ onMounted(() => {
   resizes = new ResizeObserver(later);
   resizes.observe(document.body);
   changes = new MutationObserver(later);
-  const records = document.querySelector('#records');
+  const records = document.querySelector('#records') ?? document.querySelector('.win main');
   if (records) changes.observe(records, { childList: true, subtree: true });
   window.addEventListener('scroll', () => {
     moving ||= requestAnimationFrame(() => {

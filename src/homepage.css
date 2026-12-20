@@ -455,7 +455,7 @@ button.cell:not(.search):hover {
   padding: 15px 17px;
   display: flex;
   flex-direction: column;
-  justify-content: end;
+  gap: 10px;
   font: 14px/21px var(--mono);
   text-shadow: 0 0 4px #f6e5bb6e;
   background: radial-gradient(ellipse at 48% 43%, #192e60, #0d193a 64%, #070d20);
@@ -466,6 +466,59 @@ button.cell:not(.search):hover {
   justify-content: space-between;
   gap: 4px;
   letter-spacing: 0.065em;
+}
+.term-standby {
+  margin-block: auto;
+}
+.term-ready,
+.live-panel h2 {
+  margin: 6px 0;
+  font-size: 1.2em;
+}
+.term-command {
+  align-self: start;
+  color: var(--yellow);
+  padding: 2px 4px;
+  min-height: 28px;
+  border: 1px solid currentColor;
+}
+.term-command:hover,
+.term-command:focus-visible {
+  color: #151514;
+  background: var(--yellow);
+  text-shadow: none;
+}
+.term-standby .term-command {
+  margin: 6px 0;
+}
+.term-archive {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.live-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.live-panel dl {
+  margin: 10px 0 0;
+}
+.live-entry {
+  border-top: 1px solid #bac2ce66;
+  padding-block: 6px;
+}
+.live-entry dt {
+  color: var(--yellow);
+  text-transform: uppercase;
+}
+.live-entry dd {
+  margin: 0;
+  white-space: pre-wrap;
 }
 .filters {
   display: flex;
@@ -508,8 +561,7 @@ button.cell:not(.search):hover {
   font-weight: bold;
 }
 .term-preview h2,
-.term-preview p,
-.term-moment {
+.term-preview p {
   margin: 5px 0;
 }
 .term-hit {
@@ -525,26 +577,6 @@ button.cell:not(.search):hover {
 .term-hit:hover::before,
 .term-hit:focus-visible::before {
   color: inherit;
-}
-.prompt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.prompt span {
-  color: var(--yellow);
-}
-.prompt input {
-  border: 0;
-  background: transparent;
-  min-width: 0;
-  flex: 1;
-  caret-color: var(--yellow);
-  padding: 1px 2px;
-  font: inherit;
-}
-.prompt input::placeholder {
-  color: #bac2ce;
 }
 .off #screen {
   visibility: hidden;
@@ -707,7 +739,7 @@ button.cell:not(.search):hover {
 .presets b {
   font-size: 12px;
 }
-.presets .key[aria-current]::before,
+.presets .key:not(:disabled)[aria-pressed="true"]::before,
 #power::before {
   content: "";
   position: absolute;
@@ -952,6 +984,9 @@ footer {
     font-size: 12px;
     line-height: 21px;
     padding: 10px 11px;
+  }
+  .term-command {
+    min-height: 44px;
   }
   .controls {
     gap: 5px;

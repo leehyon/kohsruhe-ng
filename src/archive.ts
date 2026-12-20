@@ -1,95 +1,108 @@
 export const CHANNELS = [
   { name: 'Home', alias: '首页' },
-  { name: 'Moments', alias: '生活记录' },
-  { name: 'Weekly', alias: '周报' },
-  { name: 'Essays', alias: '随笔' },
-  { name: 'Notes', alias: '笔记' },
+  { name: 'Blog', alias: '博客' },
+  { name: 'Memos', alias: '零散笔记' },
+  { name: 'Photos', alias: '照片' },
+  { name: 'Media', alias: '影音' },
   { name: 'Bookmarks', alias: '收藏' },
   { name: 'Lab', alias: '实验室' },
   { name: 'Footprints', alias: '足迹' },
-  { name: 'Now', alias: '近况' },
-  { name: 'Threads', alias: '讨论' },
 ] as const;
 
-type PublicChannelId = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
-type SamplePost = { channel: PublicChannelId; year?: number; title: string; excerpt: string };
+export type ChannelName = (typeof CHANNELS)[number]['name'];
+
+/** Channels that are pages of their own; every other channel is a band on the homepage. */
+export const PAGE_CHANNELS = ['Photos', 'Media', 'Bookmarks', 'Lab'] as const satisfies readonly ChannelName[];
+/** Channels whose posts are still listed on the homepage. */
+const ARCHIVE_CHANNELS = ['Blog', 'Footprints'] as const satisfies readonly ChannelName[];
+
+/** The index a channel sits at; the one place the order is read from. */
+export function channelIndex(name: ChannelName) {
+  return CHANNELS.findIndex((channel) => channel.name === name);
+}
+
+type PublicChannelId = 1 | 7;
+/** Weekly, Essays and Notes now live in Blog; the kind stays on a post as its sub-label. */
+type BlogKind = 'Weekly' | 'Essays' | 'Notes';
+type SamplePost = {
+  channel: PublicChannelId;
+  kind?: BlogKind;
+  year?: number;
+  title: string;
+  excerpt: string;
+};
+type SampleInput = Omit<SamplePost, 'channel'> & { channel: ChannelName };
 
 export type ArchivePost = SamplePost & { id: number };
 
-const SAMPLES: SamplePost[] = [
+function channelId(name: ChannelName): PublicChannelId {
+  const index = channelIndex(name);
+  if (!ARCHIVE_CHANNELS.includes(name as (typeof ARCHIVE_CHANNELS)[number]))
+    throw new Error(`No archive channel named ${name}`);
+  return index as PublicChannelId;
+}
+
+const SAMPLES: SampleInput[] = [
   {
-    channel: 3,
+    channel: 'Blog',
+    kind: 'Essays',
     year: 2026,
     title: '从 Cusdis 到 Remark42：博客评论系统迁移记',
     excerpt: '换一套评论系统，旧留言要怎么带走？从迁移前的备份，到迁移后逐条核对回复关系。',
   },
   {
-    channel: 2,
+    channel: 'Blog',
+    kind: 'Weekly',
     year: 2026,
     title: '周报 #13 记一次失败的小红书起号经历',
     excerpt: '回看一次没能持续下去的尝试：最初想写给谁看，又是从哪一步开始偏离的？',
   },
   {
-    channel: 4,
+    channel: 'Blog',
+    kind: 'Notes',
     year: 2026,
     title: '嵌入式系统的可预测性',
     excerpt: '如果一项任务大多数时候只用一毫秒，偶尔却要十毫秒，该用哪个数字来安排下一项任务？',
   },
   {
-    channel: 2,
+    channel: 'Blog',
+    kind: 'Weekly',
     year: 2026,
     title: '周报 #10 智能家居和 Vibe Coding 的尝试',
     excerpt: '从一盏灯的开关开始，想想哪些家务值得交给自动化。',
   },
   {
-    channel: 4,
+    channel: 'Blog',
+    kind: 'Notes',
     year: 2026,
     title: '第一性原理理解 LLM',
     excerpt: '从预测下一个词元开始，拆解一段文字如何变成模型的输入。',
   },
   {
-    channel: 5,
-    title: '重读清单：智能家居与自动化',
-    excerpt: '收藏示例：把值得重读的文章按问题整理。',
-  },
-  {
-    channel: 6,
-    title: '用像素画一张昼夜地图',
-    excerpt: '把陆地轮廓采样成点阵，再用一段弧线分开明暗。',
-  },
-  {
-    channel: 7,
+    channel: 'Footprints',
     title: '一段散步路线',
     excerpt: '足迹示例：只留下沿途的树影和水面，不标出具体位置。',
   },
-  {
-    channel: 8,
-    title: '近况怎么写？',
-    excerpt: '手动更新示例：这里可以写最近在读的书、反复琢磨的问题。此处不代表实际近况。',
-  },
-  {
-    channel: 9,
-    title: '什么时候该把笔记写成文章？',
-    excerpt: '讨论示例：一条只写给自己的笔记，还需要补上哪些背景，才适合分享？',
-  },
 ];
 
-export const POSTS: ArchivePost[] = SAMPLES.map((post, index) => ({ ...post, id: index + 1 }));
-export const NO_RESULTS = 'No matches. Try a different search or set the dials to ALL.';
+export const POSTS: ArchivePost[] = SAMPLES.map((post, index) => ({
+  ...post,
+  channel: channelId(post.channel),
+  id: index + 1,
+}));
+export const NO_RESULTS = 'No posts yet.';
 
 export function formatNumber(value: number) {
   return String(value).padStart(2, '0');
 }
 
-export function searchArchive(query: string, year?: number, topic?: PublicChannelId) {
-  const term = query.trim().toLowerCase();
+/** A post's own label: a Blog post keeps its kind (Weekly / Essays / Notes), others show the channel. */
+export function postLabel(post: ArchivePost) {
+  return post.kind ?? CHANNELS[post.channel].name;
+}
 
-  return POSTS.filter(({ channel, year: published, title, excerpt }) => {
-    if (year !== undefined && published !== year) return false;
-    if (topic !== undefined && channel !== topic) return false;
-    if (!term) return true;
-
-    const { name, alias } = CHANNELS[channel];
-    return [name, alias, title, excerpt].join(' ').toLowerCase().includes(term);
-  });
+export function filterArchive(year?: number, topic?: PublicChannelId) {
+  return POSTS.filter((post) =>
+    (year === undefined || post.year === year) && (topic === undefined || post.channel === topic),
+  );
 }

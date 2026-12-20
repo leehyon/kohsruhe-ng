@@ -9,53 +9,53 @@ const MOMENTS = [
   { id: 'memos/1', createdAt: '2026-12-17T08:00:00Z', text: '留一点空白。' },
 ];
 
-test('Moments channel shows what the endpoint returns, and the CRT screen mirrors it', async ({ page }) => {
+test('Memos channel shows what the endpoint returns without adding memos to TERM', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 1000 });
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: MOMENTS } }));
   await page.goto('/');
   const records = page.locator('#records');
   await expect(records.locator('.timeline').first()).toContainText('傍晚的光留在屏幕里。');
   await expect(records.locator('.timeline')).toHaveCount(1);
-  await expect(page.getByText('Moments · Preview')).toHaveCount(0);
+  await expect(page.getByText('Memos · Preview')).toHaveCount(0);
 
   await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Moments' }).click();
-  await expect(records.getByRole('heading', { level: 2 })).toHaveText('Moments');
+    .getByRole('button', { name: 'Memos' }).click();
+  await expect(records.getByRole('heading', { level: 2 })).toHaveText('Memos');
   await expect(records.locator('.timeline')).toHaveCount(3);
   await expect(records.locator('.timeline p')).toHaveText(MOMENTS.map((moment) => moment.text));
-  await expect(records.locator('.count')).toHaveText('3 moments');
+  await expect(records.locator('.count')).toHaveText('3 memos');
   await expect(records.locator('.timeline .meta').first()).toHaveText(/19 Dec 2026/);
 
-  await page.getByRole('group', { name: 'Channel presets' }).getByRole('button', { name: '01 Moments' }).click();
+  await page.getByRole('button', { name: 'Open archive' }).click();
   const results = page.locator('#term-results');
-  await expect(results.locator('.term-moment')).toHaveText(MOMENTS.map((moment) => moment.text));
-  await expect(results).not.toContainText('Loading moments');
+  await expect(results.getByRole('button').first()).toBeVisible();
+  await expect(results).not.toContainText('傍晚的光留在屏幕里');
 });
 
-test('Moments channel reports empty, unavailable and single-record states', async ({ page }) => {
+test('Memos channel reports empty, unavailable and single-record states', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
   await page.goto('/');
   const records = page.locator('#records');
-  await expect(records).toContainText('No moments yet.');
+  await expect(records).toContainText('No memos yet.');
   await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Moments' }).click();
+    .getByRole('button', { name: 'Memos' }).click();
   await expect(records.locator('.timeline')).toHaveCount(0);
-  await expect(records.locator('.count')).toHaveText('0 moments');
+  await expect(records.locator('.count')).toHaveText('0 memos');
 
   await page.unroute('**/api/moments');
   await page.route('**/api/moments', (route) => route.fulfill({ status: 502, json: { error: 'moments unavailable' } }));
   await page.goto('/');
-  await expect(records).toContainText('Moments unavailable.');
+  await expect(records).toContainText('Memos unavailable.');
   await expect(records.locator('.timeline')).toHaveCount(0);
 
   await page.unroute('**/api/moments');
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [MOMENTS[0]] } }));
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Moments' }).click();
+    .getByRole('button', { name: 'Memos' }).click();
   await expect(records.locator('.timeline')).toHaveCount(1);
-  await expect(records.locator('.count')).toHaveText('1 moment');
+  await expect(records.locator('.count')).toHaveText('1 memo');
 });
 
 const SNAPSHOT_KEY = 'moments:published:v1';

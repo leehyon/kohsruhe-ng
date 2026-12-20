@@ -191,13 +191,13 @@ test('changes the page channel, CRT power and theme after hydration', async ({ p
   await page.goto('/');
   await expect(page.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
   await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Threads' }).click();
-  await expect(page.locator('#records h2')).toHaveText('Threads');
-  await expect(page.getByText('CH 00 · HOME')).toBeVisible();
+    .getByRole('button', { name: 'Blog' }).click();
+  await expect(page.locator('#records h2')).toHaveText('Blog');
+  await expect(page.getByText('CH 01 · TERM')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Threads' })).toHaveAttribute('aria-current', 'page');
+    .getByRole('button', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: 'Kohsruhe home' }).click();
-  await expect(page.getByText('CH 00 · HOME')).toBeVisible();
+  await expect(page.getByText('CH 01 · TERM')).toBeVisible();
 
   const power = page.getByRole('button', { name: 'CRT power' });
   await power.click();
@@ -275,43 +275,40 @@ test('dials intersect archive filters without changing the channel feed', async 
   try {
     await page.goto('/');
     const hits = page.locator('#term-results .term-hit');
-    await expect(hits).toHaveCount(10);
+    await expect(hits).toHaveCount(0);
     await page.getByRole('button', { name: 'Year: ALL' }).tap();
     await expect(page.locator('.lockf.on')).toHaveCount(0);
     const year = page.getByRole('button', { name: 'Year: 2026' });
     await expect(year).toBeVisible();
     await expect(hits).toHaveCount(5);
     await page.getByRole('button', { name: 'Topic: ALL' }).press('ArrowRight');
-    await expect(hits).toHaveCount(2);
-    const weekly = page.getByRole('button', { name: 'Topic: Weekly' });
-    await expect(weekly).toBeVisible();
-    await expect(page.locator('#recent .entry')).toHaveCount(5);
-    await page.getByRole('searchbox').fill('vibe');
-    await expect(hits).toHaveCount(1);
-    await expect(hits.first()).toContainText('周报 #10');
-    await expect(page.locator('#recent .entry')).toHaveCount(5);
-    await weekly.press('End');
+    await expect(hits).toHaveCount(5);
+    const blog = page.getByRole('button', { name: 'Topic: Blog' });
+    await expect(blog).toBeVisible();
+    await blog.press('End');
     await expect(hits).toHaveCount(0);
     await expect(page.locator('#term-results')).toContainText('No matches.');
-    await page.getByRole('button', { name: 'Topic: Threads' }).press('Home');
-    await expect(hits).toHaveCount(1);
-    await page.getByRole('searchbox').clear();
+    const footprints = page.getByRole('button', { name: 'Topic: Footprints' });
     await year.press('Home');
-    await expect(hits).toHaveCount(10);
+    await expect(hits).toHaveCount(1);
+    await expect(hits.first()).toHaveText('一段散步路线');
+    await footprints.press('Home');
+    await expect(hits).toHaveCount(6);
+    await expect(page.locator('#recent .entry')).toHaveCount(5);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
     await page.close();
   }
 });
 
-test('empty years differ from filtered misses and retain the search', async ({ page }) => {
+test('empty years show no signal without changing the selected filters', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const dial = page.getByRole('button', { name: /^Year:/ });
   const scene = page.locator('#screen .empty-year');
-  const prompt = page.getByRole('searchbox');
-  await prompt.fill('vibe');
+  const topic = page.getByRole('button', { name: /^Topic:/ });
+  await topic.press('ArrowRight');
   await dial.press('End');
   for (const year of [2022, 2023, 2024, 2025]) {
     await expect(dial).toHaveAccessibleName(`Year: ${year}`);
@@ -321,20 +318,19 @@ test('empty years differ from filtered misses and retain the search', async ({ p
     await dial.press('ArrowLeft');
   }
   await expect(scene).toHaveCount(0);
-  await expect(page.locator('.term-hit')).toContainText('周报 #10');
-  await prompt.fill('missing');
-  await expect(page.locator('#term-results')).toContainText('No matches.');
+  await expect(page.locator('.term-hit')).toHaveCount(5);
   await dial.click();
   await expect(scene.locator('.voyager')).toHaveCSS('animation-name', 'none');
   const power = page.getByRole('button', { name: 'CRT power' });
   await power.click();
   await expect(scene).toBeHidden();
   await power.click();
+  await expect(page.getByText('K–01 / STANDBY')).toBeVisible();
+  await page.getByRole('button', { name: 'Open archive' }).click();
   await expect(scene).toBeVisible();
-  await expect(prompt).toHaveValue('missing');
-  await prompt.clear();
+  await expect(topic).toHaveAccessibleName('Topic: Blog');
   await dial.press('Home');
-  await expect(page.locator('.term-hit')).toHaveCount(10);
+  await expect(page.locator('.term-hit')).toHaveCount(5);
 });
 
 test('CRT boots as a point then a line, collapses, and reboots after rapid toggles', async ({ page }) => {
@@ -380,7 +376,7 @@ test('CRT boots as a point then a line, collapses, and reboots after rapid toggl
     animation.currentTime = 190;
   });
   await expect(screen).toHaveAttribute('inert', '');
-  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '02 LIVE' })).toBeDisabled();
   const line = (await screen.boundingBox())!;
   expect(line.width).toBeGreaterThan(100);
   expect(line.height).toBeLessThan(5);
@@ -407,40 +403,37 @@ test('CRT boots as a point then a line, collapses, and reboots after rapid toggl
   await expect.poll(async () => (await screen.boundingBox())!.height).toBeGreaterThan(200);
 });
 
-test('CRT presets, search and article previews leave the page channel and scroll position unchanged', async ({ page }) => {
+test('TERM archive and LIVE work independently of page navigation', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/api/moments', (route) => route.fulfill({
-    json: {
-      moments: [
-        { id: 'memos/2', createdAt: '2026-12-19T08:00:00Z', text: '傍晚的光留在屏幕里。' },
-        { id: 'memos/1', createdAt: '2026-12-18T08:00:00Z', text: '先记在这里。' },
-      ],
-    },
-  }));
+  await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
   await page.goto('/');
-  const threads = page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('button', { name: 'Threads' });
-  await threads.click();
+  const nav = page.getByRole('navigation', { name: 'Channels', exact: true });
+  await expect(nav.getByRole('button', { name: /^(Now|Threads|LIVE)$/ })).toHaveCount(0);
+  const blog = nav.getByRole('button', { name: 'Blog' });
+  await blog.click();
   const records = page.locator('#records');
-  await expect(records.getByRole('heading')).toHaveText('Threads');
+  await expect(records.getByRole('heading')).toHaveText('Blog');
   await page.evaluate(() => window.scrollTo(0, 0));
   const previous = await records.innerHTML();
   const screen = page.locator('#screen');
   const presets = page.getByRole('group', { name: 'Channel presets' });
+  await expect(presets.getByRole('button')).toHaveText(['01TERM', '02LIVE']);
+  const term = presets.getByRole('button', { name: '01 TERM' });
+  const live = presets.getByRole('button', { name: '02 LIVE' });
+  const now = screen.getByRole('region', { name: 'Now' });
+  await expect(term).toHaveAttribute('aria-pressed', 'true');
+  await expect(screen).toContainText('K–01 / STANDBY');
+  await expect(screen.locator('input')).toHaveCount(0);
+  await expect(now).toHaveCount(0);
+
+  const archive = screen.getByRole('button', { name: 'Open archive' });
+  await archive.press('Enter');
+  await expect(screen.getByRole('region', { name: 'Archive' })).toBeFocused();
+  const topic = page.getByRole('button', { name: /^Topic:/ });
+  await topic.press('ArrowRight');
   const results = screen.locator('#term-results');
-  await presets.getByRole('button', { name: '01 Moments' }).click();
-  await expect(results).toContainText('傍晚的光留在屏幕里');
-  await presets.getByRole('button', { name: '03 Essays' }).click();
-  await expect(screen).toContainText('CH 03 · ESSAYS');
-  await expect(results.getByRole('button')).toHaveText(['从 Cusdis 到 Remark42：博客评论系统迁移记']);
-  await presets.getByRole('button', { name: '02 Weekly' }).click();
-  await expect(results.getByRole('button')).toHaveCount(2);
-  const prompt = page.getByRole('searchbox');
-  await prompt.fill('  vIbE  ');
-  await expect(screen).toContainText('1 match · Moments excluded');
-  await prompt.press('Enter');
-  await expect(prompt).toBeFocused();
+  await expect(results.getByRole('button')).toHaveCount(5);
   const result = results.getByRole('button', { name: /周报 #10/ });
   await result.click();
   await expect(screen.locator('article')).toContainText('哪些家务值得交给自动化');
@@ -448,21 +441,29 @@ test('CRT presets, search and article previews leave the page channel and scroll
   await expect(back).toBeFocused();
   await back.click();
   await expect(result).toBeFocused();
-  await expect(prompt).toHaveValue('  vIbE  ');
-  await presets.getByRole('button', { name: '00 Home' }).click();
-  await prompt.fill('想把傍晚的光留在屏幕里');
-  await expect(results).toContainText('No matches.');
+  await live.click();
+  await expect(live).toHaveAttribute('aria-pressed', 'true');
+  await expect(screen).toContainText('CH 02 · LIVE');
+  await expect(now).toContainText('No updates yet.');
+  await expect(results).toHaveCount(0);
+  await expect(topic).toBeDisabled();
+  await term.click();
+  await expect(now).toHaveCount(0);
+  await expect(topic).toHaveAccessibleName('Topic: Blog');
+  await expect(results.getByRole('button')).toHaveCount(5);
+  await screen.getByRole('button', { name: 'Exit archive' }).click();
+  await expect(archive).toBeFocused();
+  await live.click();
+  const power = page.getByRole('button', { name: 'CRT power' });
+  await power.click();
+  await power.click();
+  await expect(term).toHaveAttribute('aria-pressed', 'true');
+  await expect(now).toHaveCount(0);
+  await expect(archive).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
   expect(await records.innerHTML()).toBe(previous);
-  await expect(threads).toHaveAttribute('aria-current', 'page');
+  await expect(blog).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  await presets.getByRole('button', { name: '02 Weekly' }).focus();
-  const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
-  await page.keyboard.press('/');
-  await expect(palette).toBeVisible();
-  await expect(palette.getByRole('combobox', { name: 'Search' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(palette).toHaveCount(0);
-  await expect(prompt).toHaveValue('想把傍晚的光留在屏幕里');
 });
 
 test('Ctrl+K opens one global search over channels and posts without touching the CRT', async ({ page }) => {
@@ -483,11 +484,14 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette).toBeVisible();
   await expect(field).toBeFocused();
   await expect(palette.locator('li')).toHaveCount(10);
-  await expect(palette).toContainText('10 records');
+  await expect(palette).toContainText('6 records');
 
-  // Channels and posts share one list; Moments stays out, as in the archive search
-  await field.fill('moments');
-  await expect(palette.locator('li')).toHaveText(['Moments生活记录']);
+  await field.fill('零散笔记');
+  await expect(palette.locator('li')).toHaveText(['Memos零散笔记']);
+  for (const query of ['Now', '近况', 'Threads', 'LIVE']) {
+    await field.fill(query);
+    await expect(palette).toContainText('No matches.');
+  }
   await field.fill('missing');
   await expect(palette.locator('li:not([aria-disabled])')).toHaveCount(0);
   await expect(palette).toContainText('No matches.');
@@ -502,18 +506,18 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   expect(await screen.innerHTML()).toBe(previousScreen);
 
   // Enter on a channel switches the page channel; the archive dialog is gone with it.
-  // Now also matches its post, which the arrow keys can pick instead.
+  // The parent channel name finds its posts even when the result shows a sub-label.
   await page.keyboard.press('Meta+k');
-  await field.fill('Now');
-  await expect(palette.locator('li')).toHaveCount(2);
-  await expect(palette.locator('li.on')).toContainText('Now');
+  await field.fill('Blog');
+  await expect(palette.locator('li')).toHaveCount(6);
+  await expect(palette.locator('li.on')).toContainText('Blog');
   await page.keyboard.press('ArrowDown');
-  await expect(palette.locator('li.on')).toContainText('近况怎么写？');
+  await expect(palette.locator('li.on')).toContainText('从 Cusdis 到 Remark42');
   await page.keyboard.press('ArrowUp');
-  await expect(palette.locator('li.on')).toContainText('Now');
+  await expect(palette.locator('li.on')).toContainText('Blog');
   await field.press('Enter');
   await expect(palette).toHaveCount(0);
-  await expect(records.getByRole('heading')).toHaveText('Now');
+  await expect(records.getByRole('heading')).toHaveText('Blog');
 
   // Enter on a post opens it in the page band
   await page.keyboard.press('Control+k');
@@ -522,7 +526,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette).toHaveCount(0);
   await expect(records.locator('article h2')).toHaveText('嵌入式系统的可预测性');
 
-  // The open button, backdrop click and Tab trap; the CRT prompt keeps its own text
+  // The open button, backdrop click and Tab trap
   const openButton = page.getByRole('button', { name: 'Search channels and posts' });
   await openButton.click();
   await expect(palette).toBeVisible();
@@ -535,11 +539,13 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(openButton).toBeFocused();
 
   // Slash opens it from the page, but is just a character while typing in a field
-  const prompt = screen.getByRole('searchbox');
-  await prompt.focus();
-  await prompt.press('/');
+  await screen.getByRole('button', { name: 'Open archive' }).focus();
+  await page.keyboard.press('/');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('/');
+  await expect(field).toHaveValue('/');
+  await page.keyboard.press('Escape');
   await expect(palette).toHaveCount(0);
-  await expect(prompt).toHaveValue('/');
 });
 
 test('global search keeps focus inside the modal after clicking its shortcut hints', async ({ page }) => {
@@ -627,9 +633,10 @@ test.describe('global search on a landscape phone', () => {
 });
 
 test('CRT results scroll with the wheel without showing a scrollbar', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 1000 });
+  await page.setViewportSize({ width: 320, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Open archive' }).click();
   const results = page.locator('#term-results');
   await expect(results).toHaveCSS('scrollbar-width', 'none');
   const last = results.getByRole('button').last();
@@ -655,7 +662,8 @@ test('channel headings match navigation and keep the year controls in Footprints
   const records = page.locator('#records');
   await expect(records.locator('.channel-heading')).toHaveCount(0);
   const channels = page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('button');
-  for (let channel = 1; channel <= 9; channel++) {
+  // Photos, Media, Bookmarks and Lab are pages of their own, covered by tests/channel-pages.spec.ts
+  for (const channel of [1, 2, 7]) {
     const button = channels.nth(channel);
     const name = await button.innerText();
     await button.click();
@@ -664,10 +672,10 @@ test('channel headings match navigation and keep the year controls in Footprints
     await expect(heading.locator('.number')).toHaveText(`0${channel}`);
     await expect(heading.locator('.scale')).toBeVisible();
     await expect(heading.locator('.count')).toHaveText(
-      name === 'Footprints' ? '166 places' : name === 'Moments' ? '1 moment' : 'PREVIEW',
+      name === 'Footprints' ? '166 places' : name === 'Memos' ? '1 memo' : 'PREVIEW',
     );
     await expect(records.getByRole('group', { name: 'Visit year' })).toHaveCount(name === 'Footprints' ? 1 : 0);
-    const content = name === 'Footprints' ? '.atlas' : name === 'Moments' ? '.timeline' : '.entry';
+    const content = name === 'Footprints' ? '.atlas' : name === 'Memos' ? '.timeline' : '.entry';
     await expect(records.locator(content).first()).toBeVisible();
     expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
@@ -715,7 +723,7 @@ test('exposes direct touch navigation without horizontal overflow', async ({ pag
   }));
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Channel shortcuts' })
-    .getByRole('button', { name: 'Moments' }).click();
+    .getByRole('button', { name: 'Memos' }).click();
   await expect(page.locator('#records')).toBeFocused();
   await expect(page.locator('#records .timeline')).toHaveCount(3);
 });

@@ -4,17 +4,17 @@
 
 ## 目的与浏览体验
 
-Kohsruhe 是个人记录站，也是自己的数字分身：留下日常片段、未成形的想法和 AI 小项目，让访客先看到最近的生活记录与文章。
+Kohsruhe 是个人记录站，也是自己的数字分身：留下零散笔记、成体系的文章和 AI 小项目。访客在首页先看到最近的笔记与文章，也可以主动切到 CRT 的 LIVE 频道看近况。
 
-- **视觉与首页：** 首页布局与视觉风格尽量对齐 pseudoyuOS，界面使用英文，内容保留原文，不强制翻译。不沿用《疑犯追踪》（POI）的监控叙事，也不默认复制源码或素材。保留黑色状态栏、米色窗口、纸白正文、黄色焦点、地图经纬网与昼夜切换。首页保留 CRT、实体旋钮和状态面板；移动端提供直接导航，不必用旋钮找内容。
+- **视觉与首页：** 首页布局与视觉风格尽量对齐 pseudoyuOS，界面使用英文，内容保留原文，不强制翻译。不沿用《疑犯追踪》（POI）的监控叙事，也不默认复制源码或素材。保留黑色状态栏、米色窗口、纸白正文、黄色焦点、地图经纬网与昼夜切换。首页保留 CRT 和实体旋钮；移动端提供直接导航，不必用旋钮找内容。
 - **TRACE：** 首页地图用 `TRACE` 取代 `Channel Map`，按居住先后展示城市级足迹：Shexian (Anhui) → Guangzhou → Dalian → Karlsruhe → Shanghai。每处均居住过一年以上，不推断具体起止年份。
-- **内容区块：** Moments（瞬间）、Weekly（周报）、Essays（文章）、Notes（笔记）、Bookmarks（书签）、Lab（实验室）、Footprints（足迹）、Now（此刻）、Threads（轨迹）。首版只区分公开和仅自己可见，朋友权限留待后续。
-- **CRT 与状态面板：** CRT 提供频道导航和静态公开内容搜索；Moments 走时间线，不进全文搜索，AI 问答后续再做。状态面板以手动维护为主，只显示有真实数据的字段：城市级时间与手动填写的「最近在读／做／想」可先上；天气、设备在线概况和 AI agent 数量接入真实来源后才显示。无数据就隐藏，不造实时值、不留空卡位，也不展示精确位置、设备标识或 agent 工作内容。
+- **内容区块：** Blog（含 Weekly、Essays、Notes）、Memos（零散笔记）、Photos（照片）、Media（影音）、Bookmarks（收藏）、Lab（实验室）、Footprints（足迹）。取消 Threads；Now 不设独立栏目。首版只区分公开和仅自己可见，朋友权限留待后续。
+- **CRT：** 只设 TERM 和 LIVE 两个屏内频道。TERM 默认待机，保留 YEAR / TOPIC 筛选用于浏览档案；找文章用站点全局搜索，不在 CRT 放常驻搜索框。LIVE 只显示手动维护的公开近况（最近在读／做／想），不模拟实时状态。其他频道和 AI 问答待定。见 [DR-007](../decisions/kohsruhe-decision-records.md#dr-007--now-只在-crt-的-live-频道展示)。
 
 ## 内容来源与部署
 
-- **静态内容：** 用 Markdown + Git 管理，Vue 3 + Vite SSG 生成静态页面，部署到 Cloudflare Workers + Static Assets，从 Workers Free 起步。静态文章不依赖 Moments API。
-- **Moments：** 手机继续用 Memos 速记，用户手动给选中的公开记录加发布标签。生产 Worker 每天同步符合发布条件的公开快照到 Workers KV，访客只读取快照；同步失败时可短期保留上一份快照。首版不用 D1，发布规则、时效与撤回边界见 [ADR-002](../decisions/kohsruhe-decision-records.md)。
+- **静态内容：** 用 Markdown + Git 管理，Vue 3 + Vite SSG 生成静态页面，部署到 Cloudflare Workers + Static Assets，从 Workers Free 起步。静态文章不依赖 `/api/moments`。
+- **Memos：** 手机继续用 Memos 记录零散笔记，用户手动给选中的公开记录加发布标签。网站按时间线展示，不索引正文。生产 Worker 每天同步符合发布条件的公开快照到 Workers KV，访客只读取快照；同步失败时可短期保留上一份快照。首版不用 D1，发布规则、时效与撤回边界见 [ADR-002](../decisions/kohsruhe-decision-records.md)。
 
 ## 首版展示与预览
 

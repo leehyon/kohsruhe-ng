@@ -2,7 +2,7 @@
 // Adapted from pseudoyuOS MachineLayer.vue and machine.css. See public/pseudoyuOS-LICENSE.txt.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import { CHANNELS, formatNumber, POSTS } from './archive';
+import { CHANNELS, formatNumber, postLabel, POSTS } from './archive';
 import type { ArchivePost } from './archive';
 
 const emit = defineEmits<{
@@ -29,11 +29,10 @@ const channels: ChannelItem[] = CHANNELS.map(({ name, alias }, index) => ({
   kind: 'channel', t: name, d: alias, index,
 }));
 const records: PostItem[] = POSTS.map((post): PostItem => {
-  const channel = CHANNELS[post.channel];
   return {
     kind: 'post',
     t: post.title,
-    d: [channel.name, post.year].filter((part) => part !== undefined).join(' · '),
+    d: [postLabel(post), post.year].filter((part) => part !== undefined).join(' · '),
     no: formatNumber(post.id),
     post,
   };
@@ -52,8 +51,10 @@ const items = computed<Item[]>(() => {
   const has = (text: string) => text.toLowerCase().includes(term);
   const channelHits = channels.filter((item) =>
     [item.t, item.d, formatNumber(item.index)].some(has));
-  const postHits = records.filter((item) =>
-    [item.t, item.d, item.no, item.post.excerpt, CHANNELS[item.post.channel].alias].some(has));
+  const postHits = records.filter((item) => {
+    const { name, alias } = CHANNELS[item.post.channel];
+    return [item.t, item.d, item.no, item.post.excerpt, name, alias].some(has);
+  });
   return [...channelHits, ...postHits].slice(0, 9);
 });
 

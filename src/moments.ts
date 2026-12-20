@@ -1,4 +1,4 @@
-// Reads the published moments for the Moments channel from our own same-origin endpoint
+// Reads the published memos for the Memos channel from our own same-origin endpoint
 // (/api/moments, answered by the Cloudflare Worker in production and by the vite dev/preview
 // middleware locally). The endpoint already applies the ADR-002 rules, so the browser only
 // validates the shape and never talks to Memos or sees the token.
@@ -14,9 +14,9 @@ export interface Moment {
 // 'idle' is the prerendered state: nothing is fetched until the page has hydrated.
 export type MomentsState = 'idle' | 'loading' | 'ready' | 'error';
 
-export const MOMENTS_LOADING = 'Loading moments…';
-export const MOMENTS_EMPTY = 'No moments yet.';
-export const MOMENTS_UNAVAILABLE = 'Moments unavailable.';
+export const MOMENTS_LOADING = 'Loading memos…';
+export const MOMENTS_EMPTY = 'No memos yet.';
+export const MOMENTS_UNAVAILABLE = 'Memos unavailable.';
 
 const moments = ref<Moment[]>([]);
 const state = ref<MomentsState>('idle');
@@ -48,7 +48,7 @@ async function load() {
 }
 
 // Fetches once per page load, after mount so the prerendered HTML stays free of network state;
-// the page, the CRT screen and the timeline all read the same result.
+// the homepage preview and the Memos timeline read the same result.
 export function useMoments() {
   if (!started) {
     started = true;
@@ -57,7 +57,7 @@ export function useMoments() {
   return { moments, state };
 }
 
-/** One line describing why there is nothing to show, or undefined when there are moments. */
+/** One line describing why there is nothing to show, or undefined when there are memos. */
 export function momentsNotice(momentsState: MomentsState, count: number) {
   // 'idle' is the prerendered state: show nothing rather than a message that only JS would clear.
   if (momentsState === 'idle')
