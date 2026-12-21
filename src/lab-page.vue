@@ -93,7 +93,7 @@ const numbers = computed(() => [
   background: var(--well);
   border: 1px solid var(--rule);
   box-shadow: inset 1px 1px var(--line);
-  font: 13.5px/20px system-ui, "Microsoft YaHei", sans-serif;
+  font: 13.5px/20px var(--text-font);
 }
 .tr {
   display: grid;
@@ -111,7 +111,7 @@ const numbers = computed(() => [
 }
 .tr.head {
   min-height: 24px;
-  font: 600 12px/16px system-ui, "Microsoft YaHei", sans-serif;
+  font: 600 12px/16px var(--text-font);
   color: var(--muted);
   background: var(--paper);
   border-bottom: 1px solid var(--rule);

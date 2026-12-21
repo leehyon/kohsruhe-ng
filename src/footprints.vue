@@ -375,7 +375,7 @@ button:hover, button:focus-visible {
 }
 h3 {
   margin: 0 14px;
-  font: 600 17px/1.4 system-ui;
+  font: 600 17px/1.4 var(--text-font);
 }
 .visit header button {
   font-size: 21px;
@@ -392,6 +392,6 @@ time {
   margin-right: 12px;
 }
 span {
-  font: 15px/1.6 system-ui;
+  font: 15px/1.6 var(--text-font);
 }
 </style>

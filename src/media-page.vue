@@ -74,7 +74,7 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 13px/18px system-ui, "Microsoft YaHei", sans-serif;
+  font: 13px/18px var(--text-font);
   color: var(--case-ink);
   white-space: nowrap;
   text-decoration: none;
@@ -114,7 +114,7 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
   background: var(--well);
   border: 1px solid var(--rule);
   box-shadow: inset 1px 1px var(--line);
-  font: 13.5px/20px system-ui, "Microsoft YaHei", sans-serif;
+  font: 13.5px/20px var(--text-font);
 }
 .tr {
   display: grid;
@@ -130,7 +130,7 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
 }
 .tr.head {
   min-height: 24px;
-  font: 600 12px/16px system-ui, "Microsoft YaHei", sans-serif;
+  font: 600 12px/16px var(--text-font);
   color: var(--muted);
   background: var(--paper);
   border-bottom: 1px solid var(--rule);

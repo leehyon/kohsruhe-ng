@@ -1,6 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { BOOKMARKS } from '../src/bookmarks';
 
+test('loads the local IBM Plex Sans and Mono fonts', async ({ page }) => {
+  await page.goto('/');
+  const fonts = await page.evaluate(async () => {
+    const sans = await document.fonts.load('400 16px "IBM Plex Sans"', 'The quick brown fox');
+    const mono = await document.fonts.load('400 16px "IBM Plex Mono"', 'The quick brown fox');
+    return {
+      family: getComputedStyle(document.body).fontFamily,
+      sans: sans.some(face => face.status === 'loaded'),
+      mono: mono.some(face => face.status === 'loaded'),
+    };
+  });
+  expect(fonts.family).toContain('"IBM Plex Sans"');
+  expect(fonts.sans).toBe(true);
+  expect(fonts.mono).toBe(true);
+});
+
 test('prerenders the homepage and five-city TRACE without JavaScript', async ({ browser }) => {
   const page = await browser.newPage({
     javaScriptEnabled: false,

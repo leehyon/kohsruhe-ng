@@ -2,6 +2,12 @@ import { ViteSSG } from 'vite-ssg';
 import { h, type Component } from 'vue';
 import { START_LOCATION } from 'vue-router';
 
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
 import { BLOG_POSTS, TAGS, type ArchivePost } from './archive';
 import { tagPath } from './post';
 import BlogPage from './blog-page.vue';

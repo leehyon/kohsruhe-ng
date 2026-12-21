@@ -19,7 +19,6 @@ const channel = computed(() => route.meta.channel === 'home' && route.hash === A
 const section = computed(() => channels[channel.value]?.name ?? 'Not found');
 const sections = computed(() => {
   if (route.meta.channel === 'home') return '.hero, #records .band, #whoami';
-  if (route.meta.post) return '.prose h2';
   return channel.value === 'photos' ? '.prints figure, .album-card' : '.band';
 });
 const descriptions: Record<ChannelId, string> = {
@@ -57,7 +56,7 @@ onUnmounted(() => window.clearInterval(timer));
   <div class="site" :class="{ night }">
     <MapSurround />
     <FollowFrame />
-    <ScrollRuler :sections="sections" />
+    <ScrollRuler v-if="!route.meta.post" :sections="sections" />
     <SearchPalette ref="palette" />
     <header class="status">
       <RouterLink class="logo" :to="channels.home.path" aria-label="Kohsruhe home" data-lock="Home">KOHSRUHE</RouterLink>

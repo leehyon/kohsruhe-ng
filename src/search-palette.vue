@@ -335,7 +335,7 @@ li {
   padding: 0 12px;
   white-space: nowrap;
   cursor: pointer;
-  font: 400 13px/20px system-ui, "Microsoft YaHei", sans-serif;
+  font: 400 13px/20px var(--text-font);
 }
 li .t {
   flex: 1;

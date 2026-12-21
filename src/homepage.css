@@ -28,7 +28,9 @@ html::-webkit-scrollbar {
   --map: #d2cfc6;
   --roads: #8a8579;
   --water: #bdbcb6;
-  --mono: Consolas, ui-monospace, monospace;
+  --cjk-font: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei";
+  --text-font: "IBM Plex Sans", system-ui, var(--cjk-font), sans-serif;
+  --mono: "IBM Plex Mono", Consolas, ui-monospace, monospace;
 }
 .night {
   --paper: #141414;
@@ -53,9 +55,7 @@ body {
   background: var(--map);
   color: var(--ink);
   font:
-    16px/1.7 system-ui,
-    "Microsoft YaHei",
-    sans-serif;
+    16px/1.7 var(--text-font);
 }
 .site {
   display: flow-root;

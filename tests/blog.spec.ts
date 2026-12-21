@@ -51,6 +51,26 @@ test('only the configured HTTPS image origin and flat local paths are allowed', 
   }
 });
 
+test('Markdown keeps inline code and unsupported fences as plain text', ({}, info) => {
+  const root = info.outputPath('content');
+  fixture(root)('code.md', 'code', 'public', '2026-01-01', [
+    'Run `npm run dev`.',
+    '',
+    '```',
+    '<span>literal HTML</span>',
+    '```',
+    '',
+    '```not-a-real-language',
+    '<span>still literal HTML</span>',
+    '```',
+  ].join('\n'));
+  const html = readBlog(root).bodies.get('code')?.html;
+  expect(html).toContain('<p>Run <code>npm run dev</code>.</p>');
+  expect(html).toContain('<span class="code-language">Text</span>');
+  expect(html).toContain('<pre><code>&lt;span&gt;literal HTML&lt;/span&gt;\n</code></pre>');
+  expect(html).toContain('<pre><code class="language-not-a-real-language">&lt;span&gt;still literal HTML&lt;/span&gt;\n</code></pre>');
+});
+
 test('only public metadata, lazy bodies and referenced images reach Vite output', async ({}, info) => {
   const root = info.outputPath('content');
   const post = fixture(root);
@@ -106,6 +126,62 @@ test('body search opens a readable post with mobile anchors and static tag archi
   await expect(page).toHaveTitle('#llm · Blog · Kohsruhe');
   await page.reload();
   await expect(page.locator('.entry')).toHaveCount(2);
+});
+
+test('article keeps TREE beneath the title with working progress on mobile and desktop', async ({ page }) => {
+  for (const width of [390, 1000, 1100, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/blog/llm-first-principles');
+    const toc = page.getByRole('navigation', { name: 'Table of contents' });
+    const meter = page.getByRole('progressbar', { name: 'Reading progress' });
+    const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+    const tree = (await toc.boundingBox())!;
+    const first = (await page.locator('.prose > p').first().boundingBox())!;
+    expect(tree.y).toBeGreaterThan(title.y + title.height);
+    if (width >= 1000) expect(first.width).toBeGreaterThanOrEqual(640);
+    if (width >= 1100) {
+      expect(tree.width).toBeLessThan(first.width / 3);
+      expect(tree.x).toBeGreaterThanOrEqual(first.x + first.width);
+      expect(Math.abs(tree.y - first.y)).toBeLessThanOrEqual(1);
+    } else {
+      expect(tree.y).toBeLessThan(first.y);
+    }
+    await expect(toc).toContainText('TREE');
+    await expect(page.locator('.prose h2').first()).toHaveCSS('border-bottom-width', '0px');
+    await expect(meter).toHaveAttribute('value', '0');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(meter).toHaveAttribute('value', '100');
+    await expect(meter).toBeInViewport();
+  }
+});
+
+test('fenced code scrolls locally on mobile and copies the complete snippet', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/blog/cusdis-to-remark42');
+  const panel = page.locator('.code-panel').filter({ has: page.getByLabel('yaml code', { exact: true }) });
+  const scroll = panel.getByRole('group', { name: 'yaml code' });
+  expect(await scroll.evaluate(node => node.scrollWidth)).toBeGreaterThan(await scroll.evaluate(node => node.clientWidth));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  const snippet = await scroll.locator('code').textContent();
+  await panel.getByRole('button', { name: 'Copy code' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(snippet);
+});
+
+test('syntax highlighting is present without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await page.goto('/blog/cusdis-to-remark42');
+    const code = page.getByRole('group', { name: 'html code' });
+    await expect(code.locator('pre > code')).toContainText('<div class="comments">');
+    await expect(code.locator('.hljs-name').first()).toHaveText('div');
+    await expect(code.locator('.hljs-string').first()).toHaveText('"comments"');
+    await expect(page.getByRole('button', { name: 'Copy code' })).toHaveCount(0);
+  } finally {
+    await page.close();
+  }
 });
 
 test('bookmark search targets the matching static entry', async ({ page }) => {

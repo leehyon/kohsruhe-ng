@@ -164,7 +164,7 @@ onUnmounted(() => {
 <style scoped>
 .activity-heading {
   margin: 8px 0 0;
-  font: 600 40px/44px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  font: 600 40px/44px var(--text-font);
   letter-spacing: -0.01em;
   text-wrap: balance;
   container-type: inline-size;

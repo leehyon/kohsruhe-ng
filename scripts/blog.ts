@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import hljs from 'highlight.js';
 import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import type { Plugin } from 'vite';
@@ -9,6 +10,20 @@ import { channels } from '../src/site';
 
 function text(value: unknown): value is string {
   return typeof value === 'string' && !!value.trim() && value === value.trim();
+}
+
+function decorateCode(md: MarkdownIt) {
+  for (const rule of ['fence', 'code_block'] as const) {
+    const render = md.renderer.rules[rule]!;
+    md.renderer.rules[rule] = (tokens, index, options, env, renderer) => {
+      const language = md.utils.unescapeAll(tokens[index].info).trim().split(/\s+/, 1)[0];
+      const label = !language || language === 'text' ? 'Text' : md.utils.escapeHtml(language);
+      return `<div class="code-panel">
+<div class="code-toolbar"><span>Code</span><span class="code-language">${label}</span><span class="code-status" role="status"></span><button class="code-copy" type="button" aria-label="Copy code">Copy</button></div>
+<div class="code-scroll" role="group" aria-label="${label} code" tabindex="0">${render(tokens, index, options, env, renderer)}</div>
+</div>\n`;
+    };
+  }
 }
 
 export function readBlog(root: string) {
@@ -44,7 +59,14 @@ export function readBlog(root: string) {
     if (!kinds.includes(kind)) throw new Error(`${file}: invalid kind`);
     if (!Array.isArray(tags) || !tags.every(text)) throw new Error(`${file}: invalid tags`);
 
-    const md = new MarkdownIt().use(footnote);
+    const md = new MarkdownIt({
+      highlight(code, language) {
+        return language && hljs.getLanguage(language)
+          ? hljs.highlight(code, { language, ignoreIllegals: true }).value
+          : '';
+      },
+    }).use(footnote);
+    decorateCode(md);
     const image = md.renderer.rules.image!;
     md.renderer.rules.image = (tokens, index, options, env, renderer) => {
       const token = tokens[index];
