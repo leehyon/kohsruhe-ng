@@ -115,7 +115,7 @@ onUnmounted(() => {
 <template>
   <h1 class="activity-heading">
     <span class="activity-intro">
-      Leehyon, in<br>
+      Leehyon, in<br class="activity-break">{{ ' ' }}
       <span class="location" data-lock="Location">Putuo, Shanghai</span>, is
     </span>
     <button
@@ -261,6 +261,14 @@ s.struck::after {
 }
 .activity-pair:hover .noise {
   color: #0a0a0a;
+}
+@media (max-width: 920px) {
+  .activity-heading {
+    text-wrap: wrap;
+  }
+  .activity-break {
+    display: none;
+  }
 }
 @media (max-width: 720px) {
   .activity-heading {

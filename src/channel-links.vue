@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { navigation, type ChannelId } from './site';
 
-defineProps<{ current: ChannelId; desktop?: boolean }>();
-const desktopItems = navigation.filter(item => item.id !== 'home');
+defineProps<{ current: ChannelId }>();
+const items = navigation.filter(item => item.id !== 'home');
 </script>
 
 <template>
   <RouterLink
-    v-for="item in desktop ? desktopItems : navigation" :key="item.id" :to="item.path" custom
+    v-for="item in items" :key="item.id" :to="item.path" custom
     v-slot="{ href, navigate }"
   >
     <a

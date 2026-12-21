@@ -1,6 +1,34 @@
 import { expect, test } from '@playwright/test';
 import { BOOKMARKS } from '../src/bookmarks';
 
+test('the 40px masthead fits larger desktop labels without overflowing', async ({ page }) => {
+  for (const width of [1280, 1101, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const header = (await page.locator('.status').boundingBox())!;
+    const logo = page.getByRole('link', { name: 'Kohsruhe home' });
+    const brand = (await logo.boundingBox())!;
+    expect(header.height).toBe(40);
+    if (width > 1100) {
+      await expect(logo).toHaveCSS('font-size', '14px');
+      await expect(page.locator('#desktop').getByRole('link', { name: 'Blog' })).toHaveCSS('font-size', '16px');
+    }
+    expect(Math.abs(brand.y + brand.height / 2 - (header.y + header.height / 2))).toBeLessThanOrEqual(1);
+    const inset = await logo.evaluate(node => {
+      const text = document.createRange();
+      text.selectNodeContents(node);
+      const bounds = text.getBoundingClientRect();
+      const link = node.getBoundingClientRect();
+      const icon = Number.parseFloat(getComputedStyle(node, '::before').width);
+      const gap = Number.parseFloat(getComputedStyle(node).columnGap);
+      return { left: bounds.left - icon - gap - link.left, right: link.right - bounds.right };
+    });
+    expect(inset.right).toBeGreaterThan(0);
+    expect(Math.abs(inset.left - inset.right)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test('loads the local IBM Plex Sans and Mono fonts', async ({ page }) => {
   await page.goto('/');
   const fonts = await page.evaluate(async () => {
@@ -41,6 +69,10 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
     await expect(page.locator('.map-label')).toContainText('LAST STOP SHA');
     await expect(page.locator('#recent .entry')).toHaveCount(5);
     await expect(page.getByText('Clock shows your local time')).toBeVisible();
+    await page.setViewportSize({ width: 1050, height: 900 });
+    await page.locator('summary[aria-label="More channels"]').press('Enter');
+    await expect(page.getByRole('navigation', { name: 'More channels' }).getByRole('link'))
+      .toHaveText(['About']);
   } finally {
     await page.close();
   }
@@ -109,10 +141,29 @@ test('the TRACE frame ends on the CRT bottom edge above 920px', async ({ page })
     expect(edges.scrollWidth, `${width}px`).toBe(width);
     expect(edges.trace, `${width}px`).toBeCloseTo(edges.crt, 0);
   }
-  // Under 921px the stack is one column, so the trace keeps its own height instead of chasing the CRT
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  expect(await page.locator('#trace').evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(200);
+});
+
+test('the stacked intro uses the full row and TRACE matches the CRT width', async ({ page }) => {
+  for (const width of [320, 390, 620, 768, 920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const crt = (await page.locator('.hero .machine').boundingBox())!;
+    const trace = (await page.locator('#trace').boundingBox())!;
+    const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+    expect(heading.width, `${width}px: intro width`).toBeCloseTo(crt.width, 0);
+    expect.soft(trace.width, `${width}px: TRACE width`).toBeCloseTo(crt.width, 0);
+    expect(trace.x, `${width}px: TRACE left edge`).toBeCloseTo(crt.x, 0);
+    expect(trace.height).toBeGreaterThan(200);
+    if (width >= 620) {
+      const lines = await page.locator('.activity-intro').evaluate((intro) => {
+        const range = document.createRange();
+        range.selectNodeContents(intro);
+        return new Set(Array.from(range.getClientRects(), ({ top }) => top)).size;
+      });
+      expect.soft(lines, `${width}px: intro fits on one line`).toBe(1);
+    }
+  }
 });
 
 test('locks, strikes and decodes the latest activity even after rapid clicks', async ({ page }) => {
@@ -1017,7 +1068,9 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await page.goto('/');
   const about = page.getByRole('region', { name: 'About' });
   const title = about.getByRole('heading', { name: 'About', exact: true });
-  const link = page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('link', { name: 'About' });
+  const more = page.locator('summary[aria-label="More channels"]');
+  await more.click();
+  const link = page.getByRole('navigation', { name: 'More channels' }).getByRole('link', { name: 'About' });
   const heading = about.locator('.channel-heading');
   await expect(title).toBeAttached();
   await expect(title).not.toBeInViewport();
@@ -1026,7 +1079,7 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await expect(page).toHaveURL(/\/#whoami$/);
   await expect(about).toBeFocused();
   await expect(title).toBeInViewport();
-  await expect(link).toHaveAttribute('aria-current', 'location');
+  await expect(page.locator('.more-channels a[aria-current="location"]')).toHaveText('About');
   await expect(heading.locator('.number')).toHaveText('07');
   await expect(heading.locator('.scale')).toBeVisible();
   await expect(about.getByRole('heading', { name: 'Footprints' })).toBeVisible();
@@ -1035,6 +1088,7 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(title).not.toBeInViewport();
+  await more.click();
   await link.press('Enter');
   await expect(title).toBeInViewport();
   await page.goBack();
@@ -1048,16 +1102,23 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await expect(page.locator('#recent .entry')).toHaveCount(5);
 });
 
-test('exposes direct touch navigation without horizontal overflow', async ({ page }) => {
-  for (const width of [320, 390, 768, 1024, 1366]) {
+test('keeps channel navigation in the top bar and progressively moves links into More', async ({ page }) => {
+  const channels = ['Blog', 'Memos', 'Photos', 'Media', 'Bookmarks', 'Lab', 'About'];
+  for (const [width, links] of [[320, 0], [480, 1], [700, 2], [768, 3], [900, 4], [975, 5], [1050, 6], [1051, 7]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const shortcuts = page.getByRole('navigation', { name: 'Channel shortcuts' });
-    if (width <= 1100) {
-      await expect(shortcuts).toBeVisible();
+    await expect(page.locator('header #desktop a:visible')).toHaveText(channels.slice(0, links));
+    const more = page.locator('summary[aria-label="More channels"]');
+    if (links < channels.length) {
+      await more.click();
+      await expect.soft(page.getByRole('navigation', { name: 'More channels' }).getByRole('link'))
+        .toHaveText(channels.slice(links), { timeout: 500 });
+      await more.click();
     } else {
-      await expect(shortcuts).toBeHidden();
+      await expect(more).toBeHidden();
     }
+    await expect(page.locator('.win > nav')).toHaveCount(0);
+    await expect(page.locator('.status')).toHaveCSS('height', '40px');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     if (width === 320) {
       await expect.poll(() => page.locator('#trace').evaluate((trace) => {
@@ -1090,7 +1151,11 @@ test('exposes direct touch navigation without horizontal overflow', async ({ pag
   }));
   await page.goto('/');
   await expect(page.locator('.timeline')).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Channel shortcuts' })
+  await page.locator('summary[aria-label="More channels"]').press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('navigation', { name: 'More channels' })).toBeHidden();
+  await page.locator('summary[aria-label="More channels"]').click();
+  await page.getByRole('navigation', { name: 'More channels' })
     .getByRole('link', { name: 'Memos' }).click();
   await expect(page).toHaveURL(/\/memos$/);
   await expect(page.locator('.timeline')).toHaveCount(3);

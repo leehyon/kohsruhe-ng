@@ -109,6 +109,8 @@ node scripts/memos-fetch.mjs
 ## 预览范围
 
 - 首页标题每 5.2 秒轮换一组文案，共用的词始终保留，每次改口都先划掉原词，再解码新词。点击或按 Enter 可换句；悬停、聚焦、移出视口或切到后台时暂停轮换，开启减少动态效果时只手动切换。动效改编自 pseudoyuOS 的 MachineHome（[MIT 许可](public/pseudoyuOS-LICENSE.txt)）。
+- 栏目导航留在 40px 顶栏；窗口变窄时从右往左逐步收起链接，`More` 只列出顶栏已收起的栏目。
+- 首页切换为单列时，简介使用整行宽度并自然换行，TRACE 与 CRT 等宽。
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
 - 首页在 hero 下方展示最新文章（Latest posts，前 5 篇）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和 Footprints；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。状态栏时间来自访客设备。
 - 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。打开时按需加载公开文章全文索引，在浏览器内匹配栏目名（含中文别名）、分类、标题、标签、摘要、正文及静态书签的标题、来源和摘要。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。

@@ -13,6 +13,12 @@ import { ABOUT_HASH, channels, night, type ChannelId } from './site';
 const clock = ref('');
 const palette = ref<InstanceType<typeof SearchPalette>>();
 const searchButton = ref<HTMLButtonElement>();
+const moreChannels = ref<HTMLDetailsElement>();
+function closeChannels(restoreFocus = false) {
+  if (!moreChannels.value?.open) return;
+  moreChannels.value.open = false;
+  if (restoreFocus) moreChannels.value.querySelector('summary')?.focus();
+}
 const route = useRoute();
 const channel = computed(() => route.meta.channel === 'home' && route.hash === ABOUT_HASH
   ? 'about' : route.meta.channel);
@@ -61,8 +67,14 @@ onUnmounted(() => window.clearInterval(timer));
     <header class="status">
       <RouterLink class="logo" :to="channels.home.path" aria-label="Kohsruhe home" data-lock="Home">KOHSRUHE</RouterLink>
       <nav id="desktop" aria-label="Channels">
-        <ChannelLinks :current="channel" desktop />
+        <ChannelLinks :current="channel" />
       </nav>
+      <details ref="moreChannels" class="more-channels" @keydown.esc.stop="closeChannels(true)">
+        <summary class="cell" aria-label="More channels">More</summary>
+        <nav aria-label="More channels" @click="closeChannels()">
+          <ChannelLinks :current="channel" />
+        </nav>
+      </details>
       <span class="preview cell push">PREVIEW</span>
       <button
         ref="searchButton" class="cell search" type="button" aria-label="Search channels and posts" aria-haspopup="dialog"
@@ -70,7 +82,7 @@ onUnmounted(() => window.clearInterval(timer));
       >
         <span class="hint" aria-hidden="true">CTRL K</span> &gt;#
       </button>
-      <span class="cell">LOCAL <time v-if="clock">{{ clock }}</time><span v-else>--:--:--</span></span>
+      <span class="cell"><span class="clock-label">LOCAL </span><time v-if="clock">{{ clock }}</time><span v-else>--:--:--</span></span>
       <button
         class="cell" type="button"
         :aria-label="night ? 'Switch to day mode' : 'Switch to night mode'"
@@ -80,9 +92,6 @@ onUnmounted(() => window.clearInterval(timer));
     </header>
     <div class="win">
       <div class="caption"><span>{{ section }}</span><span>PREVIEW</span></div>
-      <nav class="direct" aria-label="Channel shortcuts">
-        <ChannelLinks :current="channel" />
-      </nav>
       <RouterView v-if="route.matched.length" :key="channel === 'photos' ? route.path : undefined" />
       <main v-else><section class="band"><h2>Page not found</h2></section></main>
       <footer>

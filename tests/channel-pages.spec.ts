@@ -551,6 +551,6 @@ test.describe('channel pages', () => {
     await page.goto('/memos');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await expect(page.locator('.timeline')).toHaveCount(1);
-    await expect(page.getByRole('navigation', { name: 'Channel shortcuts' })).toBeVisible();
+    await expect(page.locator('header summary[aria-label="More channels"]')).toBeVisible();
   });
 });

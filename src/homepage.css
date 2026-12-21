@@ -31,6 +31,7 @@ html::-webkit-scrollbar {
   --cjk-font: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei";
   --text-font: "IBM Plex Sans", system-ui, var(--cjk-font), sans-serif;
   --mono: "IBM Plex Mono", Consolas, ui-monospace, monospace;
+  --status-height: 40px;
 }
 .night {
   --paper: #141414;
@@ -92,7 +93,7 @@ button:disabled {
   position: sticky;
   top: 0;
   z-index: 2;
-  min-height: 40px;
+  min-height: var(--status-height);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -114,23 +115,27 @@ footer {
 .logo {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding-inline: 2px;
   text-decoration: none;
   color: var(--yellow);
+  font-size: 14px;
   font-weight: bold;
   letter-spacing: 0.13em;
   white-space: nowrap;
-  min-height: 38px;
+  min-height: calc(var(--status-height) - 2px);
 }
 .logo::before {
   content: "▣";
-  margin-right: 7px;
 }
 #desktop {
   display: flex;
   align-self: stretch;
+  white-space: nowrap;
 }
 #desktop :is(button, a) {
-  font-size: 14px;
+  font-size: 16px;
   padding: 0 clamp(5px, 0.6vw, 10px);
 }
 #desktop :is(button, a):hover,
@@ -140,6 +145,73 @@ footer {
 #desktop :is(button, a)[aria-current] {
   color: #16150f;
   background: var(--yellow);
+}
+.more-channels {
+  display: none;
+  position: relative;
+}
+.more-channels summary {
+  list-style: none;
+  cursor: pointer;
+}
+.more-channels summary::-webkit-details-marker {
+  display: none;
+}
+.more-channels nav {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  min-width: 8rem;
+  max-height: calc(100dvh - var(--status-height));
+  overflow: auto;
+  background: #070707;
+  border: 1px solid #41403b;
+}
+.more-channels nav a {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.more-channels nav a:is(:hover, :focus-visible, [aria-current]) {
+  background: var(--yellow);
+  color: #16150f;
+}
+@media (max-width: 1050px) {
+  .more-channels { display: block; }
+  #desktop a:nth-child(n + 7) { display: none; }
+  .more-channels nav a:nth-child(n + 7) { display: flex; }
+}
+@media (max-width: 975px) {
+  #desktop a:nth-child(n + 6) { display: none; }
+  .more-channels nav a:nth-child(n + 6) { display: flex; }
+}
+@media (max-width: 900px) {
+  #desktop a:nth-child(n + 5) { display: none; }
+  .more-channels nav a:nth-child(n + 5) { display: flex; }
+}
+@media (max-width: 800px) {
+  #desktop a:nth-child(n + 4) { display: none; }
+  .more-channels nav a:nth-child(n + 4) { display: flex; }
+}
+@media (max-width: 715px) {
+  #desktop a:nth-child(n + 3) { display: none; }
+  .more-channels nav a:nth-child(n + 3) { display: flex; }
+}
+@media (max-width: 680px) {
+  .status .preview, .search .hint { display: none; }
+  .more-channels { margin-right: auto; }
+}
+@media (max-width: 620px) {
+  #desktop a:nth-child(n + 2) { display: none; }
+  .more-channels nav a:nth-child(n + 2) { display: flex; }
+}
+@media (max-width: 440px) {
+  #desktop { display: none; }
+  .more-channels nav a { display: flex; }
+  .clock-label { display: none; }
 }
 .push {
   margin-left: auto;
@@ -836,20 +908,11 @@ html:has(.crt-full[open]) {
   display: flex;
   gap: 4px;
 }
-#desktop a,
-.direct a {
+#desktop a {
   display: grid;
   place-items: center;
   color: inherit;
   text-decoration: none;
-}
-.direct :is(button, a) {
-  border: 1px solid var(--edge);
-  background: linear-gradient(var(--light), var(--shell));
-  box-shadow:
-    inset 1px 1px var(--light),
-    inset -1px -1px var(--rivet),
-    0 1px var(--rivet);
 }
 .controls .key {
   --cap-light: var(--light);
@@ -910,9 +973,6 @@ html:has(.crt-full[open]) {
 }
 .controls button:disabled {
   opacity: 0.65;
-}
-.direct {
-  display: none;
 }
 .band {
   padding: 31px 39px 35px;
@@ -1015,31 +1075,12 @@ footer {
 #records,
 #recent,
 #whoami {
-  scroll-margin-top: 44px;
+  scroll-margin-top: calc(var(--status-height) + 4px);
 }
 @media (max-width: 1100px) {
-  #desktop {
-    display: none;
-  }
   .hero {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 32px;
-  }
-  .direct {
-    display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 3px;
-    padding: 9px 12px 0;
-  }
-  .direct :is(button, a) {
-    min-width: 0;
-    min-height: 44px;
-    font: 12px var(--mono);
-    color: var(--case-ink);
-  }
-  .direct :is(button, a)[aria-current] {
-    background: var(--yellow);
-    color: #171611;
   }
 }
 /* Let the CRT set the row height and TRACE fill the remaining space. */
@@ -1064,7 +1105,6 @@ footer {
   }
   .chart {
     flex: none;
-    max-width: 480px;
     height: 255px;
   }
 }
@@ -1078,27 +1118,11 @@ footer {
     gap: 5px;
     padding: 0 8px;
   }
-  .status .logo {
-    margin-right: auto;
-  }
-  .preview {
-    display: none;
-  }
-  .search .hint {
-    display: none;
-  }
   .status button.cell {
     min-height: 34px;
   }
   .status .cell {
     padding-inline: 5px;
-  }
-  .direct {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    padding-inline: 12px;
-  }
-  .direct :is(button, a) {
-    font-size: clamp(10px, 2.7vw, 12px);
   }
   .hero {
     padding: 22px 13px 24px;
@@ -1177,9 +1201,6 @@ footer {
   .glass {
     height: 251px;
   }
-  /* The usual mono fallbacks (DejaVu Sans Mono, Menlo, SF Mono) run about 0.6em
-     per glyph and push the four cells past 320px. Step the bar down so the row
-     keeps inside the viewport whichever face resolves. */
   .status {
     gap: 3px;
     padding-inline: 5px;

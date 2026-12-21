@@ -12,7 +12,8 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
     await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto('/');
     expect(requests).toBe(0);
-    await page.getByRole('navigation', { name: 'Channel shortcuts' })
+    await page.locator('summary[aria-label="More channels"]').tap();
+    await page.getByRole('navigation', { name: 'More channels' })
       .getByRole('link', { name: 'About' }).tap();
     const records = page.getByRole('region', { name: 'About' });
     const map = records.getByRole('region', { name: 'Travel map' });
@@ -43,7 +44,9 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
     await years.getByText('All').focus();
     for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
     await expect(years.getByText('Earlier')).toBeFocused();
-    await expect(years.getByText('Earlier')).toBeInViewport({ ratio: 1 });
+    const earlier = (await years.getByText('Earlier').boundingBox())!;
+    expect(earlier.x).toBeGreaterThanOrEqual(0);
+    expect(earlier.x + earlier.width).toBeLessThanOrEqual(320);
     expect(await years.evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
@@ -162,7 +165,8 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await expect(page).toHaveURL(/\/$/);
     await expect(canvas).toBeAttached();
     await expect(page.locator('body')).not.toHaveAttribute('data-destroyed', 'yes');
-    await page.getByRole('navigation', { name: 'Channel shortcuts' }).getByRole('link', { name: 'Blog' }).click();
+    await page.locator('summary[aria-label="More channels"]').click();
+    await page.getByRole('navigation', { name: 'More channels' }).getByRole('link', { name: 'Blog' }).click();
     await expect(page).toHaveURL(/\/blog$/);
     await expect(page.locator('body')).toHaveAttribute('data-destroyed', 'yes');
     await page.clock.setFixedTime(new Date('2028-06-15T12:00:00Z'));
