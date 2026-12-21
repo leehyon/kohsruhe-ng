@@ -173,132 +173,151 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="section-head">
-    <h3>Footprints</h3>
-    <span class="meta count" aria-live="polite">
-      {{ visible.length }} {{ visible.length === 1 ? 'place' : 'places' }}
-    </span>
-  </div>
-  <div class="years" role="group" aria-label="Visit year">
-    <button
-      v-for="option in years" :key="option" type="button"
-      :aria-pressed="option === year" @click="year = option"
-    >{{ option }}</button>
-  </div>
-  <div ref="panel" class="atlas" role="region" aria-label="Travel map" tabindex="-1" @keydown.esc="closeVisit">
-    <div v-if="state === 'loading' || state === 'ready'" ref="canvas" class="canvas"></div>
-    <template v-if="state === 'ready'">
-      <div class="tools">
-        <button type="button" aria-label="Zoom in" @click="map?.zoomIn()">+</button>
-        <button type="button" aria-label="Zoom out" @click="map?.zoomOut()">−</button>
-        <button type="button" :disabled="!visible.length" @click="fit()">
-          {{ year === 'All' ? 'Fit all' : year === 'Earlier' ? 'Fit range' : 'Fit year' }}
-        </button>
-        <button v-if="canExpand" type="button" @click="expand">
-          {{ fullscreen ? 'Exit' : 'Fullscreen' }}
-        </button>
+  <section class="footprints" aria-label="Travel archive">
+    <header class="archive-head">
+      <div class="archive-label"><span aria-hidden="true">02 /</span> Travel archive</div>
+      <p>Places I’ve been, by year.</p>
+    </header>
+    <div class="map-frame">
+      <div class="map-bar">
+        <div class="years" role="group" aria-label="Visit year">
+          <button
+            v-for="option in years" :key="option" type="button"
+            :aria-pressed="option === year" @click="year = option"
+          >{{ option }}</button>
+        </div>
+        <span class="count" aria-live="polite">
+          {{ visible.length }} {{ visible.length === 1 ? 'place' : 'places' }}
+        </span>
       </div>
-      <div v-if="!visible.length" role="status">
-        {{ year === 'Earlier' ? 'No earlier visits.' : `No visits in ${year}.` }}
+      <div ref="panel" class="atlas" role="region" aria-label="Travel map" tabindex="-1" @keydown.esc="closeVisit">
+        <div v-if="state === 'loading' || state === 'ready'" ref="canvas" class="canvas"></div>
+        <template v-if="state === 'ready'">
+          <div class="tools">
+            <button type="button" aria-label="Zoom in" @click="map?.zoomIn()">+</button>
+            <button type="button" aria-label="Zoom out" @click="map?.zoomOut()">−</button>
+            <button type="button" :disabled="!visible.length" @click="fit()">
+              {{ year === 'All' ? 'Fit all' : year === 'Earlier' ? 'Fit range' : 'Fit year' }}
+            </button>
+            <button v-if="canExpand" type="button" @click="expand">
+              {{ fullscreen ? 'Exit' : 'Fullscreen' }}
+            </button>
+          </div>
+          <div v-if="!visible.length" role="status">
+            {{ year === 'Earlier' ? 'No earlier visits.' : `No visits in ${year}.` }}
+          </div>
+          <div v-else-if="expandError" role="status">Fullscreen unavailable.</div>
+          <div v-if="selected" class="visit" role="dialog" aria-labelledby="destination">
+            <header>
+              <h3 id="destination" lang="zh-CN">{{ selected.name }}</h3>
+              <button ref="closeButton" type="button" aria-label="Close visit" @click="closeVisit">×</button>
+            </header>
+            <p v-for="visit in selected.visits" :key="visit.date">
+              <time>{{ visit.date }}</time>
+              <span v-if="visit.note" lang="zh-CN">{{ visit.note }}</span>
+            </p>
+          </div>
+        </template>
+        <div v-else role="status">
+          <template v-if="state === 'disabled'">Map not configured.</template>
+          <template v-else-if="state === 'failed'">
+            Map failed to load. <button type="button" @click="retryMap">Retry</button>
+          </template>
+          <template v-else-if="state === 'idle'">Map loads when in view.</template>
+          <template v-else>Loading AMap…</template>
+        </div>
       </div>
-      <div v-else-if="expandError" role="status">Fullscreen unavailable.</div>
-      <div v-if="selected" class="visit" role="dialog" aria-labelledby="destination">
-        <header>
-          <h3 id="destination" lang="zh-CN">{{ selected.name }}</h3>
-          <button ref="closeButton" type="button" aria-label="Close visit" @click="closeVisit">×</button>
-        </header>
-        <p v-for="visit in selected.visits" :key="visit.date">
-          <time>{{ visit.date }}</time>
-          <span v-if="visit.note" lang="zh-CN">{{ visit.note }}</span>
-        </p>
-      </div>
-    </template>
-    <div v-else role="status">
-      <template v-if="state === 'disabled'">Map not configured.</template>
-      <template v-else-if="state === 'failed'">
-        Map failed to load. <button type="button" @click="retryMap">Retry</button>
-      </template>
-      <template v-else-if="state === 'idle'">Map loads when in view.</template>
-      <template v-else>Loading AMap…</template>
     </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.section-head {
-  margin-top: 24px;
+.footprints {
+  margin-top: clamp(28px, 4vw, 44px);
 }
-.section-head h3 {
+.archive-label {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+  font: 600 11px/1.4 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.archive-label span {
+  color: var(--muted);
+}
+.archive-head p {
+  margin: 12px 0;
+  color: var(--muted);
+}
+.map-frame {
+  border: 1px solid var(--rule);
+}
+.map-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  background: var(--well);
+}
+.count {
+  padding: 4px 12px;
   margin: 0;
+  color: var(--muted);
+  font: 500 11px/1.4 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 .years {
-  font: 0.8125rem/1.4 var(--mono);
   display: flex;
-  margin: 16px 0;
+  font: 0.8125rem/1.4 var(--mono);
 }
 .years button {
-  flex: none;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 35px;
-  min-width: 58px;
-  padding: 0 13px;
-  border: 1px solid var(--ink);
-  background: linear-gradient(var(--well), var(--shell));
-  box-shadow: inset 1px 1px var(--light), inset -1px -1px var(--rule);
-}
-.years button + button {
-  margin-left: -1px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-inline-end: 1px solid var(--rule);
 }
 .years button[aria-pressed="true"] {
-  background: var(--shell);
-  box-shadow: inset 1px 1px var(--rivet), inset -1px -1px var(--light);
+  background: var(--yellow);
+  color: #19191d;
   font-weight: bold;
 }
-.years button[aria-pressed="true"]::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  width: 6px;
-  height: 6px;
-  background: var(--yellow);
-  border: 1px solid #19191d;
-}
-.years button:hover, .years button:focus-visible {
-  color: var(--ink);
+.years button:is(:hover, :focus-visible) {
   text-decoration: underline;
   outline-offset: -4px;
 }
-@media (max-width: 1100px) {
-  .years button {
-    flex: 1 0 auto;
-    min-height: 44px;
+@media (max-width: 440px) {
+  .map-bar {
+    display: block;
   }
-  @media (max-width: 420px) {
-    .years {
-      display: grid;
-      grid-template-columns: .85fr repeat(3, 1fr) 1.35fr;
-      font-size: min(.8125rem, 4vw);
-    }
-    .years button {
-      min-width: 0;
-      padding-inline: 7px 3px;
-    }
-    .years button[aria-pressed="true"]::before {
-      left: 2px;
-      width: 5px;
-      height: 5px;
-    }
+  .years {
+    display: grid;
+    grid-template-columns: .85fr repeat(3, 1fr) 1.35fr;
+    font-size: min(.8125rem, 4vw);
+  }
+  .years button {
+    padding-inline: 3px;
+  }
+  .years button:last-child {
+    border-inline-end: 0;
+  }
+  .count {
+    display: block;
+    border-top: 1px solid var(--rule);
+    text-align: end;
   }
 }
 .atlas {
   position: relative;
   isolation: isolate;
   height: clamp(440px, 68svh, 760px);
-  border: 1px solid var(--rule);
   background: var(--map);
+  background-image:
+    linear-gradient(var(--rule) 1px, transparent 1px),
+    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center;
   font: 13px/1.5 var(--mono);
 }
 .canvas {
@@ -373,25 +392,25 @@ button:hover, button:focus-visible {
   border-bottom: 1px solid var(--rule);
   background: var(--shell);
 }
-h3 {
+.visit h3 {
   margin: 0 14px;
   font: 600 17px/1.4 var(--text-font);
 }
 .visit header button {
   font-size: 21px;
 }
-p {
+.visit p {
   margin: 0 14px;
   padding: 8px 0;
 }
-p + p {
+.visit p + p {
   border-top: 1px dashed var(--rule);
 }
 time {
   color: var(--muted);
   margin-right: 12px;
 }
-span {
+.visit p span {
   font: 15px/1.6 var(--text-font);
 }
 </style>

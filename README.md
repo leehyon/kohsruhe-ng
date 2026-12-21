@@ -133,9 +133,11 @@ node scripts/memos-fetch.mjs
 - 每次进入 Memos 页都会重新读取公开快照；长链接自动折行，去除发布标签时保留正文的段落和缩进。若快照中有无法解析的条目，整份时间线显示 `Memos unavailable.`，不把无效数据当作空列表。切换到其他页面时从顶部开始，浏览器前进和后退恢复历史滚动位置。
 - 没有接入 AI 或 D1/R2。后续边界见[设计决策记录](docs/decisions/kohsruhe-decision-records.md)。
 
-## Footprints
+## About 与 Footprints
 
-Footprints 属于首页 About。[公开足迹](src/footprints.json)来自[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。配置高德后，地图进入视口才请求 SDK，加载失败可重试。
+首页 About 的英文自述、近况（NOW）、联系方式与经历线在 [about-profile.vue](src/about-profile.vue) 中维护，随首页静态生成。桌面端并排展示 KOH 身份卡与自述，窄屏改为上下排列，足迹地图始终在下方。首次滚动到档案时播放身份卡扫描动画，开启减少动态效果时直接显示静态版。
+
+Footprints 在首页 About 中作为 `02 / Travel archive`，年份筛选、地点计数和地图共用同一个面板。[公开足迹](src/footprints.json)来自[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。配置高德后，地图进入视口才请求 SDK，加载失败可重试。
 
 表头固定为单行五个按钮：`All`（默认）、访客本地日历的今年、去年、前年和 `Earlier`（前年之前的全部到访）。即使某年没有记录也保留该按钮。切换范围会关闭浮层、更新地点数并调整地图视野。点选标记只显示该范围内的到访日期和原文备注，关闭按钮或 Esc 可收起浮层。`All` 恢复所有年份和点位。未配置地图时仍可切换表头查看地点数。
 

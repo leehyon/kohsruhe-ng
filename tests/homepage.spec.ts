@@ -68,6 +68,17 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
     ]);
     await expect(page.locator('.map-label')).toContainText('LAST STOP SHA');
     await expect(page.locator('#recent .entry')).toHaveCount(5);
+    const about = page.getByRole('region', { name: 'About' });
+    await expect(about.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+    await expect(about.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/leehyon');
+    await expect(about.getByRole('link', { name: 'Email' })).toHaveAttribute('href', /^mailto:/);
+    await expect(about.getByRole('link', { name: 'Mastodon' })).toHaveAttribute('rel', 'me');
+    await expect(about.getByRole('link', { name: 'take photos' })).toHaveAttribute('href', '/photos');
+    await expect(about.getByRole('heading', { name: 'Background' })).toBeVisible();
+    await expect(about.getByRole('listitem')).toContainText([
+      'KIT · Mechanical Engineering',
+      'Automotive Embedded Software',
+    ]);
     await expect(page.getByText('Clock shows your local time')).toBeVisible();
     await page.setViewportSize({ width: 1050, height: 900 });
     await page.locator('summary[aria-label="More channels"]').press('Enter');
@@ -1059,6 +1070,21 @@ test('CRT results scroll with the wheel without showing a scrollbar', async ({ p
   expect(await results.evaluate((node) => node.scrollTop)).toBe(scrollTop);
 });
 
+test('About plays decorative motion on entry and keeps the profile readable with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const profile = page.getByRole('region', { name: 'About' }).locator('.profile');
+  const scan = profile.locator('.scan');
+  await expect(scan).toHaveCSS('animation-name', 'none');
+  await profile.scrollIntoViewIfNeeded();
+  await expect(scan).not.toHaveCSS('animation-name', 'none');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(scan).toHaveCSS('animation-name', 'none');
+  await expect(profile.getByRole('heading', { name: /You can call me Koh/ })).toBeInViewport();
+});
+
 test('About stays on the homepage and supports mobile jumps, deep links and browser history', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.route('https://webapi.amap.com/**', (route) => route.abort());
@@ -1080,9 +1106,8 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await expect(about).toBeFocused();
   await expect(title).toBeInViewport();
   await expect(page.locator('.more-channels a[aria-current="location"]')).toHaveText('About');
-  await expect(heading.locator('.number')).toHaveText('07');
-  await expect(heading.locator('.scale')).toBeVisible();
-  await expect(about.getByRole('heading', { name: 'Footprints' })).toBeVisible();
+  await expect(heading.locator('.number, .scale')).toHaveCount(0);
+  await expect(about.locator('.archive-label')).toContainText('Travel archive');
   await expect(about.getByRole('group', { name: 'Visit year' })).toBeVisible();
   expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 

@@ -3,6 +3,7 @@ import { defineAsyncComponent, nextTick, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { BLOG_POSTS } from './archive';
+import AboutProfile from './about-profile.vue';
 import ActivityHeading from './activity-heading.vue';
 import ArchiveFeed from './archive-feed.vue';
 import ChannelHeading from './channel-heading.vue';
@@ -54,8 +55,7 @@ async function showLatest() {
     </div>
     <section :id="ABOUT_ID" class="band" tabindex="-1" aria-label="About">
       <ChannelHeading channel="about">WHOAMI</ChannelHeading>
-      <p class="lead">Kohsruhe is my personal journal: notes, essays, and small experiments.
-        I've called Shexian, Guangzhou, Dalian, Karlsruhe, and Shanghai home.</p>
+      <AboutProfile />
       <Footprints :night="night" />
     </section>
   </main>

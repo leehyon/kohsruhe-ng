@@ -16,15 +16,17 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
     await page.getByRole('navigation', { name: 'More channels' })
       .getByRole('link', { name: 'About' }).tap();
     const records = page.getByRole('region', { name: 'About' });
-    const map = records.getByRole('region', { name: 'Travel map' });
+    const archive = records.getByRole('region', { name: 'Travel archive' });
+    const map = archive.getByRole('region', { name: 'Travel map' });
+    await map.scrollIntoViewIfNeeded();
     await expect(map.getByRole('status')).toHaveText(/Map not configured|Map failed to load/);
-    const years = records.getByRole('group', { name: 'Visit year' });
+    const years = archive.getByRole('group', { name: 'Visit year' });
     await expect(years.getByRole('button')).toHaveText([
       'All', '2026', '2025', '2024', 'Earlier',
     ]);
     await expect(years.getByRole('button', { pressed: true })).toHaveText('All');
     await years.getByText('2026').tap();
-    const count = records.locator('.meta.count');
+    const count = archive.locator('.count');
     await expect(count).toHaveText('30 places');
     await years.getByText('2025').tap();
     await expect(count).toHaveText('10 places');
@@ -104,6 +106,7 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await expect(map).not.toBeInViewport();
     expect(requests).toBe(0);
     await open.click();
+    await map.scrollIntoViewIfNeeded();
     await expect(map.getByRole('status')).toContainText('Map failed to load.');
     await map.getByRole('button', { name: 'Retry' }).click();
     const canvas = map.locator('.canvas');
@@ -172,6 +175,7 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await page.clock.setFixedTime(new Date('2028-06-15T12:00:00Z'));
     await page.setViewportSize({ width: 1366, height: 900 });
     await open.click();
+    await map.scrollIntoViewIfNeeded();
     await expect(years.getByRole('button')).toHaveText(['All', '2028', '2027', '2026', 'Earlier']);
     await years.getByText('2028').click();
     await expect(map.getByRole('status')).toHaveText('No visits in 2028.');
