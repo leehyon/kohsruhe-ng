@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useHead } from '@unhead/vue';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import ChannelLinks from './channel-links.vue';
@@ -37,25 +37,58 @@ const descriptions: Record<ChannelId, string> = {
   bookmarks: '最近收藏的文章、来源与阅读摘要。',
   lab: '个人实验室，收录开发项目、工具与原型。',
 };
+const signalLost = ref(false);
+const reacquired = ref(false);
+let restoreTimer: number | undefined;
+
+function restoreTitle() {
+  window.clearTimeout(restoreTimer);
+  reacquired.value = false;
+}
+
+function updateSignal() {
+  if (document.hidden) {
+    restoreTitle();
+    signalLost.value = true;
+  } else if (signalLost.value) {
+    signalLost.value = false;
+    reacquired.value = true;
+    restoreTimer = window.setTimeout(restoreTitle, 2000);
+  }
+}
+
+watch(() => route.fullPath, restoreTitle);
 useHead(() => {
   const { post, tag, album, photoTag } = route.meta;
   const gallery = album?.title ?? (photoTag ? `#${photoTag}` : undefined);
+  const pageTitle = post?.title ?? (gallery ? `${gallery} · Photos` : tag ? `#${tag} · Blog` : section.value);
   return {
-    title: `${post?.title ?? (gallery ? `${gallery} · Photos` : tag ? `#${tag} · Blog` : section.value)} · Kohsruhe`,
+    title: signalLost.value ? 'SIGNAL LOST'
+      : reacquired.value ? 'REACQUIRED' : `${pageTitle} · Kohsruhe`,
     meta: [{ name: 'description', content: post?.excerpt ?? album?.description
       ?? (gallery ? `Kohsruhe 摄影集 · ${gallery}` : tag ? `Kohsruhe 中标记为「${tag}」的文章。` : descriptions[channel.value]) }],
-    link: [{ rel: 'alternate', type: 'application/rss+xml', title: 'Kohsruhe', href: '/rss.xml' }],
+    link: [
+      { rel: 'alternate', type: 'application/rss+xml', title: 'Kohsruhe', href: '/rss.xml' },
+      { key: 'favicon', rel: 'icon', href: signalLost.value ? '/signal-lost.svg' : '/favicon.ico',
+        sizes: signalLost.value ? 'any' : '16x16 32x32 48x48' },
+    ],
   };
 });
 
 let timer: number | undefined;
 onMounted(() => {
+  document.addEventListener('visibilitychange', updateSignal);
+  updateSignal();
   const localTime = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium', hour12: false });
   const updateClock = () => { clock.value = localTime.format(new Date()); };
   updateClock();
   timer = window.setInterval(updateClock, 1000);
 });
-onUnmounted(() => window.clearInterval(timer));
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', updateSignal);
+  window.clearTimeout(restoreTimer);
+  window.clearInterval(timer);
+});
 </script>
 
 <template>

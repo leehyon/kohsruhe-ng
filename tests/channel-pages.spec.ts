@@ -5,6 +5,35 @@ import { BOOKMARKS } from '../src/bookmarks';
 test.describe('channel pages', () => {
   test.use({ viewport: { width: 1366, height: 1000 } });
 
+  test('the tab loses and reacquires its signal without overwriting route titles', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/blog/cusdis-to-remark42');
+    const icon = page.locator('link[rel="icon"]');
+    const title = await page.title();
+    await expect(icon).toHaveAttribute('href', '/favicon.ico');
+    const setHidden = (hidden: boolean) => page.evaluate(value => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+
+    await setHidden(true);
+    await expect(page).toHaveTitle('SIGNAL LOST');
+    await expect(icon).toHaveAttribute('href', '/signal-lost.svg');
+    await setHidden(false);
+    await expect(page).toHaveTitle('REACQUIRED');
+    await expect(icon).toHaveAttribute('href', '/favicon.ico');
+    await page.clock.fastForward(2100);
+    await expect(page).toHaveTitle(title);
+
+    await setHidden(true);
+    await setHidden(false);
+    await expect(page).toHaveTitle('REACQUIRED');
+    await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
+    await expect(page).toHaveTitle('Blog · Kohsruhe');
+    await page.clock.fastForward(2100);
+    await expect(page).toHaveTitle('Blog · Kohsruhe');
+  });
+
   test('article history keeps the shell, theme and a single surrounding map', async ({ page }) => {
     let maps = 0;
     page.on('request', request => {
@@ -487,7 +516,8 @@ test.describe('channel pages', () => {
       await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
       await expect(page).toHaveURL(/\/#whoami$/);
       await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
-      await expect(page.getByRole('heading', { name: 'Footprints' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Travel archive' })).toBeVisible();
+      await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.ico');
       await expect(page.locator('#recent .entry')).toHaveCount(5);
       await page.goto('/memos');
       await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
