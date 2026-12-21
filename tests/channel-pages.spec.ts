@@ -152,13 +152,15 @@ test.describe('channel pages', () => {
     await expect(section).toBeFocused();
     await expect(section.getByRole('heading', { name: 'About' })).toBeInViewport();
     await expect(section.getByRole('region', { name: 'Travel map' })).toBeVisible();
-    await expect(page.locator('#recent .entry')).toHaveCount(5);
+    await expect(page.locator('#recent .entry')).toHaveCount(8);
   });
 
-  test('the Blog page lists every post, opens one in place, and the homepage only previews the latest five', async ({ page }) => {
+  test('the Blog page lists every post, opens one in place, and the homepage previews the latest eight', async ({ page }) => {
     await page.goto('/');
     const recent = page.locator('#recent .entry');
-    await expect(recent).toHaveCount(5);
+    await expect(recent).toHaveCount(8);
+    await expect(page.locator('#recent .section-head')).toContainText('08 · PREVIEW');
+    const previewLinks = await recent.evaluateAll(rows => rows.map(row => row.getAttribute('href')));
     await expect(recent.first()).toContainText('聊聊通胀');
     await expect(page.locator('#records .channel-heading')).toHaveCount(0);
 
@@ -166,6 +168,7 @@ test.describe('channel pages', () => {
     await expect(page).toHaveURL(/\/blog$/);
     const entries = page.locator('.feed .entry');
     await expect(entries).toHaveCount(31);
+    expect(await entries.evaluateAll(rows => rows.slice(0, 8).map(row => row.getAttribute('href')))).toEqual(previewLinks);
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
     await expect(page.locator('.channel-heading .count')).toHaveText('31 posts');
 
@@ -562,7 +565,7 @@ test.describe('channel pages', () => {
       await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
       await expect(page.getByRole('region', { name: 'Travel archive' })).toBeVisible();
       await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.ico');
-      await expect(page.locator('#recent .entry')).toHaveCount(5);
+      await expect(page.locator('#recent .entry')).toHaveCount(8);
       await page.goto('/memos');
       await expect(page.locator('.channel-heading h2')).toHaveText('Memos');
       await expect(page.locator('.channel-heading .count')).toHaveText('LOADING');

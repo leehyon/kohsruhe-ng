@@ -3,11 +3,40 @@ import { onMounted, onUnmounted, ref } from 'vue';
 
 import { channels } from './site';
 
+const HOLD_MS = 800;
 const profile = ref<HTMLElement>();
 const scanned = ref(false);
+const accessReady = ref(false);
+const access = ref<'idle' | 'checking' | 'denied'>('idle');
 let observer: IntersectionObserver | undefined;
+let holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+function checkAccess() {
+  if (access.value === 'checking') return;
+  access.value = 'checking';
+  holdTimer = setTimeout(() => {
+    holdTimer = undefined;
+    access.value = 'denied';
+  }, HOLD_MS);
+}
+
+function holdAccess(event: PointerEvent) {
+  if (event.isPrimary && event.button === 0) checkAccess();
+}
+
+function cancelCheck() {
+  if (holdTimer === undefined) return;
+  clearTimeout(holdTimer);
+  holdTimer = undefined;
+  access.value = 'idle';
+}
+
+function activateAccess(event: MouseEvent) {
+  if (event.detail === 0) checkAccess();
+}
 
 onMounted(() => {
+  accessReady.value = true;
   if (!profile.value || typeof IntersectionObserver === 'undefined') return;
   observer = new IntersectionObserver(([entry]) => {
     if (!entry || entry.intersectionRatio < 0.15) return;
@@ -17,7 +46,10 @@ onMounted(() => {
   observer.observe(profile.value);
 });
 
-onUnmounted(() => observer?.disconnect());
+onUnmounted(() => {
+  observer?.disconnect();
+  cancelCheck();
+});
 </script>
 
 <template>
@@ -30,14 +62,23 @@ onUnmounted(() => observer?.disconnect());
         <i class="scan" aria-hidden="true" />
       </div>
       <dl class="identity-fields">
-        <dt>Alias</dt><dd><mark>Koh</mark></dd>
-        <dt>Location</dt><dd>Shanghai, China</dd>
-        <dt>Contact</dt>
-        <dd class="contacts">
-          <a class="link" href="https://github.com/leehyon">GitHub</a>
-          <a class="link" href="mailto:leehyon@live.com">Email</a>
-          <a class="link" rel="me" href="https://ohai.social/@leehyon">Mastodon</a>
+        <dt>True name</dt>
+        <dd>
+          <div class="redaction">
+            <button
+              class="redacted" :class="{ checking: access === 'checking' }"
+              type="button" :disabled="!accessReady"
+              aria-label="Check access to true name" title="Press and hold to check access"
+              :style="{ '--hold-duration': `${HOLD_MS}ms` }"
+              @pointerdown="holdAccess" @pointerup="cancelCheck" @pointerleave="cancelCheck"
+              @pointercancel="cancelCheck" @blur="cancelCheck" @contextmenu.prevent
+              @click="activateAccess"
+            ></button>
+            <span class="access-status" role="status">{{ access === 'denied' ? 'Access denied' : '' }}</span>
+          </div>
         </dd>
+        <dt>Location</dt><dd>Shanghai, China</dd>
+        <dt>Mail</dt><dd><a class="link" href="mailto:leehyon@live.com">leehyon@live.com</a></dd>
       </dl>
     </div>
     <div class="profile-content">
@@ -126,15 +167,35 @@ onUnmounted(() => observer?.disconnect());
   color: var(--muted);
   text-transform: uppercase;
 }
-.contacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
+.identity-fields dd {
+  overflow-wrap: anywhere;
 }
-.contacts a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
+.identity-fields .link {
+  text-decoration: none;
+}
+.redaction {
+  display: inline-grid;
+  vertical-align: middle;
+}
+.redaction > * {
+  grid-area: 1 / 1;
+}
+.redacted {
+  inline-size: 15ch;
+  min-block-size: 24px;
+  background: linear-gradient(var(--yellow), var(--yellow)) left / 0 100% no-repeat #070707;
+  border: 1px solid var(--rule);
+  touch-action: pan-y;
+}
+.redacted.checking {
+  background-size: 100% 100%;
+}
+.access-status {
+  align-self: center;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--yellow);
+  pointer-events: none;
 }
 .profile-label {
   margin: 0;
@@ -207,6 +268,9 @@ mark {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .redacted.checking {
+    transition: background-size var(--hold-duration) linear;
+  }
   .scanned .scan {
     animation: scan-card 1.2s ease-out;
   }

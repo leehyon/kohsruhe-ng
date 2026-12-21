@@ -199,6 +199,32 @@ test('migrated diagrams and galleries render without Hugo or client scripts', as
   }
 });
 
+test('Markdown tables have one visible frame and stay scrollable on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/blog/how-to-read-autosar-specifications');
+  const table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: '英文全称' }) });
+  const heading = table.getByRole('columnheader', { name: '缩写', exact: true });
+  const firstGridLine = () => table.evaluate((element) => {
+    const cell = element.querySelector('th')!;
+    const start = element.getBoundingClientRect();
+    const grid = cell.getBoundingClientRect();
+    return Math.max(grid.left - start.left, grid.top - start.top);
+  });
+  await expect.poll(firstGridLine).toBeLessThanOrEqual(1);
+  await expect(heading).toHaveCSS('border-top-style', 'solid');
+  await expect(heading).not.toHaveCSS('border-top-width', '0px');
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator('article').evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect.poll(firstGridLine).toBeLessThanOrEqual(1);
+  await page.addStyleTag({ content: '.prose :is(th, td) { white-space: nowrap; }' });
+  await expect.poll(() => table.evaluate(element => {
+    element.scrollLeft = element.scrollWidth;
+    return element.scrollLeft;
+  })).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test('article keeps TREE beneath the title with working progress on mobile and desktop', async ({ page }) => {
   for (const width of [390, 1000, 1100, 1366]) {
     await page.setViewportSize({ width, height: 900 });

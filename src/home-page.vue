@@ -15,7 +15,7 @@ const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
 const route = useRoute();
 const router = useRouter();
 const recent = ref<HTMLElement>();
-const latestPosts = BLOG_POSTS.slice(0, 5);
+const latestPosts = BLOG_POSTS.slice(0, 8);
 
 async function showLatest() {
   if (route.hash) await router.push(channels.home.path);

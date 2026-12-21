@@ -29,6 +29,22 @@ test('the 40px masthead fits larger desktop labels without overflowing', async (
   }
 });
 
+test('switching day and night keeps the masthead controls in place', async ({ page }) => {
+  for (const width of [1366, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const toggle = page.getByRole('button', { name: /^Switch to (night|day) mode$/ });
+    const search = page.getByRole('button', { name: 'Search channels and posts' });
+    const positions = () => Promise.all([toggle.boundingBox(), search.boundingBox()]);
+    const original = await positions();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(await positions(), `${width}px`).toEqual(original);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test('loads the local IBM Plex Sans and Mono fonts', async ({ page }) => {
   await page.goto('/');
   const fonts = await page.evaluate(async () => {
@@ -67,12 +83,13 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
       '01 SHX', '02 CAN', '03 DLC', '04 KAR', '05 SHA',
     ]);
     await expect(page.locator('.map-label')).toContainText('LAST STOP SHA');
-    await expect(page.locator('#recent .entry')).toHaveCount(5);
+    await expect(page.locator('#recent .entry')).toHaveCount(8);
     const about = page.getByRole('region', { name: 'About' });
     await expect(about.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
-    await expect(about.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/leehyon');
-    await expect(about.getByRole('link', { name: 'Email' })).toHaveAttribute('href', /^mailto:/);
-    await expect(about.getByRole('link', { name: 'Mastodon' })).toHaveAttribute('rel', 'me');
+    const fields = about.locator('.identity-fields');
+    await expect(fields.locator('dt')).toHaveText(['True name', 'Location', 'Mail']);
+    await expect(fields.getByRole('button', { name: 'Check access to true name' })).toBeDisabled();
+    await expect(fields.getByRole('link', { name: 'leehyon@live.com' })).toHaveAttribute('href', 'mailto:leehyon@live.com');
     await expect(about.getByRole('link', { name: 'take photos' })).toHaveAttribute('href', '/photos');
     await expect(about.getByRole('heading', { name: 'Background' })).toBeVisible();
     await expect(about.getByRole('listitem')).toContainText([
@@ -464,7 +481,7 @@ test('dials intersect archive filters without changing the channel feed', async 
     await expect(tag).toHaveAccessibleName('Tag: ALL');
     await expect(hits).toHaveCount(31);
     await expect(page.locator('#term-results')).not.toContainText('一段散步路线');
-    await expect(page.locator('#recent .entry')).toHaveCount(5);
+    await expect(page.locator('#recent .entry')).toHaveCount(8);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
     await page.close();
@@ -1105,6 +1122,33 @@ test('About plays decorative motion on entry and keeps the profile readable with
   await expect(profile.getByRole('heading', { name: /You can call me Koh/ })).toBeInViewport();
 });
 
+test('holding the redacted name reports access denied; releasing early cancels the check', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.goto('/#whoami');
+  const button = page.getByRole('button', { name: 'Check access to true name' });
+  const result = page.locator('.identity-fields').getByRole('status');
+  await expect(button).toBeEnabled();
+  await button.hover();
+  await page.mouse.down();
+  await page.clock.runFor(300);
+  await expect(result).toBeEmpty();
+  await page.mouse.up();
+  await page.clock.runFor(1000);
+  await expect(result).toBeEmpty();
+
+  await page.mouse.down();
+  await page.clock.runFor(1000);
+  await expect(result).toHaveText('Access denied');
+  await page.mouse.up();
+  await expect(result).toHaveText('Access denied');
+
+  await button.press('Enter');
+  await expect(result).toBeEmpty();
+  await page.clock.runFor(1000);
+  await expect(result).toHaveText('Access denied');
+});
+
 test('About stays on the homepage and supports mobile jumps, deep links and browser history', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.route('https://webapi.amap.com/**', (route) => route.abort());
@@ -1144,7 +1188,7 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await expect(title).toBeInViewport();
   await page.reload();
   await expect(title).toBeInViewport();
-  await expect(page.locator('#recent .entry')).toHaveCount(5);
+  await expect(page.locator('#recent .entry')).toHaveCount(8);
 });
 
 test('keeps channel navigation in the top bar and progressively moves links into More', async ({ page }) => {

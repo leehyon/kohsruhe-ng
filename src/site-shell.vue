@@ -117,11 +117,14 @@ onUnmounted(() => {
       </button>
       <span class="cell"><span class="clock-label">LOCAL </span><time v-if="clock">{{ clock }}</time><span v-else>--:--:--</span></span>
       <button
-        class="cell" type="button"
+        class="cell theme-toggle" type="button"
         :aria-label="night ? 'Switch to day mode' : 'Switch to night mode'"
         :aria-pressed="night" :data-lock="night ? 'Day mode' : 'Night mode'"
         @click="night = !night"
-      >{{ night ? '☾ NIGHT' : '☀ DAY' }}</button>
+      >
+        <span aria-hidden="true" :class="{ inactive: night }">☀ DAY</span>
+        <span aria-hidden="true" :class="{ inactive: !night }">☾ NIGHT</span>
+      </button>
     </header>
     <div class="win">
       <div class="caption"><span>{{ section }}</span><span>PREVIEW</span></div>

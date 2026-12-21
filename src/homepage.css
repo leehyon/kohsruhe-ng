@@ -238,6 +238,16 @@ button.cell:not(.search):hover {
 .status .search:focus-visible {
   outline-color: currentColor;
 }
+.theme-toggle {
+  display: grid;
+  place-items: center;
+}
+.theme-toggle > span {
+  grid-area: 1 / 1;
+}
+.theme-toggle > .inactive {
+  visibility: hidden;
+}
 .preview {
   color: #bdbab1;
 }
@@ -1054,6 +1064,7 @@ h2 {
   color: inherit;
 }
 .entry .title {
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
 .arrow {

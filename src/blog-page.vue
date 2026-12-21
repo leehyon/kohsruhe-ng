@@ -214,7 +214,7 @@ async function copyCode(event: MouseEvent) {
   font: 12px/1.5 var(--mono);
 }
 h1 {
-  font-size: clamp(25px, 3vw, 34px);
+  font-size: calc(clamp(25px, 3vw, 34px) - 1px);
   line-height: 1.4;
   margin: 8px 0 16px;
   text-wrap: balance;
@@ -364,7 +364,7 @@ progress::-moz-progress-bar {
   --code-name: #235a78;
   --code-constant: #865021;
   grid-area: prose;
-  font-size: clamp(16px, 1.5vw, 18px);
+  font-size: calc(clamp(16px, 1.5vw, 18px) - 1px);
 }
 .prose > :deep(:first-child) {
   margin-top: 0;
@@ -492,12 +492,10 @@ progress::-moz-progress-bar {
 .prose :deep(table) {
   display: block;
   overflow: auto;
-  background: var(--well);
-  padding: 1em;
-  border: 1px solid var(--line);
   border-collapse: collapse;
 }
 .prose :deep(:is(td,th)) {
+  background: var(--well);
   padding: .4em .75em;
   border: 1px solid var(--line);
 }
