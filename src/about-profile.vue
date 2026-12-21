@@ -23,11 +23,11 @@ onUnmounted(() => observer?.disconnect());
 <template>
   <div ref="profile" class="profile" :class="{ scanned }">
     <div class="identity">
-      <div class="badge" aria-hidden="true">
-        <div class="badge-meta"><span>ARCHIVE / 01</span><span>ID CARD</span></div>
-        <div class="mark"><strong>KOH</strong></div>
-        <div class="badge-meta"><span>KOH SRH</span><span>SHANGHAI</span></div>
-        <i class="scan" />
+      <div class="badge">
+        <img class="portrait" src="/avatar.webp" alt="Illustrated portrait of Koh" width="768" height="768">
+        <div class="badge-meta" aria-hidden="true"><span>ARCHIVE / 01</span><span>ID CARD</span></div>
+        <div class="badge-meta" aria-hidden="true"><span>KOH SRH</span><span>SHANGHAI</span></div>
+        <i class="scan" aria-hidden="true" />
       </div>
       <dl class="identity-fields">
         <dt>Alias</dt><dd><mark>Koh</mark></dd>
@@ -76,27 +76,29 @@ onUnmounted(() => observer?.disconnect());
   aspect-ratio: 1;
   padding: 10px;
   overflow: hidden;
-  background:
-    repeating-linear-gradient(0deg, #090c1455 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 45% 38%, #3e4957, #171e2a 76%);
+  background: #171e2a;
   border: 1px solid #424953;
   color: #eeeae0;
   font: 500 11px/1.4 var(--mono);
   letter-spacing: .08em;
 }
+.portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 38%;
+}
 .badge-meta {
+  position: relative;
   display: flex;
   justify-content: space-between;
   gap: 8px;
 }
-.mark {
-  align-self: center;
-  padding: 8px 16px;
-  border: 1px solid var(--yellow);
-  box-shadow: 0 0 0 5px #171e2a88;
-  color: var(--yellow);
-  font: 600 clamp(42px, 6vw, 76px)/1 var(--mono);
-  letter-spacing: -.06em;
+.badge-meta span {
+  padding: 2px 4px;
+  background: #171e2ae6;
 }
 .scan {
   position: absolute;
@@ -201,8 +203,7 @@ mark {
     grid-template-columns: minmax(0, 1fr);
   }
   .badge {
-    aspect-ratio: auto;
-    min-height: 180px;
+    aspect-ratio: 16 / 10;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

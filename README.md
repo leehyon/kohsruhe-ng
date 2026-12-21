@@ -135,7 +135,7 @@ node scripts/memos-fetch.mjs
 
 ## About 与 Footprints
 
-首页 About 的英文自述、近况（NOW）、联系方式与经历线在 [about-profile.vue](src/about-profile.vue) 中维护，随首页静态生成。桌面端并排展示 KOH 身份卡与自述，窄屏改为上下排列，足迹地图始终在下方。首次滚动到档案时播放身份卡扫描动画，开启减少动态效果时直接显示静态版。
+首页 About 的英文自述、近况（NOW）、联系方式与经历线在 [about-profile.vue](src/about-profile.vue) 中维护，随首页静态生成。桌面端并排展示 KOH 身份卡与自述，窄屏改为上下排列，足迹地图始终在下方。首次滚动到档案时播放身份卡扫描动画，开启减少动态效果时直接显示静态版。身份卡使用 [头像](public/avatar.webp)，浏览器标签页使用从头像裁切的 [favicon](public/favicon.ico)。
 
 Footprints 在首页 About 中作为 `02 / Travel archive`，年份筛选、地点计数和地图共用同一个面板。[公开足迹](src/footprints.json)来自[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。配置高德后，地图进入视口才请求 SDK，加载失败可重试。
 
