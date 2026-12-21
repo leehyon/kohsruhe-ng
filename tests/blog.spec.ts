@@ -122,10 +122,81 @@ test('body search opens a readable post with mobile anchors and static tag archi
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.locator('.tags').getByText('#llm').click();
   await expect(page).toHaveURL(/\/blog\/tag\/llm$/);
-  await expect(page.locator('.entry')).toHaveCount(2);
+  await expect(page.locator('.entry')).toHaveCount(4);
   await expect(page).toHaveTitle('#llm · Blog · Kohsruhe');
   await page.reload();
-  await expect(page.locator('.entry')).toHaveCount(2);
+  await expect(page.locator('.entry')).toHaveCount(4);
+});
+
+test('archive tags fit two rows and can be expanded without losing the active filter', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/blog');
+  await page.evaluate(() => document.fonts.ready);
+  const tags = page.getByRole('navigation', { name: 'Tags' });
+  const toggle = tags.getByRole('button');
+  const links = tags.getByRole('link');
+  const longTailTag = tags.getByRole('link', { name: /^#chatgpt/ });
+  const rows = () => tags.locator(':is(a, button):visible').evaluateAll(items =>
+    new Set(items.map(item => item.getBoundingClientRect().top)).size,
+  );
+
+  for (const width of [1366, 768, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(rows).toBe(2);
+    await expect(longTailTag).toBeHidden();
+  }
+  const visibleCount = await links.count();
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(longTailTag).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(links.nth(visibleCount)).toBeFocused();
+  await toggle.press('Enter');
+  await expect.poll(rows).toBe(2);
+  await expect(longTailTag).toBeHidden();
+
+  await toggle.press('Enter');
+  await longTailTag.click();
+  await expect(page).toHaveURL(/\/blog\/tag\/chatgpt$/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(longTailTag).toHaveAttribute('aria-current', 'page');
+  await expect(longTailTag).toBeVisible();
+  await expect.poll(rows).toBe(2);
+});
+
+test('Mermaid fences only render for public posts and report invalid diagrams at build time', async ({}, info) => {
+  const root = info.outputPath('content');
+  const post = fixture(root);
+  const broken = '```mermaid\nnot-a-diagram\n```';
+  post('draft.md', 'draft', 'draft', '2026-01-01', broken);
+  post('diagram.md', 'diagram', 'public', '2026-01-01', '```mermaid\nflowchart LR\n  A --> B\n```');
+  const catalog = readBlog(root);
+  expect(catalog.diagrams).toHaveLength(1);
+  expect(catalog.bodies.get('diagram')?.html).toContain('src="/blog-images/diagram/mermaid-1.svg"');
+  post('diagram.md', 'diagram', 'public', '2026-01-01', broken);
+  await expect(build({
+    root, plugins: [blog(root)], configFile: false, logLevel: 'silent', build: { write: false },
+  })).rejects.toThrow(/diagram\.md: Mermaid .*mermaid-1\.svg/);
+});
+
+test('migrated diagrams and galleries render without Hugo or client scripts', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await page.route('https://images.kohsruhe.com/**', route => route.abort());
+    await page.goto('/blog/how-to-read-autosar-specifications');
+    const diagrams = page.locator('article img.mermaid-diagram[src$=".svg"]');
+    await expect(diagrams).toHaveCount(3);
+    expect(await diagrams.evaluateAll(images => images.every(
+      image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0,
+    ))).toBe(true);
+    await expect(page.locator('article .code-language').filter({ hasText: /^mermaid$/ })).toHaveCount(0);
+    await page.goto('/blog/hulunbuir-in-autumn');
+    await expect(page.locator('article img[src^="https://images.kohsruhe.com/"]')).toHaveCount(12);
+    await expect(page.locator('article')).not.toContainText('load-photoswipe');
+  } finally {
+    await page.close();
+  }
 });
 
 test('article keeps TREE beneath the title with working progress on mobile and desktop', async ({ page }) => {
@@ -138,7 +209,12 @@ test('article keeps TREE beneath the title with working progress on mobile and d
     const tree = (await toc.boundingBox())!;
     const first = (await page.locator('.prose > p').first().boundingBox())!;
     expect(tree.y).toBeGreaterThan(title.y + title.height);
-    if (width >= 1000) expect(first.width).toBeGreaterThanOrEqual(640);
+    if (width === 390) expect(first.width).toBeGreaterThanOrEqual(360);
+    if (width === 1000) expect(first.width).toBeGreaterThanOrEqual(860);
+    if (width === 1366) {
+      expect(first.width).toBeGreaterThanOrEqual(820);
+      expect(first.width).toBeLessThanOrEqual(880);
+    }
     if (width >= 1100) {
       expect(tree.width).toBeLessThan(first.width / 3);
       expect(tree.x).toBeGreaterThanOrEqual(first.x + first.width);

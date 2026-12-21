@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { BLOG_POSTS, TAGS, filterArchive, type ArchivePost } from './archive';
 import { tagPath, type Story } from './post';
@@ -14,6 +14,14 @@ const years = computed(() => [...new Set(posts.value.map(post => post.year))]);
 const position = computed(() => BLOG_POSTS.findIndex(post => post.slug === props.story?.post.slug));
 const newer = computed(() => BLOG_POSTS[position.value - 1]);
 const older = computed(() => BLOG_POSTS[position.value + 1]);
+const tagList = ref<HTMLElement>();
+const tagsExpanded = ref(false);
+const tagLimit = ref(TAGS.length);
+const tagItems = computed(() => {
+  const active = TAGS.find(([tag]) => tag === route.meta.tag);
+  const items = active ? [active, ...TAGS.filter(item => item !== active)] : [...TAGS];
+  return [...items.slice(0, tagLimit.value), null, ...items.slice(tagLimit.value)];
+});
 const copyReady = ref(false);
 const prose = ref<HTMLElement>();
 const progress = ref<number>();
@@ -22,7 +30,44 @@ let observer: ResizeObserver | undefined;
 let events: AbortController | undefined;
 let frame = 0;
 
+function fitTags() {
+  const list = tagList.value;
+  const toggle = list?.querySelector('button');
+  if (!list || !toggle) return;
+
+  // Measure the natural flex rows, then reserve space at the end for the toggle.
+  list.classList.add('measuring');
+  const links = [...list.querySelectorAll('a')];
+  const secondRow = links.find(link => link.offsetTop > links[0].offsetTop)?.offsetTop;
+  let end = secondRow === undefined ? -1 : links.findIndex(link => link.offsetTop > secondRow);
+  if (end > 0) {
+    const gap = parseFloat(getComputedStyle(list).columnGap);
+    const boundary = list.getBoundingClientRect().right - toggle.getBoundingClientRect().width - gap;
+    while (end > 1 && links[end - 1].offsetTop === secondRow &&
+      links[end - 1].getBoundingClientRect().right > boundary) end--;
+  }
+  list.classList.remove('measuring');
+  tagLimit.value = end < 0 ? TAGS.length : end - 1;
+}
+
+watch(() => route.meta.tag, () => {
+  tagsExpanded.value = false;
+  fitTags();
+}, { flush: 'post' });
+
 onMounted(() => {
+  if (tagList.value) {
+    observer = new ResizeObserver(() => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        fitTags();
+      });
+    });
+    observer.observe(tagList.value);
+    fitTags();
+    void document.fonts.ready.then(fitTags);
+    return;
+  }
   copyReady.value = true;
   const body = prose.value;
   if (!body) return;
@@ -115,9 +160,18 @@ async function copyCode(event: MouseEvent) {
       </template>
       <template v-else>
         <ChannelHeading channel="blog">{{ posts.length }} {{ posts.length === 1 ? 'post' : 'posts' }}</ChannelHeading>
-        <nav class="tags" aria-label="Tags">
+        <nav ref="tagList" class="tags archive-tags" aria-label="Tags">
           <RouterLink :to="channels.blog.path">All</RouterLink>
-          <RouterLink v-for="[tag, count] in TAGS" :key="tag" :to="tagPath(tag)">#{{ tag }} · {{ count }}</RouterLink>
+          <template v-for="(item, index) in tagItems" :key="item?.[0] ?? ''">
+            <RouterLink
+              v-if="item" :to="tagPath(item[0])" :hidden="!tagsExpanded && index > tagLimit"
+              :title="item[0]"
+            >#{{ item[0] }} · {{ item[1] }}</RouterLink>
+            <button
+              v-else type="button" :hidden="tagLimit === TAGS.length" :aria-expanded="tagsExpanded"
+              @click="tagsExpanded = !tagsExpanded"
+            >{{ tagsExpanded ? 'Less' : 'More' }}</button>
+          </template>
         </nav>
         <template v-for="year in years" :key="year">
           <h3>{{ year }}</h3>
@@ -131,7 +185,6 @@ async function copyCode(event: MouseEvent) {
 
 <style scoped>
 .band {
-  padding: 31px 39px 35px;
   overflow-wrap: anywhere;
 }
 .band:focus-visible {
@@ -143,9 +196,9 @@ async function copyCode(event: MouseEvent) {
 .reading {
   --reading-top: 64px;
   display: grid;
-  grid-template: 'header header' auto 'prose rail' auto 'adjacent rail' auto / minmax(0, 42rem) minmax(0, 12rem);
+  grid-template: 'header header' auto 'prose rail' auto 'adjacent rail' auto / minmax(0, 54rem) 12rem;
   justify-content: center;
-  column-gap: 2rem;
+  column-gap: 1.5rem;
   min-width: 0;
   max-width: none;
   padding-block: clamp(4px, 2vw, 24px) 8px;
@@ -171,16 +224,39 @@ h1 {
   flex-wrap: wrap;
   gap: 8px;
 }
-.tags a {
+.tags :is(a, button) {
   color: var(--muted);
   font: 13px/1.6 var(--mono);
   padding: 3px 8px;
   border: 1px solid var(--line);
   text-decoration: none;
 }
-.tags a:is(:hover, [aria-current]) {
+.tags :is(a, button):is(:hover, [aria-current]) {
   color: #191811;
   background: var(--yellow);
+}
+.archive-tags {
+  position: relative;
+  --toggle-width: 8ch;
+}
+.archive-tags > a {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.archive-tags > a[aria-current] {
+  max-inline-size: calc(100% - var(--toggle-width) - 8px);
+}
+.archive-tags > button {
+  border-style: dashed;
+  inline-size: var(--toggle-width);
+}
+.archive-tags.measuring > [hidden] {
+  display: block;
+}
+.archive-tags.measuring > button {
+  position: absolute;
 }
 .reading-rail {
   grid-area: rail;
@@ -434,9 +510,9 @@ progress::-moz-progress-bar {
     min-height: 44px;
   }
 }
-@container (width < 56rem) {
+@container (width < 58rem) {
   .reading {
-    grid-template: 'header' auto 'rail' auto 'prose' auto 'adjacent' auto / minmax(0, 42rem);
+    grid-template: 'header' auto 'rail' auto 'prose' auto 'adjacent' auto / minmax(0, 1fr);
   }
   .article-header {
     margin-bottom: 0;
@@ -459,16 +535,6 @@ progress::-moz-progress-bar {
   }
   .prose {
     padding-top: 24px;
-  }
-}
-@media (max-width: 920px) {
-  .band {
-    padding: 24px 23px;
-  }
-}
-@media (max-width: 620px) {
-  .band {
-    padding: 22px 13px;
   }
 }
 @media print {

@@ -60,9 +60,6 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
 </template>
 
 <style scoped>
-.band {
-  padding: 31px 39px 35px;
-}
 .seg {
   display: inline-flex;
   margin-bottom: 16px;
@@ -149,18 +146,13 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
 .muted {
   color: var(--muted);
 }
-@media (max-width: 920px) {
-  .band {
-    padding: 24px 23px;
-  }
-}
 @media (max-width: 720px) {
   /* one row across the page, all four kinds in sight: their counts stay off (the head counts the open one); on a
      screen too narrow even so it scrolls sideways, the page's edges as its ends */
   .seg {
     display: flex;
-    margin: 0 -23px 16px;
-    padding: 0 23px;
+    margin: 0 calc(-1 * var(--content-inset)) 16px;
+    padding: 0 var(--content-inset);
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -200,15 +192,6 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
   .tr :nth-child(4) {
     grid-column: 1 / -1;
     font-size: 12px;
-  }
-}
-@media (max-width: 620px) {
-  .band {
-    padding: 22px 13px;
-  }
-  .seg {
-    margin-inline: -13px;
-    padding-inline: 13px;
   }
 }
 </style>

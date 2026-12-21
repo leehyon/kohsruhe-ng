@@ -1,4 +1,5 @@
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import hljs from 'highlight.js';
 import MarkdownIt from 'markdown-it';
@@ -12,11 +13,66 @@ function text(value: unknown): value is string {
   return typeof value === 'string' && !!value.trim() && value === value.trim();
 }
 
-function decorateCode(md: MarkdownIt) {
+interface Diagram {
+  file: string;
+  path: string;
+  source: string;
+}
+
+declare const mermaid: typeof import('mermaid').default;
+
+async function renderDiagrams(diagrams: Diagram[], images: Map<string, Buffer>) {
+  if (!diagrams.length) return;
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ offline: true });
+    await page.addScriptTag({ path: createRequire(import.meta.url).resolve('mermaid/dist/mermaid.min.js') });
+    await page.evaluate(() => mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' }));
+    for (const { file, path, source } of diagrams) {
+      try {
+        const svg = await page.evaluate(async code => {
+          const result = await mermaid.render('diagram', code);
+          // Mermaid returns HTML fragments (including <br>); standalone SVG requires XML.
+          const doc = new DOMParser().parseFromString(result.svg, 'text/html');
+          const root = doc.querySelector('svg');
+          if (!root) throw new Error('Missing SVG root');
+          // Keep connectors visible over both dark paper and light subgraphs.
+          const contrast = doc.createElementNS(root.namespaceURI, 'style');
+          contrast.textContent = `@media (prefers-color-scheme: dark) {
+            #diagram .flowchart-link, #diagram .marker { stroke: #888; }
+            #diagram .marker { fill: #888; }
+          }`;
+          root.append(contrast);
+          const { width, height } = root.viewBox.baseVal;
+          if (width && height) {
+            root.setAttribute('width', String(width));
+            root.setAttribute('height', String(height));
+          }
+          return new XMLSerializer().serializeToString(root);
+        }, source);
+        images.set(path, Buffer.from(svg));
+      } catch (error) {
+        throw new Error(`${file}: Mermaid ${path}: ${error}`, { cause: error });
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+function decorateCode(md: MarkdownIt, file: string, slug: string, diagrams: Diagram[]) {
+  let diagramNumber = 0;
   for (const rule of ['fence', 'code_block'] as const) {
     const render = md.renderer.rules[rule]!;
     md.renderer.rules[rule] = (tokens, index, options, env, renderer) => {
       const language = md.utils.unescapeAll(tokens[index].info).trim().split(/\s+/, 1)[0];
+      if (rule === 'fence' && language === 'mermaid') {
+        const path = `blog-images/${slug}/mermaid-${++diagramNumber}.svg`;
+        const alt = tokens[index].info.trim().slice(language.length).trim() || `Mermaid diagram ${diagramNumber}`;
+        diagrams.push({ file, path, source: tokens[index].content });
+        return `<img class="mermaid-diagram" src="/${path}" alt="${md.utils.escapeHtml(alt)}">\n`;
+      }
       const label = !language || language === 'text' ? 'Text' : md.utils.escapeHtml(language);
       return `<div class="code-panel">
 <div class="code-toolbar"><span>Code</span><span class="code-language">${label}</span><span class="code-status" role="status"></span><button class="code-copy" type="button" aria-label="Copy code">Copy</button></div>
@@ -31,6 +87,7 @@ export function readBlog(root: string) {
   const bodies = new Map<string, Story>();
   const search = new Map<string, string>();
   const images = new Map<string, Buffer>();
+  const diagrams: Diagram[] = [];
   const slugs = new Set<string>();
   const folder = join(root, 'blog');
   const imageFolder = join(folder, 'images');
@@ -66,7 +123,7 @@ export function readBlog(root: string) {
           : '';
       },
     }).use(footnote);
-    decorateCode(md);
+    decorateCode(md, file, slug, diagrams);
     const image = md.renderer.rules.image!;
     md.renderer.rules.image = (tokens, index, options, env, renderer) => {
       const token = tokens[index];
@@ -111,7 +168,7 @@ export function readBlog(root: string) {
     posts.push({ slug, date, title, kind, tags: [...new Set<string>(tags)], excerpt });
   }
   posts.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug, 'en'));
-  return { posts, bodies, images, search };
+  return { posts, bodies, images, diagrams, search };
 }
 
 function feeds(posts: Post[], extraPaths: string[]) {
@@ -148,13 +205,16 @@ export function blog(root: string, extraPaths: string[] = []): Plugin {
   let catalog: ReturnType<typeof readBlog>;
   let xml: Map<string, string>;
   let build = false;
+  let ssr = false;
   return {
     name: 'public-blog',
     configResolved(config) {
       build = config.command === 'build' && !config.build.ssr;
+      ssr = !!config.build.ssr;
     },
-    buildStart() {
+    async buildStart() {
       catalog = readBlog(root);
+      if (!ssr) await renderDiagrams(catalog.diagrams, catalog.images);
       xml = feeds(catalog.posts, extraPaths);
       if (!build) return;
       for (const [fileName, source] of [...catalog.images, ...xml])
@@ -173,7 +233,8 @@ export function blog(root: string, extraPaths: string[] = []): Plugin {
         }
         const image = url && catalog.images.get(url);
         if (!image) return next();
-        res.setHeader('Content-Type', `image/${url.split('.').pop()?.toLowerCase().replace(/^jpg$/, 'jpeg')}`);
+        const type = url.split('.').pop()?.toLowerCase().replace(/^jpg$/, 'jpeg');
+        res.setHeader('Content-Type', type === 'svg' ? 'image/svg+xml' : `image/${type}`);
         res.end(image);
       });
     },

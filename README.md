@@ -8,12 +8,15 @@ Kohsruhe 的首页预览由 Vue 3 + Vite SSG 构建。五城 TRACE 保留原轨�
 
 ```shell
 npm ci
+npx playwright install chromium
 npm run dev
 ```
 
 使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。每次构建从 [kohsmemo-summary](https://github.com/leehyon/kohsmemo-summary/blob/main/latest.json) 拉取 `latest.json`，更新静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)；上游不可访问或数据格式异常时构建失败，不会覆盖上次快照。该步骤需要网络连接。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本。此分支没有创建或部署 Cloudflare 资源。
 
-执行 `npx playwright install chromium` 安装测试浏览器后，运行 `npm run build` 和 `npm test`，验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。
+开发和构建时，Playwright 使用本地 Chromium 排版 Mermaid 图；构建环境也需要安装 Chromium 和中文字体。运行 `npm run build` 和 `npm test`，验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。
+
+夜间模式的暖炭灰色板仅用于中间内容窗口，交互高亮仍用原来的黄色；顶栏、外侧地图与 CRT 保留原有配色。
 
 ## 写 Blog
 
@@ -41,10 +44,17 @@ status: draft
 
 ## 阅读与订阅
 
-- `/blog` 按年份归档，标签有独立静态页。正文标题来自 front matter，建议从 `##` 开始分节。TREE 由 Markdown 标题自动生成，空间足够时置于正文右侧并与正文起点平齐；空间不足时移到标题下、正文前，不挤占正文宽度。启用 JavaScript 时显示阅读进度：双栏时在 TREE 下方，单栏时在右下角。支持脚注、代码块、表格、引用、图片与上下篇链接；无需 JavaScript 即可阅读。
+- Blog 归档和标签页默认显示两行标签，点击 `More` 可展开全部标签；当前标签始终可见。关闭 JavaScript 时直接显示全部标签。
+- `/blog` 按年份归档，标签有独立静态页。博客沿用各栏目共享的窗口宽度和内容留白；宽屏限制正文行长，窄屏充分利用可用宽度。正文标题来自 front matter，建议从 `##` 开始分节。TREE 由 Markdown 标题自动生成，空间足够时置于正文右侧并与正文起点平齐；空间不足时移到标题下、正文前，不挤占正文宽度。启用 JavaScript 时显示阅读进度：双栏时在 TREE 下方，单栏时在右下角。支持脚注、代码块、表格、引用、图片与上下篇链接；无需 JavaScript 即可阅读。
 - 单反引号标记行内代码。三反引号代码块注明语言（如 `yaml`、`html`、`cpp`）后，构建时进行语法高亮；未知语言按纯文本显示，未注明时标为 `Text`。长行在块内横向滚动；启用 JavaScript 时可复制完整代码。
-- Mermaid 图使用官方 `default` 主题，预先导出为静态图片，不随网站昼夜模式改色。[架构图源文件](content/blog/images/architecture.mmd)可用 Mermaid CLI 的 `--theme default` 重新导出。
-- 已逐篇确认并迁移评论系统迁移记、嵌入式系统的可预测性、第一性原理理解 LLM 和周报 #10、#13。沿用原文日期及新站 slug，配图本地化，周报里的书签链接指向 `/bookmarks`。以后迁移仍需逐篇确认。
+- 直接写 `mermaid` 代码块，语言名后可选填图片替代文本。开发预览和构建自动使用官方 `default` 主题生成透明背景的 SVG，底色随正文切换，不需要维护单独的图文件；关闭 JavaScript 仍可阅读。语法错误会中止构建并指出文章和图号。
+
+  ```mermaid
+  flowchart LR
+    A[写 Markdown] --> B[预览图表]
+  ```
+
+- 旧站 `content/posts` 中 31 篇公开中文文章和周报已迁移，保留原日期和标签，首批 5 篇的链接不变。旧站草稿和英文版不迁移。Hugo 相册改用 Markdown 图片，Mermaid 源码保留在正文中；旧站开篇音乐不迁移，非本站域名的插图改为链接。
 - `/rss.xml` 提供公开文章摘要订阅，`/sitemap.xml` 列出静态栏目、标签和文章。两者默认使用 `http://127.0.0.1:4173`；对外部署前用 `SITE_URL=https://preview.example.org npm run build` 指定实际站点地址（仅协议、主机和可选端口）。不要直接发布带本地地址的构建产物。
 
 ## 管理 Photos

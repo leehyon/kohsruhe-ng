@@ -161,7 +161,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .band {
-  padding: 31px 39px 35px;
   overflow-wrap: anywhere;
 }
 .filters {
@@ -366,11 +365,6 @@ figcaption .meta {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (max-width: 920px) {
-  .band {
-    padding: 24px 23px;
-  }
-}
 @media (max-width: 720px) {
   .prints {
     grid-template-columns: minmax(0, 1fr);
@@ -378,11 +372,6 @@ figcaption .meta {
   .seg > * {
     height: 44px;
     padding: 0 14px;
-  }
-}
-@media (max-width: 620px) {
-  .band {
-    padding: 22px 13px;
   }
 }
 </style>

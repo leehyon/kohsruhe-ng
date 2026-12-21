@@ -242,11 +242,22 @@ button.cell:not(.search):hover {
   color: #bdbab1;
 }
 .win {
-  width: min(1160px, calc(100% - 64px));
+  --content-inset: 39px;
+  width: min(1200px, calc(100% - 52px));
   margin: 36px auto 44px;
   background: var(--paper);
   border: 1px solid var(--edge);
   box-shadow: 2px 2px #17161466;
+}
+.night .win {
+  --paper: #252523;
+  --well: #30302e;
+  --ink: #f2efe8;
+  --muted: #b8b3a8;
+  --rule: #575752;
+  --line: #3f3f3d;
+  border-color: var(--line);
+  color: var(--ink);
 }
 .caption {
   background: #10100f;
@@ -262,7 +273,7 @@ button.cell:not(.search):hover {
   grid-template-columns: minmax(285px, 1fr) min(65.3%, 704px);
   align-items: stretch;
   gap: 40px;
-  padding: 40px 39px 36px;
+  padding: 40px var(--content-inset) 36px;
 }
 .intro {
   display: flex;
@@ -975,7 +986,7 @@ html:has(.crt-full[open]) {
   opacity: 0.65;
 }
 .band {
-  padding: 31px 39px 35px;
+  padding: 31px var(--content-inset) 35px;
   border-top: 1px solid var(--rule);
   box-shadow: inset 0 1px var(--light);
 }
@@ -1035,12 +1046,11 @@ h2 {
 .entry:last-child {
   border-bottom: 0;
 }
-.entry:hover,
-.entry:focus-visible {
+.blog-page .entry:is(:hover, :focus-visible) {
   background: var(--yellow);
   color: #191811;
 }
-.entry:is(:hover, :focus-visible) .meta {
+.blog-page .entry:is(:hover, :focus-visible) .meta {
   color: inherit;
 }
 .entry .title {
@@ -1070,7 +1080,7 @@ footer {
   flex-wrap: wrap;
   color: var(--muted);
   border-top: 1px solid var(--rule);
-  padding: 9px 39px;
+  padding: 9px var(--content-inset);
 }
 #records,
 #recent,
@@ -1092,16 +1102,16 @@ footer {
   }
 }
 @media (max-width: 920px) {
+  .win {
+    --content-inset: 23px;
+  }
   .hero {
     grid-template-columns: minmax(0, 1fr);
-    padding: 23px 23px 25px;
+    padding: 23px var(--content-inset) 25px;
     gap: 24px;
   }
   .band {
-    padding: 24px 23px;
-  }
-  footer {
-    padding-inline: 23px;
+    padding: 24px var(--content-inset);
   }
   .chart {
     flex: none;
@@ -1110,6 +1120,7 @@ footer {
 }
 @media (max-width: 620px) {
   .win {
+    --content-inset: 13px;
     width: 100%;
     margin: 0 auto 152px;
     border-inline: 0;
@@ -1125,11 +1136,11 @@ footer {
     padding-inline: 5px;
   }
   .hero {
-    padding: 22px 13px 24px;
+    padding: 22px var(--content-inset) 24px;
     gap: 22px;
   }
   .band {
-    padding: 22px 13px;
+    padding: 22px var(--content-inset);
   }
   .lead {
     margin-top: 16px;
@@ -1192,9 +1203,6 @@ footer {
   }
   .entry .meta {
     grid-row: 2;
-  }
-  footer {
-    padding-inline: 13px;
   }
 }
 @media (max-width: 360px) {

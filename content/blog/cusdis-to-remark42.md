@@ -44,7 +44,21 @@ status: public
 
 ## 整体架构
 
-![公网经 Cloudflare Edge 和 cloudflared 隧道访问家庭内网的 Remark42](images/architecture.png)
+```mermaid 公网经 Cloudflare Edge 和 cloudflared 隧道访问家庭内网的 Remark42
+flowchart TB
+    User["公网用户"]
+    Edge["Cloudflare Edge<br/>域名、HTTPS、安全防护"]
+
+    subgraph Home["家庭内网 · 无公网 IP"]
+        Tunnel["cloudflared<br/>Docker 项目 A"]
+        Service["Remark42<br/>Docker 项目 B"]
+    end
+
+    User -->|"访问 comments.kohsruhe.com"| Edge
+    Tunnel ==>|"主动建立加密隧道"| Edge
+    Edge -->|"通过隧道转发请求"| Tunnel
+    Tunnel -->|"Docker 共享网络<br/>remark42:8080"| Service
+```
 
 > 对比以 FRP 一类的公网中转方案，主要区别是 Cloudflare Tunnel 使用 Cloudflare Edge 作为公网入口，并集成域名、HTTPS 和安全能力，而一般内网穿透通常依赖一台自行维护的公网中转服务器及端口映射。
 

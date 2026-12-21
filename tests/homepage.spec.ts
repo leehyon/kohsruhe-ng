@@ -319,6 +319,29 @@ test('one follow frame tracks hover, presses, keyboard focus and changing labels
   await expect(frame).toHaveCount(0);
 });
 
+test('latest posts use the lock frame without a row fill in either theme', async ({ page }) => {
+  await page.goto('/');
+  const recent = page.locator('#recent');
+  const row = recent.getByRole('link').first();
+  const frame = page.locator('.lockf.on');
+
+  for (const theme of ['day', 'night']) {
+    if (theme === 'night') {
+      await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    }
+    await row.hover();
+    await expect(frame).toHaveText(/Post 01/);
+    await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+    await page.mouse.move(2, 2);
+    await recent.focus();
+    await page.keyboard.press('Tab');
+    await expect(row).toBeFocused();
+    await expect(frame).toHaveText(/Post 01/);
+    await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+});
+
 test('changes the page channel, CRT power and theme after hydration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
@@ -423,23 +446,23 @@ test('dials intersect archive filters without changing the channel feed', async 
     const year = page.getByRole('button', { name: 'Year: 2026' });
     await expect(year).toBeVisible();
     await expect(year).toHaveCSS('--turn', '-112.5deg');
-    await expect(hits).toHaveCount(5);
+    await expect(hits).toHaveCount(18);
     const tag = page.getByRole('button', { name: /^Tag:/ });
     await tag.press('ArrowRight');
     await expect(tag).toHaveAccessibleName('Tag: newsletter');
     await expect(tag).toHaveCSS('--turn', '-112.5deg');
-    await expect(hits).toHaveText([/周报 #13/, /周报 #10/]);
+    await expect(hits).toHaveText([/周报 #13/, /周报 #12/, /周报 #11/, /周报 #10/, /周报 #09/]);
     await tag.tap();
     await expect(tag).toHaveAccessibleName('Tag: llm');
     await expect(tag).toHaveCSS('--turn', '-90deg');
-    await expect(hits).toHaveText([/第一性原理/, /周报 #10/]);
+    await expect(hits).toHaveText([/第一性原理/, /周报 #11/, /周报 #10/]);
     await year.press('Home');
     await expect(tag).toHaveAccessibleName('Tag: llm');
     for (let i = 0; i < 5; i++) await tag.press('ArrowRight');
-    await expect(tag).toHaveAccessibleName('Tag: remark42');
+    await expect(tag).toHaveAccessibleName('Tag: learning');
     await tag.press('ArrowRight');
     await expect(tag).toHaveAccessibleName('Tag: ALL');
-    await expect(hits).toHaveCount(5);
+    await expect(hits).toHaveCount(31);
     await expect(page.locator('#term-results')).not.toContainText('一段散步路线');
     await expect(page.locator('#recent .entry')).toHaveCount(5);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -457,16 +480,15 @@ test('empty years show no signal without changing the selected filters', async (
   const tag = page.getByRole('button', { name: /^Tag:/ });
   await tag.press('ArrowRight');
   await dial.press('End');
-  for (const year of [2022, 2023, 2024, 2025]) {
-    await expect(dial).toHaveAccessibleName(`Year: ${year}`);
-    await expect(scene).toHaveText(`NO SIGNAL · ${year}`);
-    expect(await scene.ariaSnapshot()).not.toContain('404');
-    await expect(page.locator('#screen .filters')).toContainText(String(year));
-    await dial.press('ArrowLeft');
-  }
+  await expect(dial).toHaveAccessibleName('Year: 2022');
+  await expect(scene).toHaveText('NO SIGNAL · 2022');
+  expect(await scene.ariaSnapshot()).not.toContain('404');
+  await expect(page.locator('#screen .filters')).toContainText('2022');
+  await dial.press('ArrowLeft');
+  await expect(dial).toHaveAccessibleName('Year: 2023');
   await expect(scene).toHaveCount(0);
-  await expect(page.locator('.term-hit')).toHaveCount(2);
-  await dial.click();
+  await expect(page.locator('.term-hit')).toHaveCount(3);
+  await dial.press('End');
   await expect(scene.locator('.voyager')).toHaveCSS('animation-name', 'none');
   const power = page.getByRole('button', { name: 'CRT power' });
   await power.click();
@@ -477,7 +499,7 @@ test('empty years show no signal without changing the selected filters', async (
   await expect(scene).toBeVisible();
   await expect(tag).toHaveAccessibleName('Tag: newsletter');
   await dial.press('Home');
-  await expect(page.locator('.term-hit')).toHaveCount(2);
+  await expect(page.locator('.term-hit')).toHaveCount(13);
 });
 
 test('CRT boots as a point then a line, collapses, and reboots after rapid toggles', async ({ page }) => {
@@ -720,7 +742,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   const tag = page.getByRole('button', { name: /^Tag:/ });
   await tag.press('ArrowRight');
   const results = screen.locator('#term-results');
-  await expect(results.getByRole('button')).toHaveCount(2);
+  await expect(results.getByRole('button')).toHaveCount(13);
   const result = results.getByRole('button', { name: /周报 #10/ });
   await result.click();
   await expect(screen.locator('article')).toContainText('HomeKit');
@@ -737,7 +759,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await term.click();
   await expect(now).toHaveCount(0);
   await expect(tag).toHaveAccessibleName('Tag: newsletter');
-  await expect(results.getByRole('button')).toHaveCount(2);
+  await expect(results.getByRole('button')).toHaveCount(13);
   await screen.getByRole('button', { name: 'Exit archive' }).click();
   await expect(archive).toBeFocused();
   await live.click();
@@ -770,22 +792,20 @@ test('TERM handles commands locally and narrows article matches with the dials',
   await input.press('Enter');
   await screen.getByRole('button', { name: 'Any posts about smart homes?' }).click();
   const hits = screen.locator('#term-results .term-hit');
-  await expect(hits).toHaveCount(1);
-  await expect(hits).toContainText('周报 #10');
+  await expect(hits).toHaveText([/家庭网络和全屋智能/, /周报 #10/]);
   await page.getByRole('button', { name: /^Tag:/ }).press('End');
   await expect(screen).toContainText('No matches.');
   await page.getByRole('button', { name: /^Tag:/ }).press('Home');
-  await expect(hits).toContainText('周报 #10');
+  await expect(hits).toHaveText([/家庭网络和全屋智能/, /周报 #10/]);
   await input.fill('写过哪些智能家居文章？');
   await input.press('Enter');
-  await expect(hits).toHaveCount(1);
-  await expect(hits).toContainText('周报 #10');
+  await expect(hits).toHaveText([/家庭网络和全屋智能/, /周报 #10/]);
   await input.fill('搜索 自托管');
   await input.press('Enter');
   await expect(hits).toContainText('Remark42');
   await input.fill('weekly');
   await screen.getByRole('button', { name: 'Run command' }).click();
-  await expect(hits).toHaveCount(2);
+  await expect(hits).toHaveCount(13);
   await input.press('/');
   await expect(input).toHaveValue('/');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -836,15 +856,15 @@ test('FULL preserves the current channel, expands LIVE and returns focus on exit
   await expect(exit).toBeInViewport({ ratio: 1 });
   await expect(input).toHaveValue('Weekly');
   await input.press('Enter');
-  await expect(full.locator('#term-results .term-hit')).toHaveCount(2);
+  await expect(full.locator('#term-results .term-hit')).toHaveCount(13);
   await page.keyboard.press('Escape');
   await expect(full).toHaveCount(0);
   await expect(toggle).toBeFocused();
-  await expect(screen.locator('#term-results .term-hit')).toHaveCount(2);
+  await expect(screen.locator('#term-results .term-hit')).toHaveCount(13);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
 
   await toggle.press('Enter');
-  await expect(full.locator('#term-results .term-hit')).toHaveCount(2);
+  await expect(full.locator('#term-results .term-hit')).toHaveCount(13);
   for (const viewport of [{ width: 1440, height: 900 }, { width: 640, height: 320 }]) {
     await page.setViewportSize(viewport);
     expect(await screen.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
@@ -898,19 +918,19 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette).toBeVisible();
   await expect(field).toBeFocused();
   await expect(palette.locator('li')).toHaveCount(10);
-  await expect(palette).toContainText(`${5 + BOOKMARKS.length} records`);
+  await expect(palette).toContainText(`${31 + BOOKMARKS.length} records`);
 
   await field.fill('零散笔记');
   await expect(palette.locator('li')).toHaveText(['Memos零散笔记']);
   for (const query of ['Now', '近况', 'Threads', 'LIVE']) {
     await field.fill(query);
-    await expect(palette).toContainText('No matches.');
+    await expect(palette.locator('.t').filter({ hasText: /^(Now|近况|Threads|LIVE)$/ })).toHaveCount(0);
   }
-  await field.fill('missing');
+  await field.fill('zqv-unmatched-archive-query');
   await expect(palette.locator('li:not([aria-disabled])')).toHaveCount(0);
   await expect(palette).toContainText('No matches.');
   await field.fill('vibe');
-  await expect(palette.locator('li').first()).toHaveText('05周报 #10 智能家居和 Vibe Coding 的尝试Weekly · 2026');
+  await expect(palette.getByRole('option', { name: /周报 #10.*Vibe Coding/ })).toBeVisible();
   await expect(palette.locator('li.on')).toHaveCount(1);
 
   // Esc closes and hands the keyboard back
@@ -923,10 +943,10 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   // The parent channel name finds its posts even when the result shows a sub-label.
   await page.keyboard.press('Meta+k');
   await field.fill('Blog');
-  await expect(palette.locator('li').filter({ hasText: /Blog|Weekly ·|Essays ·|Notes ·/ })).toHaveCount(6);
+  await expect(palette.locator('li').filter({ hasText: /Blog|Weekly ·|Essays ·|Notes ·/ })).toHaveCount(32);
   await expect(palette.locator('li.on')).toContainText('Blog');
   await page.keyboard.press('ArrowDown');
-  await expect(palette.locator('li.on')).toContainText('周报 #13');
+  await expect(palette.locator('li.on')).toContainText('聊聊通胀');
   await page.keyboard.press('ArrowUp');
   await expect(palette.locator('li.on')).toContainText('Blog');
   await field.press('Enter');
@@ -936,7 +956,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
 
   // Enter on a post opens its permalink
   await page.keyboard.press('Control+k');
-  await field.fill('嵌入式');
+  await field.fill('嵌入式系统的可预测性');
   await field.press('Enter');
   await expect(palette).toHaveCount(0);
   await expect(page).toHaveURL(/\/blog\/embedded-predictability$/);
@@ -1043,8 +1063,8 @@ test.describe('global search on a landscape phone', () => {
     const last = list.getByRole('option').last();
     await expect(last).toBeInViewport({ ratio: 1 });
     await last.tap();
-    await expect(page).toHaveURL(/\/blog\/weekly-10$/);
-    await expect(page.locator('article h1')).toContainText('周报 #10');
+    await expect(page).toHaveURL(/\/blog\/travel-map-on-about$/);
+    await expect(page.locator('article h1')).toContainText('给博客加了一张旅行地图');
     await opener.tap();
     await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
   });
@@ -1060,7 +1080,7 @@ test('CRT results scroll with the wheel without showing a scrollbar', async ({ p
   const last = results.getByRole('button').last();
   await expect(last).not.toBeInViewport();
   await results.hover();
-  await page.mouse.wheel(0, 400);
+  await page.mouse.wheel(0, await results.evaluate(node => node.scrollHeight));
   await expect(last).toBeInViewport({ ratio: 1 });
   const scrollTop = await results.evaluate((node) => node.scrollTop);
   expect(scrollTop).toBeGreaterThan(0);

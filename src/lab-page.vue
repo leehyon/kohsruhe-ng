@@ -56,9 +56,6 @@ const numbers = computed(() => [
 </template>
 
 <style scoped>
-.band {
-  padding: 31px 39px 35px;
-}
 /* the numbers row: a sunken panel split in four */
 .nums {
   margin: 0 0 16px;
@@ -120,6 +117,7 @@ const numbers = computed(() => [
   grid-template-columns: minmax(0, 1fr);
   font-weight: 600;
   background: var(--paper);
+  padding: 0 12px;
 }
 .tr.band .mono {
   margin-left: 8px;
@@ -142,11 +140,6 @@ a.tr:hover {
 }
 .muted {
   color: var(--muted);
-}
-@media (max-width: 920px) {
-  .band {
-    padding: 24px 23px;
-  }
 }
 @media (max-width: 720px) {
   .nums {
@@ -175,11 +168,6 @@ a.tr:hover {
   }
   .tr.head {
     display: none;
-  }
-}
-@media (max-width: 620px) {
-  .band {
-    padding: 22px 13px;
   }
 }
 </style>

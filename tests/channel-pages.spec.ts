@@ -43,25 +43,51 @@ test.describe('channel pages', () => {
     await page.goto('/');
     const shell = await page.locator('.site').elementHandle();
     await page.getByRole('button', { name: 'Switch to night mode' }).click();
-    const entry = page.locator('#recent [data-post="cusdis-to-remark42"]');
-    await expect(entry).toHaveAttribute('href', '/blog/cusdis-to-remark42');
+    const entry = page.locator('#recent [data-post="inflation-beyond-money"]');
+    await expect(entry).toHaveAttribute('href', '/blog/inflation-beyond-money');
     await entry.click();
-    await expect(page).toHaveTitle(/从 Cusdis 到 Remark42/);
+    await expect(page).toHaveTitle(/聊聊通胀/);
     await expect(page.locator('#desktop [aria-current]')).toHaveText('Blog');
     await page.goBack();
     await expect(entry).toBeFocused();
     await page.goForward();
-    await expect(page.locator('article')).toContainText('集成到 Hugo');
+    await expect(page.locator('article')).toContainText('从供求关系理解通胀');
     await page.locator('#desktop').getByRole('link', { name: 'Photos' }).click();
     await expect(page.locator('.photos-page')).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL(/\/blog\/cusdis-to-remark42$/);
+    await expect(page).toHaveURL(/\/blog\/inflation-beyond-money$/);
     await expect(page.locator('.site')).toHaveClass(/night/);
     expect(await shell.evaluate(node => node.isConnected)).toBe(true);
     expect(maps).toBe(1);
     await page.reload();
-    await expect(page.locator('article')).toContainText('集成到 Hugo');
+    await expect(page.locator('article')).toContainText('从供求关系理解通胀');
     await expect(page.locator('.caption')).toContainText('Blog');
+  });
+
+  test('night mode changes the Blog surfaces but keeps yellow highlights', async ({ page }) => {
+    await page.goto('/blog');
+    const content = page.locator('.win');
+    const archive = content.locator('.feed').first();
+    const tag = content.getByRole('navigation', { name: 'Tags' }).getByRole('link', { name: 'All' });
+    const channel = page.locator('#desktop').getByRole('link', { name: 'Blog' });
+    const background = (element: Locator) => element.evaluate(node => getComputedStyle(node).backgroundColor);
+    const [dayContent, dayArchive, mastheadAccent] = await Promise.all([content, archive, channel].map(background));
+    await expect(tag).toHaveCSS('background-color', mastheadAccent);
+
+    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await expect(content).not.toHaveCSS('background-color', dayContent);
+    await expect(archive).not.toHaveCSS('background-color', dayArchive);
+    await expect(archive).not.toHaveCSS('background-color', await background(content));
+    await expect(tag).toHaveCSS('background-color', mastheadAccent);
+    const row = archive.getByRole('link').first();
+    await row.hover();
+    await expect(row).toHaveCSS('background-color', mastheadAccent);
+    await expect(channel).toHaveCSS('background-color', mastheadAccent);
+
+    await page.getByRole('button', { name: 'Switch to day mode' }).click();
+    await expect(content).toHaveCSS('background-color', dayContent);
+    await expect(archive).toHaveCSS('background-color', dayArchive);
+    await expect(tag).toHaveCSS('background-color', mastheadAccent);
   });
 
   test('Blog, Memos, Photos, Media, Bookmarks and Lab open as pages of their own, and leave the homepage bands to the rest', async ({ page }) => {
@@ -77,8 +103,8 @@ test.describe('channel pages', () => {
     await expect(page).toHaveURL(/\/blog$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('01');
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
-    await expect(page.locator('.channel-heading .count')).toHaveText('5 posts');
-    await expect(page.locator('.feed .entry')).toHaveCount(5);
+    await expect(page.locator('.channel-heading .count')).toHaveText('31 posts');
+    await expect(page.locator('.feed .entry')).toHaveCount(31);
     await expect(page.locator('#desktop').getByRole('link', { name: 'Blog' }))
       .toHaveAttribute('aria-current', 'page');
     await expect(records).toHaveCount(0);
@@ -133,15 +159,15 @@ test.describe('channel pages', () => {
     await page.goto('/');
     const recent = page.locator('#recent .entry');
     await expect(recent).toHaveCount(5);
-    await expect(recent.first()).toContainText('周报 #13');
+    await expect(recent.first()).toContainText('聊聊通胀');
     await expect(page.locator('#records .channel-heading')).toHaveCount(0);
 
     await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
     await expect(page).toHaveURL(/\/blog$/);
     const entries = page.locator('.feed .entry');
-    await expect(entries).toHaveCount(5);
+    await expect(entries).toHaveCount(31);
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
-    await expect(page.locator('.channel-heading .count')).toHaveText('5 posts');
+    await expect(page.locator('.channel-heading .count')).toHaveText('31 posts');
 
     // A permalink opens the article, and Back returns focus to the entry it came from.
     const entry = entries.filter({ hasText: '嵌入式系统的可预测性' });
@@ -161,13 +187,31 @@ test.describe('channel pages', () => {
 
     // Picking Blog from the nav returns to the list.
     await entries.first().click();
-    await expect(page.locator('article h1')).toContainText('周报 #13');
+    await expect(page.locator('article h1')).toContainText('聊聊通胀');
     const blog = page.locator('#desktop').getByRole('link', { name: 'Blog' });
     await blog.click();
     await expect(page).toHaveURL(/\/blog$/);
-    await expect(page.locator('.feed .entry')).toHaveCount(5);
+    await expect(page.locator('.feed .entry')).toHaveCount(31);
     await expect(page.locator('article')).toHaveCount(0);
     await expect(blog).toBeFocused();
+  });
+
+  test('the home and channel content share the same frame and inset', async ({ page }) => {
+    const geometry = () => page.locator('.win').evaluate(frame => {
+      const band = frame.querySelector('main section.band')!;
+      const box = frame.getBoundingClientRect();
+      const style = getComputedStyle(band);
+      return [box.left, box.width, style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
+    });
+    for (const width of [1366, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      const home = await geometry();
+      for (const path of ['/blog', '/blog/tag/llm', '/blog/llm-first-principles', '/memos', '/photos', '/media', '/bookmarks', '/lab']) {
+        await page.goto(path);
+        expect(await geometry(), path).toEqual(home);
+      }
+    }
   });
 
   test('the Blog channel reaches /blog from the search palette on any page', async ({ page }) => {
@@ -511,8 +555,8 @@ test.describe('channel pages', () => {
       await expect(page).toHaveTitle(/从 Cusdis 到 Remark42/);
       await page.getByRole('link', { name: '← Back to Blog' }).click();
       await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
-      await expect(page.locator('.channel-heading .count')).toHaveText('5 posts');
-      await expect(page.locator('.feed .entry')).toHaveCount(5);
+      await expect(page.locator('.channel-heading .count')).toHaveText('31 posts');
+      await expect(page.locator('.feed .entry')).toHaveCount(31);
       await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
       await expect(page).toHaveURL(/\/#whoami$/);
       await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
