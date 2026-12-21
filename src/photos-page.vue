@@ -1,25 +1,29 @@
 <script setup lang="ts">
-// The Photos page: a grid of prints under the channel heading, each opening large in its own window.
 // Chip row, feed-on-hover and the print grid follow pseudoyuOS PhotoGrid.vue. See public/pseudoyuOS-LICENSE.txt.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { albums, tags } from 'virtual:photos';
 
 import ChannelHeading from './channel-heading.vue';
 import ImageViewer from './image-viewer.vue';
-import { PHOTOS } from './photos';
+import { channels, formatNumber } from './site';
+
+const { album, photoTag } = useRoute().meta;
+const photos = album?.photos ?? (photoTag
+  ? albums.flatMap(item => item.photos.filter(photo => photo.tags.includes(photoTag)))
+  : []);
+const gallery = album?.title ?? (photoTag ? `#${photoTag}` : undefined);
 
 const view = ref<'cover' | 'contain'>('contain');
 const open = ref(-1);
 const shot = ref<HTMLElement>();
 const feed = ref(-1);
 const clock = ref('');
+const dimensions = ref<string[]>([]);
 let tick: number | undefined;
 let coarseQuery: MediaQueryList | undefined;
 let observer: IntersectionObserver | undefined;
 let onCoarseChange: (() => void) | undefined;
-
-function pad(n: number) {
-  return String(n).padStart(2, '0');
-}
 
 function now() {
   clock.value = new Intl.DateTimeFormat('en-GB', {
@@ -29,6 +33,11 @@ function now() {
 
 function hover(event: PointerEvent, index: number) {
   if (event.pointerType === 'mouse') feed.value = index;
+}
+
+function measure(image: EventTarget | null) {
+  if (image instanceof HTMLImageElement && image.naturalWidth)
+    dimensions.value[Number(image.dataset.photoIndex)] = `${image.naturalWidth}×${image.naturalHeight}`;
 }
 
 function keep(index: number) {
@@ -63,6 +72,7 @@ watch(feed, (index) => {
 });
 
 onMounted(() => {
+  shot.value?.querySelectorAll('img[data-photo-index]').forEach(measure);
   coarseQuery = window.matchMedia('(hover: none)');
   onCoarseChange = () => observe(coarseQuery!.matches);
   coarseQuery.addEventListener('change', onCoarseChange);
@@ -79,15 +89,36 @@ onBeforeUnmount(() => {
 <template>
   <main class="photos-page">
     <section class="band">
-      <ChannelHeading channel="photos">{{ PHOTOS.length }} prints</ChannelHeading>
-      <div class="head">
+      <ChannelHeading channel="photos">
+        {{ gallery ? `${photos.length} ${photos.length === 1 ? 'print' : 'prints'}` : `${albums.length} ${albums.length === 1 ? 'album' : 'albums'}` }}
+      </ChannelHeading>
+      <nav class="filters" aria-label="Photo tags">
+        <RouterLink :to="channels.photos.path">Albums</RouterLink>
+        <RouterLink v-for="item in tags" :key="item.path" :to="item.path" lang="zh-CN">
+          #{{ item.tag }} · {{ item.count }}
+        </RouterLink>
+      </nav>
+      <div v-if="!gallery" class="albums">
+        <RouterLink v-for="(item, index) in albums" :key="item.path" class="album-card" :to="item.path">
+          <img :src="item.photos[0].file" alt="" loading="lazy">
+          <span class="album-label">
+            <span class="meta">{{ formatNumber(index + 1) }}</span>
+            <strong lang="zh-CN">{{ item.title }}</strong>
+            <span class="meta">{{ item.photos.length }} {{ item.photos.length === 1 ? 'print' : 'prints' }} →</span>
+          </span>
+        </RouterLink>
+        <p v-if="!albums.length">No albums yet.</p>
+      </div>
+      <div v-if="gallery" class="head">
+        <h3 lang="zh-CN">{{ gallery }}</h3>
         <span class="seg" role="group" aria-label="View">
           <button :class="{ on: view === 'cover' }" :aria-pressed="view === 'cover'" @click="view = 'cover'">Crop</button>
           <button :class="{ on: view === 'contain' }" :aria-pressed="view === 'contain'" @click="view = 'contain'">Whole</button>
         </span>
       </div>
-      <div ref="shot" class="prints">
-        <figure v-for="(photo, index) in PHOTOS" :key="photo.name">
+      <p v-if="album?.description" class="description" lang="zh-CN">{{ album.description }}</p>
+      <div v-if="gallery" ref="shot" class="prints">
+        <figure v-for="(photo, index) in photos" :key="index">
           <span
             class="shot" :class="{ feed: feed === index }"
             @pointerenter="hover($event, index)" @pointerleave="keep(index)"
@@ -96,8 +127,7 @@ onBeforeUnmount(() => {
               :src="photo.file"
               :alt="photo.caption"
               :data-photo-index="index"
-              :width="photo.width"
-              :height="photo.height"
+              @load="measure($event.currentTarget)"
               loading="lazy"
               :class="view === 'cover' ? 'crop' : 'whole'"
               tabindex="0"
@@ -111,19 +141,19 @@ onBeforeUnmount(() => {
               @click="open = index"
             >
             <span v-if="feed === index" class="hud" aria-hidden="true">
-              <b>CAM {{ pad(index + 1) }}/{{ pad(PHOTOS.length) }}</b><i>{{ photo.frame }}</i>
+              <b>CAM {{ formatNumber(index + 1) }}/{{ formatNumber(photos.length) }}</b>
               <span class="tc">{{ clock }}</span>
-              <span class="px">{{ photo.width }}×{{ photo.height }}</span>
+              <span v-if="dimensions[index]" class="px">{{ dimensions[index] }}</span>
             </span>
           </span>
           <figcaption class="lbl">
             <span lang="zh-CN">{{ photo.caption }}</span>
-            <span class="meta">{{ photo.place }} · {{ photo.time }}</span>
+            <RouterLink v-if="photoTag" class="link" :to="photo.albumPath" lang="zh-CN">{{ photo.album }} →</RouterLink>
           </figcaption>
         </figure>
       </div>
     </section>
-    <ImageViewer v-if="open >= 0" :photos="PHOTOS" :index="open"
+    <ImageViewer v-if="open >= 0" :photos="photos" :index="open"
       @close="open = -1" @step="open = $event"
     />
   </main>
@@ -132,9 +162,66 @@ onBeforeUnmount(() => {
 <style scoped>
 .band {
   padding: 31px 39px 35px;
+  overflow-wrap: anywhere;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.filters a {
+  border: 1px solid var(--rule);
+  color: inherit;
+  padding: 6px 10px;
+  text-decoration: none;
+  font: 13px/1.5 var(--mono);
+}
+.filters a:is(:hover, [aria-current]), .album-card:is(:hover, :focus-visible) .album-label {
+  background: var(--yellow);
+  color: #191811;
+}
+.albums {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+.album-card {
+  color: inherit;
+  text-decoration: none;
+  background: var(--well);
+  border: 1px solid var(--rule);
+}
+.album-card img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.album-label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px;
+}
+.album-label strong {
+  flex: 1;
+}
+.album-label .meta {
+  color: inherit;
+}
+.head h3 {
+  margin: 0 auto 0 0;
+}
+.description {
+  max-width: 42rem;
+  margin: 0 0 24px;
+  color: var(--muted);
+  white-space: pre-line;
 }
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 16px;
@@ -260,11 +347,6 @@ figcaption .meta {
   left: 6px;
   top: 6px;
   font-weight: 600;
-}
-.hud i {
-  right: 6px;
-  top: 6px;
-  font-style: normal;
 }
 .hud .tc {
   left: 6px;

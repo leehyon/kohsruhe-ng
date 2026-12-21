@@ -1,0 +1,10 @@
+title: 卡尔苏厄街头
+description: 午后的街道，雨里的电车站。沿着卡尔苏厄的电车线，看看这座城市在不同天气里的模样。
+status: public
+photos:
+  - file: /photos/karlsruhe-afternoon.svg
+    caption: 卡尔苏厄的午后
+    tags: [街拍, 风景]
+  - file: /photos/tram-in-the-rain.svg
+    caption: 雨天里的电车站
+    tags: [街拍]

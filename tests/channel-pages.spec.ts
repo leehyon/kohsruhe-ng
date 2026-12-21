@@ -70,7 +70,7 @@ test.describe('channel pages', () => {
     await expect(page).toHaveURL(/\/photos$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('03');
     await expect(page.locator('.channel-heading h2')).toHaveText('Photos');
-    await expect(page.locator('.channel-heading .count')).toHaveText('4 prints');
+    await expect(page.locator('.channel-heading .count')).toHaveText('2 albums');
     await expect(page.locator('#desktop').getByRole('link', { name: 'Photos' }))
       .toHaveAttribute('aria-current', 'page');
     await expect(records).toHaveCount(0);
@@ -189,15 +189,44 @@ test.describe('channel pages', () => {
     await expect(article).toHaveCount(0);
   });
 
+  test('Photos starts with covers and tags collect only matching prints across albums', async ({ page }) => {
+    await page.goto('/photos');
+    await expect(page.locator('.album-card img')).toHaveCount(2);
+    await expect(page.locator('.album-card img').last()).toHaveAttribute('src', '/photos/schlossgarten-morning.svg');
+    await expect(page.locator('.photos-page .description')).toHaveCount(0);
+    await expect(page.locator('.prints')).toHaveCount(0);
+    await page.getByRole('link', { name: '#风景 · 2' }).click();
+    await expect(page).toHaveTitle('#风景 · Photos · Kohsruhe');
+    const sitemap = await (await page.request.get('/sitemap.xml')).text();
+    expect(sitemap).toContain(`${new URL(page.url()).pathname}</loc>`);
+    expect(sitemap).toContain('/photos/mornings</loc>');
+    await page.reload();
+    await expect(page.locator('figcaption a')).toHaveText(['卡尔苏厄街头 →', '清晨的光 →']);
+    await page.locator('.prints img').first().click();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('dialog')).toHaveAccessibleName('Image: 王宫花园的清晨');
+    await expect(page.getByRole('dialog')).toContainText('清晨的光');
+    await page.keyboard.press('Escape');
+    await page.locator('figcaption a').last().click();
+    await expect(page).toHaveURL(/\/photos\/mornings$/);
+    await expect(page.locator('.photos-page .description')).toContainText('从王宫花园到厨房窗台');
+    await expect(page.locator('.prints img').first()).toHaveAttribute('src', '/photos/schlossgarten-morning.svg');
+    await expect(page.locator('.prints img').last()).toHaveAttribute('alt', '窗台上的罐子');
+    await page.goBack();
+    await expect(page.locator('.photos-page .description')).toHaveCount(0);
+    await expect(page.locator('.prints img').last()).toHaveAttribute('alt', '王宫花园的清晨');
+    await page.getByRole('link', { name: 'Albums' }).click();
+    await expect(page.locator('.album-card')).toHaveCount(2);
+  });
 
   test('the Photos page shows prints on a grid, and a print opens large with its neighbours', async ({ page }) => {
     await page.goto('/photos');
+    await page.getByRole('link', { name: /卡尔苏厄街头/ }).click();
     const prints = page.locator('.prints figure');
-    await expect(prints).toHaveCount(4);
+    await expect(prints).toHaveCount(2);
     const first = page.locator('.prints img').first();
-    await expect(first).toHaveAttribute('width', '1600');
-    await expect(first).toHaveAttribute('height', '1067');
-    await expect(page.locator('.prints img').nth(1)).toHaveAttribute('height', '1600');
+    await expect.poll(() => first.evaluate(img => img.clientWidth > img.clientHeight)).toBe(true);
+    await expect.poll(() => page.locator('.prints img').last().evaluate(img => img.clientHeight > img.clientWidth)).toBe(true);
 
     // Crop / Whole switches between a square crop and each print's own shape
     const crop = page.getByRole('button', { name: 'Crop' });
@@ -216,7 +245,7 @@ test.describe('channel pages', () => {
     // hovering a print shows the camera feed; leaving takes it away
     await first.hover();
     await expect(page.locator('.shot.feed')).toHaveCount(1);
-    await expect(page.locator('.hud')).toContainText('CAM 01/04');
+    await expect(page.locator('.hud')).toContainText('CAM 01/02');
     await expect(page.locator('.hud')).toContainText('1600×1067');
     await page.mouse.move(2, 2);
     await expect(page.locator('.shot.feed')).toHaveCount(0);
@@ -229,17 +258,17 @@ test.describe('channel pages', () => {
     await expect(viewer.locator('img')).toHaveAttribute('src', '/photos/karlsruhe-afternoon.svg');
     await expect(viewer.getByRole('button', { name: 'Close' })).toBeFocused();
     await expect(viewer.getByRole('button', { name: 'Previous image' })).toBeDisabled();
-    await expect(viewer.locator('.at')).toHaveText('CAM 01/04');
+    await expect(viewer.locator('.at')).toHaveText('CAM 01/02');
 
     // the arrows step through the prints in the order they hang
     await page.keyboard.press('ArrowRight');
     await expect(viewer).toHaveAccessibleName('Image: 雨天里的电车站');
     await expect(viewer.locator('img')).toHaveAttribute('src', '/photos/tram-in-the-rain.svg');
-    await expect(viewer.locator('.at')).toHaveText('CAM 02/04');
+    await expect(viewer.locator('.at')).toHaveText('CAM 02/02');
     await page.keyboard.press('ArrowLeft');
     await expect(viewer.locator('img')).toHaveAttribute('src', '/photos/karlsruhe-afternoon.svg');
     await viewer.getByRole('button', { name: 'Next image' }).click();
-    await expect(viewer.locator('.at')).toHaveText('CAM 02/04');
+    await expect(viewer.locator('.at')).toHaveText('CAM 02/02');
 
     // Tab stays inside the window, Esc closes it and hands the focus back to the print
     await page.keyboard.press('Tab');
@@ -254,8 +283,8 @@ test.describe('channel pages', () => {
     await page.keyboard.press('Escape');
 
     // the last print has no next
-    await page.locator('.prints img').nth(3).click();
-    const last = page.getByRole('dialog', { name: 'Image: 窗台上的罐子' });
+    await page.locator('.prints img').last().click();
+    const last = page.getByRole('dialog', { name: 'Image: 雨天里的电车站' });
     await expect(last.getByRole('button', { name: 'Next image' })).toBeDisabled();
     await page.mouse.click(4, 4);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -378,7 +407,7 @@ test.describe('channel pages', () => {
   });
 
   test('photo viewer handles keys and swipes only when it is the top layer', async ({ page }) => {
-    await page.goto('/photos');
+    await page.goto('/photos/karlsruhe');
     const first = page.locator('.prints img').first();
     const viewer = page.getByRole('dialog', { name: 'Image: 卡尔苏厄的午后' });
     const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
@@ -412,10 +441,10 @@ test.describe('channel pages', () => {
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await expect(field).toHaveValue('博客');
-    await expect(viewer.locator('.at')).toHaveText('CAM 01/04');
+    await expect(viewer.locator('.at')).toHaveText('CAM 01/02');
     expect(await field.evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(0);
     await swipeLeft(field);
-    await expect(page.locator('.viewer .at')).toHaveText('CAM 01/04');
+    await expect(page.locator('.viewer .at')).toHaveText('CAM 01/02');
 
     // first Esc closes the palette and returns focus to the viewer; the second closes the viewer
     await page.keyboard.press('Escape');
@@ -431,9 +460,9 @@ test.describe('channel pages', () => {
     const reopened = page.getByRole('dialog');
     await expect(reopened).toBeVisible();
     await swipeLeft(reopened.locator('img'));
-    await expect(reopened.locator('.at')).toHaveText('CAM 02/04');
+    await expect(reopened.locator('.at')).toHaveText('CAM 02/02');
     await page.keyboard.press('ArrowLeft');
-    await expect(reopened.locator('.at')).toHaveText('CAM 01/04');
+    await expect(reopened.locator('.at')).toHaveText('CAM 01/02');
     await page.keyboard.press('Escape');
     await expect(reopened).toHaveCount(0);
   });
@@ -466,7 +495,11 @@ test.describe('channel pages', () => {
       await expect(page.locator('.timeline')).toHaveCount(0);
       await page.goto('/photos');
       await expect(page.locator('.channel-heading h2')).toHaveText('Photos');
-      await expect(page.locator('.prints img')).toHaveCount(4);
+      await expect(page.locator('.album-card')).toHaveCount(2);
+      await page.getByRole('link', { name: '#风景 · 2' }).click();
+      await expect(page.locator('.prints img')).toHaveCount(2);
+      await page.locator('figcaption a').first().click();
+      await expect(page).toHaveTitle('卡尔苏厄街头 · Photos · Kohsruhe');
       await page.goto('/media');
       await expect(page.locator('.channel-heading h2')).toHaveText('Media');
       await expect(page.locator('.tbl .tr')).toHaveCount(6);
@@ -488,6 +521,8 @@ test.describe('channel pages', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/photos');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await page.locator('.album-card').first().click();
+    await expect(page.locator('.prints figure')).toHaveCount(2);
     const boxes = await page.locator('.prints figure').evaluateAll((figures) =>
       figures.map((figure) => figure.getBoundingClientRect().x));
     expect(new Set(boxes.map((x) => Math.round(x))).size).toBe(1);

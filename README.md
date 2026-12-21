@@ -45,6 +45,28 @@ status: draft
 - 已逐篇确认并迁移评论系统迁移记、嵌入式系统的可预测性、第一性原理理解 LLM 和周报 #10、#13。沿用原文日期及新站 slug，配图本地化，架构图转为静态 PNG，周报里的书签链接指向 `/bookmarks`。以后迁移仍需逐篇确认。
 - `/rss.xml` 提供公开文章摘要订阅，`/sitemap.xml` 列出静态栏目、标签和文章。两者默认使用 `http://127.0.0.1:4173`；对外部署前用 `SITE_URL=https://preview.example.org npm run build` 指定实际站点地址（仅协议、主机和可选端口）。不要直接发布带本地地址的构建产物。
 
+## 管理 Photos
+
+在 [content/photos](content/photos) 里每个主题写一份 YAML，例如一次出游、一次街拍或持续更新的系列。文件名（小写英文字母、数字、单连字符分隔）决定永久链接，例如 `karlsruhe.yaml` 对应 `/photos/karlsruhe`。相册按文件名排序，照片按 YAML 顺序展示，第一张是封面。
+
+```yaml
+title: 卡尔苏厄街头
+description: 午后的街道，雨里的电车站。
+status: public
+photos:
+  - file: /photos/karlsruhe-afternoon.svg
+    caption: 卡尔苏厄的午后
+    tags: [街拍, 风景]
+  - file: https://images.kohsruhe.com/photos/tram.webp
+    caption: 雨天里的电车站
+    tags: [街拍]
+```
+
+- `description` 为可选的主题介绍，显示在相册标题下方，支持多行纯文本。换封面只需将目标照片移到 `photos` 第一项。
+- 每张照片只填 `file`、`caption` 和 `tags`。`file` 自动识别本地路径（`/photos/文件名`，对应 `public/photos/`）和 R2 地址（`https://images.kohsruhe.com/`）。浏览器加载图片后自动读取尺寸。
+- 每张照片独立填写 `tags`，无标签写 `[]`。无需维护分类清单；例如加入 `人像` 后，构建会自动生成跨主题的人像页，重复标签只计一次。
+- `status` 为相册级别。只有 `public` 进入站点、标签统计和 Sitemap，`draft`、`private` 不输出相册内容。此设置不保护源码、公开的 R2 地址或 `public/` 中的文件。
+
 ## Memos
 
 Memos 由同源 `GET /api/moments` 提供。生产只读 Workers KV 的最新公开快照，不会因访客访问而请求 Memos。本地 `npm run dev` 和 `npm run preview` 仍直读 Memos，复用生产同步的发布规则（见 [ADR-002](docs/decisions/kohsruhe-decision-records.md)）。
@@ -98,7 +120,7 @@ node scripts/memos-fetch.mjs
 - `TERM` 和 `LIVE` 的旋钮都按整圈 16 等分排布，每步 22.5°；正上方有一条刻度，左右各六条对称排列，底部留白。切入 `LIVE` 时，两个旋钮都从与 `TERM` 的 `ALL` 相同的刻度起步。左旋钮移向较新的动态，右旋钮移向较旧的动态；每步顺时针转一格，到第 13 格后再拧一步，指针会沿刻度逆时针转回起点，动态列表不循环。可随时手动滚动，开启减少动态效果时直接定位。
 - 切入 `02 LIVE` 时浏览器才向 [Mastodon](https://ohai.social/@leehyon) 请求最近 20 条动态，只保留公开原创，排除回复和转发。首屏在本地缓存 6 小时，跨刷新复用；到期后下次切入时更新，失败保留旧内容并可重试。列表隐藏滚动条，可用滚轮、触摸或键盘浏览；内容从屏幕上缘渐隐滑出。时间为 UTC，点击时间打开原文。普通模式只显示图片数量，不请求图片；`FULL` 展开正文和链接、按需加载图片预览，并可加载更早的动态。点击图片在新标签打开原图。有内容警告或敏感标记的动态默认折叠。
 - 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、About。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。
-- Photos 页（`/photos`）是一面照片墙：四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态（去色加扫描线，角标显示 CAM 序号、帧号、本地时间与像素尺寸）。点击或按 Enter 在独立窗口中放大，方向键或 ‹ › 按悬挂顺序切换，触屏左右滑动同理，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；照片为本地自绘的示例图（`public/photos/*.svg`），尺寸写在 `src/photos.ts` 里以便图片到达前就占好位置。
+- Photos 页（`/photos`）只展示主题封面、标题、张数与标签。进入主题后查看该相册；点击标签则跨主题展示匹配照片，并链接回各自的相册。照片墙为四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态。点击或按 Enter 放大，方向键、‹ › 或触屏滑动在当前结果内切换，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；当前照片为本地自绘的示例图。
 - Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime），每类 5 条示例。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。表格列为 Title / By / Year / Note，Year 与 Note 只在该类有条目填写时出现。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
 - Bookmarks 页（`/bookmarks`）按上游顺序静态展示最近 20 条外部书签，不再按日期分组；每条显示 UTC 收录日期、标题、来源域名和 AI 生成的 TL;DR（有则完整显示）。标题链接到原文，列表末尾的 `Browse older bookmarks` 链接到旧仓库完整归档；访客浏览时不会请求 GitHub 索引。
 - Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。条目为示例，数据在 `src/lab.ts`。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。

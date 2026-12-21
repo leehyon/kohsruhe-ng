@@ -13,6 +13,8 @@ import MediaPage from './media-page.vue';
 import MemosPage from './memos-page.vue';
 import { waitForMemosLayout } from './moments';
 import PhotosPage from './photos-page.vue';
+import { albums, tags as photoTags } from 'virtual:photos';
+import type { Album } from './photos';
 import { ABOUT_HASH, ABOUT_ID, channels, type ChannelId } from './site';
 import SiteShell from './site-shell.vue';
 
@@ -21,6 +23,8 @@ declare module 'vue-router' {
     channel: ChannelId;
     post?: ArchivePost;
     tag?: string;
+    album?: Album;
+    photoTag?: string;
   }
 }
 
@@ -81,6 +85,12 @@ export const createApp = ViteSSG(SiteShell, {
     })),
     page('memos', MemosPage),
     page('photos', PhotosPage),
+    ...albums.map(album => ({
+      path: album.path, component: PhotosPage, meta: { channel: 'photos' as const, album },
+    })),
+    ...photoTags.map(({ path, tag }) => ({
+      path, component: PhotosPage, meta: { channel: 'photos' as const, photoTag: tag },
+    })),
     page('media', MediaPage),
     page('bookmarks', BookmarksPage),
     page('lab', LabPage),

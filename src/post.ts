@@ -5,9 +5,9 @@ export interface Story {
   headings: { id: string; title: string; level: number }[];
 }
 
-export function tagPath(tag: string) {
+export function tagPath(tag: string, base = '/blog') {
   const key = tag.replace(/[^a-z0-9_-]/gu, char => `~${char.codePointAt(0)!.toString(16)}~`);
-  return `/blog/tag/${key}`;
+  return `${base}/tag/${key}`;
 }
 
 export interface Post {

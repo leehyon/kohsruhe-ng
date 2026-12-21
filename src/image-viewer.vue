@@ -94,7 +94,7 @@ onUnmounted(() => {
     >
       <figure class="lb" @click.stop>
         <div class="wbar">
-          <span class="ell">{{ photo.caption }} · {{ photo.place }}</span>
+          <span class="ell">{{ photo.caption }} · {{ photo.album }}</span>
           <span class="grow"></span>
           <template v-if="photos.length > 1">
             <button
@@ -112,10 +112,7 @@ onUnmounted(() => {
             @click="$emit('close')"
           >×</button>
         </div>
-        <img
-          :src="photo.file" :alt="photo.caption" :width="photo.width" :height="photo.height"
-          :style="{ '--w': `${photo.width}px`, '--r': photo.width / photo.height }"
-        >
+        <img :src="photo.file" :alt="photo.caption">
       </figure>
     </div>
   </Teleport>
@@ -197,12 +194,6 @@ onUnmounted(() => {
   max-height: calc(100dvh - 78px);
   object-fit: contain;
   background: var(--well);
-}
-/* its shape known: as wide as it is, the screen or the screen's height allow, and tall by its ratio */
-.lb img:where([style*='--r']) {
-  width: min(var(--w), calc(100vw - 50px), calc((100dvh - 78px) * var(--r)));
-  aspect-ratio: var(--r);
-  height: auto;
 }
 /* a finger needs 44px, and the window keeps one size from image to image, so ‹ › stay under the finger */
 @media (max-width: 720px), (pointer: coarse) {

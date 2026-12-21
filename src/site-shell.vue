@@ -20,24 +20,25 @@ const section = computed(() => channels[channel.value]?.name ?? 'Not found');
 const sections = computed(() => {
   if (route.meta.channel === 'home') return '.hero, #records .band, #whoami';
   if (route.meta.post) return '.prose h2';
-  return channel.value === 'photos' ? '.prints figure' : '.band';
+  return channel.value === 'photos' ? '.prints figure, .album-card' : '.band';
 });
 const descriptions: Record<ChannelId, string> = {
   home: "Kohsruhe, my journal from five cities I've called home.",
   about: 'About Kohsruhe and the places I have visited.',
   blog: '按年份和标签浏览 Kohsruhe 的周报、随笔与技术笔记。',
   memos: 'Kohsruhe 的公开速记，记录日常片段和零散想法。',
-  photos: '来自生活与旅行的照片。',
+  photos: '按主题浏览生活和旅行相册，或按标签查看不同相册中的照片。',
   media: '读过的书、看过的电影和剧集，以及玩过的游戏。',
   bookmarks: '最近收藏的文章、来源与阅读摘要。',
   lab: '个人实验室，收录开发项目、工具与原型。',
 };
 useHead(() => {
-  const { post, tag } = route.meta;
+  const { post, tag, album, photoTag } = route.meta;
+  const gallery = album?.title ?? (photoTag ? `#${photoTag}` : undefined);
   return {
-    title: `${post?.title ?? (tag ? `#${tag} · Blog` : section.value)} · Kohsruhe`,
-    meta: [{ name: 'description', content: post?.excerpt
-      ?? (tag ? `Kohsruhe 中标记为「${tag}」的文章。` : descriptions[channel.value]) }],
+    title: `${post?.title ?? (gallery ? `${gallery} · Photos` : tag ? `#${tag} · Blog` : section.value)} · Kohsruhe`,
+    meta: [{ name: 'description', content: post?.excerpt ?? album?.description
+      ?? (gallery ? `Kohsruhe 摄影集 · ${gallery}` : tag ? `Kohsruhe 中标记为「${tag}」的文章。` : descriptions[channel.value]) }],
     link: [{ rel: 'alternate', type: 'application/rss+xml', title: 'Kohsruhe', href: '/rss.xml' }],
   };
 });
@@ -83,7 +84,7 @@ onUnmounted(() => window.clearInterval(timer));
       <nav class="direct" aria-label="Channel shortcuts">
         <ChannelLinks :current="channel" />
       </nav>
-      <RouterView v-if="route.matched.length" />
+      <RouterView v-if="route.matched.length" :key="channel === 'photos' ? route.path : undefined" />
       <main v-else><section class="band"><h2>Page not found</h2></section></main>
       <footer>
         <a class="link" href="/rss.xml">KOHSRUHE / RSS</a><span>Clock shows your local time</span><span>Map data © OpenStreetMap contributors</span>

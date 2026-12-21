@@ -92,7 +92,7 @@ export function readBlog(root: string) {
   return { posts, bodies, images, search };
 }
 
-function feeds(posts: Post[]) {
+function feeds(posts: Post[], extraPaths: string[]) {
   const origin = new URL(process.env.SITE_URL ?? 'http://127.0.0.1:4173');
   if (!['https:', 'http:'].includes(origin.protocol) || origin.href !== `${origin.origin}/`)
     throw new Error('SITE_URL must be an HTTP(S) origin without credentials, path, query or hash');
@@ -107,6 +107,7 @@ function feeds(posts: Post[]) {
 <pubDate>${new Date(post.date).toUTCString()}</pubDate><description>${escape(post.excerpt)}</description></item>`;
   });
   for (const tag of new Set(posts.flatMap(post => post.tags))) paths.push(tagPath(tag));
+  paths.push(...extraPaths);
   const xml = '<?xml version="1.0" encoding="UTF-8"?>';
   return new Map([
     ['rss.xml', `${xml}
@@ -121,7 +122,7 @@ ${paths.map(path => `<url><loc>${url(path)}</loc></url>`).join('\n')}
   ]);
 }
 
-export function blog(root: string): Plugin {
+export function blog(root: string, extraPaths: string[] = []): Plugin {
   let catalog: ReturnType<typeof readBlog>;
   let xml: Map<string, string>;
   let build = false;
@@ -132,7 +133,7 @@ export function blog(root: string): Plugin {
     },
     buildStart() {
       catalog = readBlog(root);
-      xml = feeds(catalog.posts);
+      xml = feeds(catalog.posts, extraPaths);
       if (!build) return;
       for (const [fileName, source] of [...catalog.images, ...xml])
         this.emitFile({ type: 'asset', fileName, source });

@@ -1,56 +1,27 @@
-/** The photos on /photos: drawn plates, each with the size it is drawn at so a print holds its box before it arrives. */
+import { tagPath } from './post';
+import { channels } from './site';
+
 export interface PhotoEntry {
-  name: string;
   file: string;
-  width: number;
-  height: number;
   caption: string;
-  /** the frame the camera numbered it, as a print's file name carries */
-  frame: string;
-  place: string;
-  /** the local time it was taken at */
-  time: string;
+  tags: string[];
+  album: string;
+  albumPath: string;
 }
 
-export const PHOTOS: PhotoEntry[] = [
-  {
-    name: 'karlsruhe-afternoon',
-    file: '/photos/karlsruhe-afternoon.svg',
-    width: 1600,
-    height: 1067,
-    caption: '卡尔苏厄的午后',
-    frame: 'KAR 01',
-    place: 'Karlsruhe',
-    time: '15:20',
-  },
-  {
-    name: 'tram-in-the-rain',
-    file: '/photos/tram-in-the-rain.svg',
-    width: 1067,
-    height: 1600,
-    caption: '雨天里的电车站',
-    frame: 'KAR 02',
-    place: 'Karlsruhe',
-    time: '17:42',
-  },
-  {
-    name: 'schlossgarten-morning',
-    file: '/photos/schlossgarten-morning.svg',
-    width: 1200,
-    height: 1200,
-    caption: '王宫花园的清晨',
-    frame: 'KAR 03',
-    place: 'Schlossgarten',
-    time: '07:10',
-  },
-  {
-    name: 'kitchen-sill',
-    file: '/photos/kitchen-sill.svg',
-    width: 1600,
-    height: 900,
-    caption: '窗台上的罐子',
-    frame: 'KAR 04',
-    place: 'Kitchen',
-    time: '10:05',
-  },
-];
+export interface Album {
+  path: string;
+  title: string;
+  description?: string;
+  photos: PhotoEntry[];
+}
+
+export function photoTags(albums: Album[]) {
+  const tags = new Map<string, number>();
+  for (const album of albums) {
+    for (const photo of album.photos) {
+      for (const tag of photo.tags) tags.set(tag, (tags.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...tags].map(([tag, count]) => ({ tag, count, path: tagPath(tag, channels.photos.path) }));
+}
