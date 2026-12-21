@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { BOOKMARKS } from '../src/bookmarks';
 
 test('prerenders the homepage and five-city TRACE without JavaScript', async ({ browser }) => {
   const page = await browser.newPage({
@@ -23,7 +24,7 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
     ]);
     await expect(page.locator('.map-label')).toContainText('LAST STOP SHA');
     await expect(page.locator('#recent .entry')).toHaveCount(5);
-    await expect(page.getByText('Sample posts · Clock shows your local time')).toBeVisible();
+    await expect(page.getByText('Clock shows your local time')).toBeVisible();
   } finally {
     await page.close();
   }
@@ -353,11 +354,11 @@ test('dials intersect archive filters without changing the channel feed', async 
     await tag.tap();
     await expect(tag).toHaveAccessibleName('Tag: llm');
     await expect(tag).toHaveCSS('--turn', '-90deg');
-    await expect(hits).toHaveText([/周报 #10/, /第一性原理/]);
+    await expect(hits).toHaveText([/第一性原理/, /周报 #10/]);
     await year.press('Home');
     await expect(tag).toHaveAccessibleName('Tag: llm');
     for (let i = 0; i < 5; i++) await tag.press('ArrowRight');
-    await expect(tag).toHaveAccessibleName('Tag: vlog');
+    await expect(tag).toHaveAccessibleName('Tag: remark42');
     await tag.press('ArrowRight');
     await expect(tag).toHaveAccessibleName('Tag: ALL');
     await expect(hits).toHaveCount(5);
@@ -644,7 +645,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await expect(results.getByRole('button')).toHaveCount(2);
   const result = results.getByRole('button', { name: /周报 #10/ });
   await result.click();
-  await expect(screen.locator('article')).toContainText('哪些家务值得交给自动化');
+  await expect(screen.locator('article')).toContainText('HomeKit');
   const back = screen.getByRole('button', { name: 'Back to results' });
   await expect(back).toBeFocused();
   await back.click();
@@ -701,7 +702,7 @@ test('TERM handles commands locally and narrows article matches with the dials',
   await input.press('Enter');
   await expect(hits).toHaveCount(1);
   await expect(hits).toContainText('周报 #10');
-  await input.fill('搜索 备份');
+  await input.fill('搜索 自托管');
   await input.press('Enter');
   await expect(hits).toContainText('Remark42');
   await input.fill('weekly');
@@ -819,7 +820,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette).toBeVisible();
   await expect(field).toBeFocused();
   await expect(palette.locator('li')).toHaveCount(10);
-  await expect(palette).toContainText('5 records');
+  await expect(palette).toContainText(`${5 + BOOKMARKS.length} records`);
 
   await field.fill('零散笔记');
   await expect(palette.locator('li')).toHaveText(['Memos零散笔记']);
@@ -831,7 +832,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette.locator('li:not([aria-disabled])')).toHaveCount(0);
   await expect(palette).toContainText('No matches.');
   await field.fill('vibe');
-  await expect(palette.locator('li')).toHaveText(['04周报 #10 智能家居和 Vibe Coding 的尝试Weekly · 2026']);
+  await expect(palette.locator('li').first()).toHaveText('05周报 #10 智能家居和 Vibe Coding 的尝试Weekly · 2026');
   await expect(palette.locator('li.on')).toHaveCount(1);
 
   // Esc closes and hands the keyboard back
@@ -844,10 +845,10 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   // The parent channel name finds its posts even when the result shows a sub-label.
   await page.keyboard.press('Meta+k');
   await field.fill('Blog');
-  await expect(palette.locator('li')).toHaveCount(6);
+  await expect(palette.locator('li').filter({ hasText: /Blog|Weekly ·|Essays ·|Notes ·/ })).toHaveCount(6);
   await expect(palette.locator('li.on')).toContainText('Blog');
   await page.keyboard.press('ArrowDown');
-  await expect(palette.locator('li.on')).toContainText('从 Cusdis 到 Remark42');
+  await expect(palette.locator('li.on')).toContainText('周报 #13');
   await page.keyboard.press('ArrowUp');
   await expect(palette.locator('li.on')).toContainText('Blog');
   await field.press('Enter');
@@ -861,7 +862,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await field.press('Enter');
   await expect(palette).toHaveCount(0);
   await expect(page).toHaveURL(/\/blog\/embedded-predictability$/);
-  await expect(page.locator('article h2')).toHaveText('嵌入式系统的可预测性');
+  await expect(page.locator('article h1')).toHaveText('嵌入式系统的可预测性');
   await expect(page.locator('#records')).toHaveCount(0);
 
   // The open button, backdrop click and Tab trap
@@ -964,8 +965,8 @@ test.describe('global search on a landscape phone', () => {
     const last = list.getByRole('option').last();
     await expect(last).toBeInViewport({ ratio: 1 });
     await last.tap();
-    await expect(page).toHaveURL(/\/blog\/llm-first-principles$/);
-    await expect(page.locator('article h2')).toHaveText('第一性原理理解 LLM');
+    await expect(page).toHaveURL(/\/blog\/weekly-10$/);
+    await expect(page.locator('article h1')).toContainText('周报 #10');
     await opener.tap();
     await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
   });

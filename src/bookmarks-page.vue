@@ -17,7 +17,7 @@ const dayFormat = new Intl.DateTimeFormat('en-US', {
 
       <p v-if="!BOOKMARKS.length" class="bookmark-empty">No bookmarks published yet.</p>
       <ul v-else class="bookmark-list" role="list">
-        <li v-for="entry in BOOKMARKS" :key="entry.url" class="bookmark-entry">
+        <li v-for="(entry, index) in BOOKMARKS" :id="`bookmark-${index}`" :key="entry.url" class="bookmark-entry" tabindex="-1">
           <div class="bookmark-source">
             <time :datetime="entry.date">{{ dayFormat.format(new Date(entry.date)) }}</time>
             <span class="bookmark-host">{{ hostOf(entry.url) }}</span>
@@ -67,6 +67,7 @@ const dayFormat = new Intl.DateTimeFormat('en-US', {
   border-top: 1px solid var(--rule);
 }
 .bookmark-entry {
+  scroll-margin-top: 64px;
   display: grid;
   grid-template-columns: 7ch minmax(0, 1fr) minmax(0, 22%);
   align-items: baseline;

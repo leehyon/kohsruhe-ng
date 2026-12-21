@@ -1,9 +1,11 @@
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import MarkdownIt from 'markdown-it';
+import footnote from 'markdown-it-footnote';
 import type { Plugin } from 'vite';
 import { parseDocument } from 'yaml';
-import { kinds, type Post } from '../src/post';
+import { kinds, tagPath, type Post, type Story } from '../src/post';
+import { channels } from '../src/site';
 
 function text(value: unknown): value is string {
   return typeof value === 'string' && !!value.trim() && value === value.trim();
@@ -11,10 +13,12 @@ function text(value: unknown): value is string {
 
 export function readBlog(root: string) {
   const posts: Post[] = [];
-  const bodies = new Map<string, string>();
+  const bodies = new Map<string, Story>();
+  const search = new Map<string, string>();
   const images = new Map<string, Buffer>();
   const slugs = new Set<string>();
-  const folder = join(root, 'posts');
+  const folder = join(root, 'blog');
+  const imageFolder = join(folder, 'images');
   for (const file of readdirSync(folder).filter(name => name.endsWith('.md'))) {
     const source = readFileSync(join(folder, file), 'utf8').replaceAll('\r\n', '\n');
     const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(source);
@@ -40,16 +44,21 @@ export function readBlog(root: string) {
     if (!kinds.includes(kind)) throw new Error(`${file}: invalid kind`);
     if (!Array.isArray(tags) || !tags.every(text)) throw new Error(`${file}: invalid tags`);
 
-    const md = new MarkdownIt();
+    const md = new MarkdownIt().use(footnote);
     const image = md.renderer.rules.image!;
     md.renderer.rules.image = (tokens, index, options, env, renderer) => {
       const token = tokens[index];
-      const name = token.attrGet('src');
+      const src = token.attrGet('src');
+      if (src && URL.canParse(src)) {
+        const url = new URL(src);
+        if (url.protocol === 'https:' && url.origin === 'https://images.kohsruhe.com' && !url.username && !url.password)
+          return image(tokens, index, options, env, renderer);
+      }
+      const name = src?.startsWith('images/') && src.slice('images/'.length);
       if (!name || !/^[\w-]+\.(?:png|jpe?g|webp|gif|avif)$/i.test(name))
-        throw new Error(`${file}: invalid image ${name}; use a local image filename`);
-      const dir = join(root, 'images', slug);
-      const path = join(dir, name);
-      if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()
+        throw new Error(`${file}: invalid image ${src}; use images/<filename> or an HTTPS URL on images.kohsruhe.com`);
+      const path = join(imageFolder, name);
+      if (!lstatSync(imageFolder, { throwIfNoEntry: false })?.isDirectory()
         || !lstatSync(path, { throwIfNoEntry: false })?.isFile())
         throw new Error(`${file}: missing image ${path}`);
       const url = `blog-images/${slug}/${name}`;
@@ -57,15 +66,64 @@ export function readBlog(root: string) {
       token.attrSet('src', `/${url}`);
       return image(tokens, index, options, env, renderer);
     };
-    bodies.set(slug, md.render(match[2]));
-    posts.push({ slug, date, title, kind, tags, excerpt });
+    const env = {};
+    const tokens = md.parse(match[2], env);
+    const headings: Story['headings'] = [];
+    const words: string[] = [];
+    for (const [i, token] of tokens.entries()) {
+      if (token.type === 'code_block' || token.type === 'fence') words.push(token.content);
+      if (token.type !== 'inline') continue;
+      const label = token.children?.map(child =>
+        child.type.endsWith('break') ? ' ' : child.content).join('').trim();
+      if (!label) continue;
+      words.push(label);
+      const heading = tokens[i - 1];
+      if (heading?.type !== 'heading_open') continue;
+      const id = `section-${headings.length + 1}`;
+      heading.attrSet('id', id);
+      heading.attrSet('tabindex', '-1');
+      headings.push({ id, title: label, level: Number(heading.tag.slice(1)) });
+    }
+    search.set(slug, words.join(' ').toLowerCase());
+    bodies.set(slug, { html: md.renderer.render(tokens, md.options, env), headings });
+    posts.push({ slug, date, title, kind, tags: [...new Set<string>(tags)], excerpt });
   }
   posts.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug, 'en'));
-  return { posts, bodies, images };
+  return { posts, bodies, images, search };
+}
+
+function feeds(posts: Post[]) {
+  const origin = new URL(process.env.SITE_URL ?? 'http://127.0.0.1:4173');
+  if (!['https:', 'http:'].includes(origin.protocol) || origin.href !== `${origin.origin}/`)
+    throw new Error('SITE_URL must be an HTTP(S) origin without credentials, path, query or hash');
+  const escape = new MarkdownIt().utils.escapeHtml;
+  const url = (path: string) => escape(new URL(path, origin).href);
+  const paths = Object.values(channels).map(channel => channel.path).filter(path => !path.includes('#'));
+  const items = posts.map(post => {
+    const path = `${channels.blog.path}/${post.slug}`;
+    paths.push(path);
+    const link = url(path);
+    return `<item><title>${escape(post.title)}</title><link>${link}</link><guid>${link}</guid>
+<pubDate>${new Date(post.date).toUTCString()}</pubDate><description>${escape(post.excerpt)}</description></item>`;
+  });
+  for (const tag of new Set(posts.flatMap(post => post.tags))) paths.push(tagPath(tag));
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>';
+  return new Map([
+    ['rss.xml', `${xml}
+<rss version="2.0"><channel><title>Kohsruhe</title><link>${url(channels.blog.path)}</link>
+<description>Kohsruhe · Weekly, Essays &amp; Notes</description>
+${items.join('\n')}
+</channel></rss>`],
+    ['sitemap.xml', `${xml}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${paths.map(path => `<url><loc>${url(path)}</loc></url>`).join('\n')}
+</urlset>`],
+  ]);
 }
 
 export function blog(root: string): Plugin {
   let catalog: ReturnType<typeof readBlog>;
+  let xml: Map<string, string>;
   let build = false;
   return {
     name: 'public-blog',
@@ -74,8 +132,9 @@ export function blog(root: string): Plugin {
     },
     buildStart() {
       catalog = readBlog(root);
+      xml = feeds(catalog.posts);
       if (!build) return;
-      for (const [fileName, source] of catalog.images)
+      for (const [fileName, source] of [...catalog.images, ...xml])
         this.emitFile({ type: 'asset', fileName, source });
     },
     configureServer(server) {
@@ -85,6 +144,10 @@ export function blog(root: string): Plugin {
       });
       server.middlewares.use((req, res, next) => {
         const url = req.url?.split('?')[0].slice(1);
+        if (url && xml.has(url)) {
+          res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+          return res.end(xml.get(url));
+        }
         const image = url && catalog.images.get(url);
         if (!image) return next();
         res.setHeader('Content-Type', `image/${url.split('.').pop()?.toLowerCase().replace(/^jpg$/, 'jpeg')}`);
@@ -92,9 +155,11 @@ export function blog(root: string): Plugin {
       });
     },
     resolveId(id) {
-      if (id === 'virtual:blog' || id.startsWith('virtual:blog/')) return `\0${id}`;
+      if (id === 'virtual:blog' || id === 'virtual:blog-search' || id.startsWith('virtual:blog/')) return `\0${id}`;
     },
     load(id) {
+      if (id === '\0virtual:blog-search')
+        return `export default ${JSON.stringify(Object.fromEntries(catalog.search))};`;
       if (id === '\0virtual:blog') {
         const entries = catalog.posts.map(post =>
           `{ ...${JSON.stringify(post)}, load: () => import("virtual:blog/${post.slug}") }`);

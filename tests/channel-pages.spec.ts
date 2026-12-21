@@ -14,7 +14,7 @@ test.describe('channel pages', () => {
     await page.goto('/');
     const shell = await page.locator('.site').elementHandle();
     await page.getByRole('button', { name: 'Switch to night mode' }).click();
-    const entry = page.locator('#recent .entry').first();
+    const entry = page.locator('#recent [data-post="cusdis-to-remark42"]');
     await expect(entry).toHaveAttribute('href', '/blog/cusdis-to-remark42');
     await entry.click();
     await expect(page).toHaveTitle(/从 Cusdis 到 Remark42/);
@@ -22,7 +22,7 @@ test.describe('channel pages', () => {
     await page.goBack();
     await expect(entry).toBeFocused();
     await page.goForward();
-    await expect(page.locator('article em')).toContainText('非旧站原文');
+    await expect(page.locator('article')).toContainText('集成到 Hugo');
     await page.locator('#desktop').getByRole('link', { name: 'Photos' }).click();
     await expect(page.locator('.photos-page')).toBeVisible();
     await page.goBack();
@@ -31,7 +31,7 @@ test.describe('channel pages', () => {
     expect(await shell.evaluate(node => node.isConnected)).toBe(true);
     expect(maps).toBe(1);
     await page.reload();
-    await expect(page.locator('article em')).toContainText('非旧站原文');
+    await expect(page.locator('article')).toContainText('集成到 Hugo');
     await expect(page.locator('.caption')).toContainText('Blog');
   });
 
@@ -104,7 +104,7 @@ test.describe('channel pages', () => {
     await page.goto('/');
     const recent = page.locator('#recent .entry');
     await expect(recent).toHaveCount(5);
-    await expect(recent.first()).toContainText('从 Cusdis 到 Remark42');
+    await expect(recent.first()).toContainText('周报 #13');
     await expect(page.locator('#records .channel-heading')).toHaveCount(0);
 
     await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
@@ -115,12 +115,12 @@ test.describe('channel pages', () => {
     await expect(page.locator('.channel-heading .count')).toHaveText('5 posts');
 
     // A permalink opens the article, and Back returns focus to the entry it came from.
-    const entry = entries.nth(2);
+    const entry = entries.filter({ hasText: '嵌入式系统的可预测性' });
     await entry.click();
     await expect(page).toHaveURL(/\/blog\/embedded-predictability$/);
     const article = page.locator('article');
-    await expect(article.locator('h2')).toHaveText('嵌入式系统的可预测性');
-    await expect(article).toContainText('如果一项任务大多数时候只用一毫秒');
+    await expect(article.locator('h1')).toHaveText('嵌入式系统的可预测性');
+    await expect(article).toContainText('最近在修 QAC');
     await expect(page.locator('.channel-heading')).toHaveCount(0);
     await expect(page.locator('article .meta')).toContainText('Notes');
     const back = page.getByRole('link', { name: '← Back to Blog' });
@@ -128,11 +128,11 @@ test.describe('channel pages', () => {
     await expect(page.locator('.blog-page .band')).toBeFocused();
     await back.click();
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
-    await expect(entries.nth(2)).toBeFocused();
+    await expect(entry).toBeFocused();
 
     // Picking Blog from the nav returns to the list.
     await entries.first().click();
-    await expect(page.locator('article h2')).toHaveText('从 Cusdis 到 Remark42：博客评论系统迁移记');
+    await expect(page.locator('article h1')).toContainText('周报 #13');
     const blog = page.locator('#desktop').getByRole('link', { name: 'Blog' });
     await blog.click();
     await expect(page).toHaveURL(/\/blog$/);
@@ -155,7 +155,7 @@ test.describe('channel pages', () => {
     await field.fill('第一性原理');
     await field.press('Enter');
     await expect(page).toHaveURL(/\/blog\/llm-first-principles$/);
-    await expect(page.locator('article h2')).toHaveText('第一性原理理解 LLM');
+    await expect(page.locator('article h1')).toHaveText('第一性原理理解 LLM');
 
     await page.getByRole('link', { name: '← Back to Blog' }).focus();
     await page.keyboard.press('Control+k');
@@ -174,7 +174,7 @@ test.describe('channel pages', () => {
     await page.getByRole('button', { name: 'Search channels and posts' }).click();
     await field.fill('第一性原理');
     await field.press('Enter');
-    await expect(article.getByRole('heading')).toHaveText('第一性原理理解 LLM');
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText('第一性原理理解 LLM');
     await expect(page).toHaveURL(/\/blog\/llm-first-principles$/);
 
     await blog.click();
@@ -188,6 +188,7 @@ test.describe('channel pages', () => {
     await expect(page.getByRole('heading', { name: 'Blog', exact: true })).toBeVisible();
     await expect(article).toHaveCount(0);
   });
+
 
   test('the Photos page shows prints on a grid, and a print opens large with its neighbours', async ({ page }) => {
     await page.goto('/photos');
@@ -373,7 +374,7 @@ test.describe('channel pages', () => {
     await field.fill('嵌入式');
     await field.press('Enter');
     await expect(page).toHaveURL(/\/blog\/embedded-predictability$/);
-    await expect(page.locator('article h2')).toHaveText('嵌入式系统的可预测性');
+    await expect(page.locator('article h1')).toHaveText('嵌入式系统的可预测性');
   });
 
   test('photo viewer handles keys and swipes only when it is the top layer', async ({ page }) => {
@@ -443,9 +444,12 @@ test.describe('channel pages', () => {
       const page = await context.newPage();
       await page.goto('/');
       await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
-      await page.locator('.entry').first().click();
+      await page.locator('[data-post="cusdis-to-remark42"]').click();
       await expect(page).toHaveURL(/\/blog\/cusdis-to-remark42$/);
-      await expect(page.locator('article em')).toContainText('非旧站原文');
+      await expect(page.locator('article')).toContainText('集成到 Hugo');
+      await page.locator('.toc').getByText('整体架构').click();
+      await expect(page.locator('article #section-3')).toBeInViewport();
+      await expect(page.locator('article img')).toHaveCount(3);
       await expect(page).toHaveTitle(/从 Cusdis 到 Remark42/);
       await page.getByRole('link', { name: '← Back to Blog' }).click();
       await expect(page.locator('.channel-heading h2')).toHaveText('Blog');

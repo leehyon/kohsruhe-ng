@@ -8,7 +8,7 @@ import FollowFrame from './follow-frame.vue';
 import MapSurround from './map-surround.vue';
 import SearchPalette from './search-palette.vue';
 import ScrollRuler from './scroll-ruler.vue';
-import { ABOUT_HASH, channels, night } from './site';
+import { ABOUT_HASH, channels, night, type ChannelId } from './site';
 
 const clock = ref('');
 const palette = ref<InstanceType<typeof SearchPalette>>();
@@ -19,13 +19,28 @@ const channel = computed(() => route.meta.channel === 'home' && route.hash === A
 const section = computed(() => channels[channel.value]?.name ?? 'Not found');
 const sections = computed(() => {
   if (route.meta.channel === 'home') return '.hero, #records .band, #whoami';
+  if (route.meta.post) return '.prose h2';
   return channel.value === 'photos' ? '.prints figure' : '.band';
 });
-useHead(() => ({
-  title: route.meta.post ? `${route.meta.post.title} · Kohsruhe` : `Kohsruhe · ${section.value} preview`,
-  meta: [{ name: 'description', content: route.meta.post?.excerpt
-    ?? (channel.value === 'home' ? "Kohsruhe, my journal from five cities I've called home." : `Kohsruhe · ${section.value}`) }],
-}));
+const descriptions: Record<ChannelId, string> = {
+  home: "Kohsruhe, my journal from five cities I've called home.",
+  about: 'About Kohsruhe and the places I have visited.',
+  blog: '按年份和标签浏览 Kohsruhe 的周报、随笔与技术笔记。',
+  memos: 'Kohsruhe 的公开速记，记录日常片段和零散想法。',
+  photos: '来自生活与旅行的照片。',
+  media: '读过的书、看过的电影和剧集，以及玩过的游戏。',
+  bookmarks: '最近收藏的文章、来源与阅读摘要。',
+  lab: '个人实验室，收录开发项目、工具与原型。',
+};
+useHead(() => {
+  const { post, tag } = route.meta;
+  return {
+    title: `${post?.title ?? (tag ? `#${tag} · Blog` : section.value)} · Kohsruhe`,
+    meta: [{ name: 'description', content: post?.excerpt
+      ?? (tag ? `Kohsruhe 中标记为「${tag}」的文章。` : descriptions[channel.value]) }],
+    link: [{ rel: 'alternate', type: 'application/rss+xml', title: 'Kohsruhe', href: '/rss.xml' }],
+  };
+});
 
 let timer: number | undefined;
 onMounted(() => {
@@ -71,7 +86,7 @@ onUnmounted(() => window.clearInterval(timer));
       <RouterView v-if="route.matched.length" />
       <main v-else><section class="band"><h2>Page not found</h2></section></main>
       <footer>
-        <span>KOHSRUHE / OFFLINE PREVIEW</span><span>Sample posts · Clock shows your local time</span><span>Map data © OpenStreetMap contributors</span>
+        <a class="link" href="/rss.xml">KOHSRUHE / RSS</a><span>Clock shows your local time</span><span>Map data © OpenStreetMap contributors</span>
       </footer>
     </div>
   </div>

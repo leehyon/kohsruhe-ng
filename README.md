@@ -17,7 +17,7 @@ npm run dev
 
 ## 写 Blog
 
-在 [content/posts](content/posts) 下每篇建一个 `.md` 文件。例如：
+在 [content/blog](content/blog) 下每篇建一个 `.md` 文件。例如：
 
 ```markdown
 ---
@@ -35,8 +35,15 @@ status: draft
 
 - 所有文件必须声明唯一 `slug`（小写英文字母、数字，单个连字符分隔）和 `status`（`public`、`private`、`draft`）。只有 `public` 发布。发布后保留 `slug`，改标题、文件名或日期不会改变 `/blog/first-note`。
 - 公开文章必须有标题、真实日历日期 `YYYY-MM-DD`、分类 `Weekly` / `Essays` / `Notes`、字符串标签数组（可为 `[]`）、摘要和正文。日期用于倒序排列，不是定时发布开关；同日按 slug 升序。原始 HTML 不执行。
-- 例如把图片放在 `content/images/first-note/chart.png`，正文写 `![说明](chart.png)`。仅支持同一 slug 下的文件名（英文字母、数字、`_`、`-`，扩展名 png、jpg、jpeg、webp、gif 或 avif）。只有被公开文章引用的图片会发布，缺图会中止构建。
+- Blog 图片优先使用 R2：正文可直接写 `![说明](https://images.kohsruhe.com/blog/chart.webp)`。构建不下载外链图片，只接受该域名的 HTTPS 图片地址。
+- 本地图片统一放在 [`content/blog/images/`](content/blog/images)，不按文章分目录。正文写 `![说明](images/chart.png)`，多篇可以引用同一个文件。文件名允许英文字母、数字、`_`、`-`，扩展名支持 png、jpg、jpeg、webp、gif 或 avif。只有被公开文章引用的本地图片会发布，缺图会中止构建。
 - `private` 和 `draft` 只控制站点输出，**不能保护公开 Git 仓库中的源码和历史**。不要把私密材料提交到公开仓库，也不要把文章附件放进会直接复制的 `public/`。撤回已发布内容需要重新构建和部署。
+
+## 阅读与订阅
+
+- `/blog` 按年份归档，标签有独立静态页。正文标题来自 front matter，建议从 `##` 开始分节。目录由 Markdown 标题自动生成，桌面端固定在右侧，窄屏置于正文前。支持脚注、代码块、表格、引用、图片与上下篇链接；无需 JavaScript 即可阅读。
+- 已逐篇确认并迁移评论系统迁移记、嵌入式系统的可预测性、第一性原理理解 LLM 和周报 #10、#13。沿用原文日期及新站 slug，配图本地化，架构图转为静态 PNG，周报里的书签链接指向 `/bookmarks`。以后迁移仍需逐篇确认。
+- `/rss.xml` 提供公开文章摘要订阅，`/sitemap.xml` 列出静态栏目、标签和文章。两者默认使用 `http://127.0.0.1:4173`；对外部署前用 `SITE_URL=https://preview.example.org npm run build` 指定实际站点地址（仅协议、主机和可选端口）。不要直接发布带本地地址的构建产物。
 
 ## Memos
 
@@ -79,8 +86,8 @@ node scripts/memos-fetch.mjs
 
 - 首页标题每 5.2 秒轮换一组文案，共用的词始终保留，每次改口都先划掉原词，再解码新词。点击或按 Enter 可换句；悬停、聚焦、移出视口或切到后台时暂停轮换，开启减少动态效果时只手动切换。动效改编自 pseudoyuOS 的 MachineHome（[MIT 许可](public/pseudoyuOS-LICENSE.txt)）。
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
-- 首页在 hero 下方展示最新文章（Latest posts，前 5 篇）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和 Footprints；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。当前五篇及日期均为预览样例，没有迁移旧站正文。状态栏时间来自访客设备。
-- 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板一次列出站点栏目与公开静态文章样例，支持按栏目名（含中文别名）、博客子类型（Weekly / Essays / Notes）、标题与摘要查找。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
+- 首页在 hero 下方展示最新文章（Latest posts，前 5 篇）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和 Footprints；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。状态栏时间来自访客设备。
+- 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。打开时按需加载公开文章全文索引，在浏览器内匹配栏目名（含中文别名）、分类、标题、标签、摘要、正文及静态书签的标题、来源和摘要。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Latest posts、About）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
 - CRT 有两个频道：`01 TERM` 和 `02 LIVE`。首次进入首页或重新开机都回到 TERM 待机画面；保留亮点展开为横线的开机效果，开启减少动态效果时直接显示。换台只改变屏内内容，不跳页。
 - CRT 底部的 `TERM`、`LIVE`、`FULL` 和 `PWR` 共用相同尺寸和按压反馈。暗红色 `PWR` 与当前频道键在开机时略微压低，亮起琥珀色指示灯。

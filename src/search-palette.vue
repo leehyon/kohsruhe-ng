@@ -4,7 +4,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { useRouter } from 'vue-router';
 import { BLOG_POSTS, matchesPost } from './archive';
-import { navigation } from './site';
+import { BOOKMARKS, hostOf } from './bookmarks';
+import { channels as siteChannels, navigation } from './site';
 import type { ArchivePost } from './archive';
 
 const router = useRouter();
@@ -25,7 +26,14 @@ interface PostItem {
   no: string;
   post: ArchivePost;
 }
-type Item = ChannelItem | PostItem;
+interface BookmarkItem {
+  kind: 'bookmark';
+  path: string;
+  t: string;
+  d: string;
+  summary: string;
+}
+type Item = ChannelItem | PostItem | BookmarkItem;
 
 const channels: ChannelItem[] = navigation.map(channel => ({
   kind: 'channel', t: channel.name, d: channel.alias, path: channel.path, no: channel.number,
@@ -41,6 +49,12 @@ const records: PostItem[] = BLOG_POSTS.map((post): PostItem => {
     post,
   };
 });
+const bookmarks: BookmarkItem[] = BOOKMARKS.map((entry, index) => ({
+  kind: 'bookmark', path: `${siteChannels.bookmarks.path}#bookmark-${index}`, t: entry.title,
+  d: hostOf(entry.url), summary: entry.tldr,
+}));
+const bodyIndex = ref<Record<string, string>>();
+const failed = ref(false);
 
 const query = ref('');
 const selected = ref(0);
@@ -55,9 +69,15 @@ const items = computed<Item[]>(() => {
   const has = (text: string) => text.toLowerCase().includes(term);
   const channelHits = channels.filter((item) =>
     [item.t, item.d, item.keywords ?? '', item.no].some(has));
-  const postHits = records.filter((item) =>
-    has(item.d) || has(item.no) || matchesPost(item.post, term));
-  return [...channelHits, ...postHits].slice(0, 9);
+  const postHits: PostItem[] = [];
+  const bodyHits: PostItem[] = [];
+  for (const item of records) {
+    if (has(item.d) || has(item.no) || matchesPost(item.post, term) || item.post.tags.some(has))
+      postHits.push(item);
+    else if (bodyIndex.value?.[item.post.slug]?.includes(term)) bodyHits.push(item);
+  }
+  const bookmarkHits = bookmarks.filter(item => [item.t, item.d, item.summary].some(has));
+  return [...channelHits, ...postHits, ...bodyHits, ...bookmarkHits];
 });
 
 watch(query, () => { selected.value = 0; });
@@ -70,6 +90,13 @@ function openPalette(trigger?: HTMLElement) {
   opener = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   dialog.value.toggleAttribute('data-reserve-gutter', document.documentElement.clientWidth < window.innerWidth);
   dialog.value.showModal();
+  if (!bodyIndex.value) {
+    failed.value = false;
+    import('virtual:blog-search').then(module => { bodyIndex.value = module.default; }, error => {
+      failed.value = true;
+      console.error('Unable to load Blog search index', error);
+    });
+  }
   if (list.value) list.value.scrollTop = 0;
 }
 
@@ -91,7 +118,7 @@ function run(item: Item | undefined) {
 function onInputKey(event: KeyboardEvent) {
   if (event.isComposing) return;
   if (event.key === 'ArrowDown') {
-    selected.value = Math.min(items.value.length - 1, selected.value + 1);
+    selected.value = Math.max(0, Math.min(items.value.length - 1, selected.value + 1));
     event.preventDefault();
   } else if (event.key === 'ArrowUp') {
     selected.value = Math.max(0, selected.value - 1);
@@ -153,7 +180,7 @@ defineExpose({ open: openPalette });
     <div class="pal">
       <div class="wbar">
         <span>Find</span><span class="meta">kohsruhe.com</span><span class="grow"></span>
-        <span class="meta">{{ records.length }} records</span>
+        <span class="meta">{{ records.length + bookmarks.length }} records</span>
         <button class="x" type="button" aria-label="Close" @click="dismiss">×</button>
       </div>
       <label class="in">
@@ -181,8 +208,9 @@ defineExpose({ open: openPalette });
           <span class="t" :lang="item.kind === 'post' ? 'zh-CN' : undefined">{{ item.t }}</span>
           <span class="d" :lang="item.kind === 'channel' ? 'zh-CN' : undefined">{{ item.d }}</span>
         </li>
-        <li v-if="!items.length" class="empty" role="option" aria-disabled="true">No matches.</li>
+        <li v-if="!items.length && !failed" class="empty" role="option" aria-disabled="true">{{ bodyIndex ? 'No matches.' : 'Searching…' }}</li>
       </ul>
+      <span v-if="failed" role="alert">Article text unavailable. Reopen search to retry.</span>
       <div class="ft">
         <span><span class="kbd">↑↓</span> choose</span>
         <span><span class="kbd">↵</span> open</span>
@@ -319,6 +347,11 @@ li .t {
 li :is(.no, .d) {
   font: 400 12px/20px var(--mono);
   color: var(--muted);
+}
+li .d {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 li .no {
   flex: none;

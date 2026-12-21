@@ -2,7 +2,8 @@ import { ViteSSG } from 'vite-ssg';
 import { h, type Component } from 'vue';
 import { START_LOCATION } from 'vue-router';
 
-import { BLOG_POSTS, type ArchivePost } from './archive';
+import { BLOG_POSTS, TAGS, type ArchivePost } from './archive';
+import { tagPath } from './post';
 import BlogPage from './blog-page.vue';
 import BookmarksPage from './bookmarks-page.vue';
 import HomePage from './home-page.vue';
@@ -19,6 +20,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     channel: ChannelId;
     post?: ArchivePost;
+    tag?: string;
   }
 }
 
@@ -29,7 +31,7 @@ function page(channel: Exclude<ChannelId, 'about'>, component: Component) {
 export const createApp = ViteSSG(SiteShell, {
   async scrollBehavior(to, from, savedPosition) {
     const toAbout = to.meta.channel === 'home' && to.hash === ABOUT_HASH;
-    if (from !== START_LOCATION && to.meta.post) {
+    if (from !== START_LOCATION && to.meta.post && to.path !== from.path) {
       document.querySelector<HTMLElement>('.blog-page .band')?.focus({ preventScroll: true });
     } else if (from.meta.post && !toAbout && (to.meta.channel === 'blog' || savedPosition)
       && !document.activeElement?.closest('nav')) {
@@ -40,17 +42,17 @@ export const createApp = ViteSSG(SiteShell, {
         return false;
       }
     }
-    if (savedPosition && !(toAbout && from === START_LOCATION)) {
+    if (savedPosition && !(to.hash && from === START_LOCATION)) {
       if (to.meta.channel === 'memos' && savedPosition.top && await waitForMemosLayout() === false) return false;
       return savedPosition;
     }
-    if (toAbout) {
+    if (toAbout || (to.hash && (to.meta.post || to.meta.channel === 'bookmarks'))) {
       // On initial navigation the router can scroll before Vite SSG hydrates the target.
       if (from === START_LOCATION) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
-        if (window.location.hash !== ABOUT_HASH) return false;
+        if (window.location.pathname !== to.path || window.location.hash !== to.hash) return false;
       }
-      const target = document.getElementById(ABOUT_ID);
+      const target = document.getElementById(toAbout ? ABOUT_ID : to.hash.slice(1));
       if (target) {
         target.focus({ preventScroll: true });
         const top = Number.parseFloat(getComputedStyle(target).scrollMarginTop);
@@ -66,12 +68,15 @@ export const createApp = ViteSSG(SiteShell, {
   routes: [
     page('home', HomePage),
     page('blog', BlogPage),
+    ...TAGS.map(([tag]) => ({
+      path: tagPath(tag), component: BlogPage, meta: { channel: 'blog' as const, tag },
+    })),
     ...BLOG_POSTS.map(post => ({
       path: post.path,
       meta: { channel: 'blog' as const, post },
       component: async () => {
-        const { default: html } = await post.load();
-        return { render: () => h(BlogPage, { story: { post, html } }) };
+        const { default: story } = await post.load();
+        return { render: () => h(BlogPage, { story: { post, ...story } }) };
       },
     })),
     page('memos', MemosPage),

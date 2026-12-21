@@ -20,8 +20,8 @@ const tagCounts = new Map<string, number>();
 for (const post of BLOG_POSTS) {
   for (const tag of new Set(post.tags)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
 }
-export const TOP_TAGS = [...tagCounts]
-  .sort((a, b) => b[1] - a[1])
+export const TAGS = [...tagCounts].sort((a, b) => b[1] - a[1]);
+export const TOP_TAGS = TAGS
   .slice(0, 7)
   .map(([tag]) => tag);
 
