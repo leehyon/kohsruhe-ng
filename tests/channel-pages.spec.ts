@@ -372,22 +372,24 @@ test.describe('channel pages', () => {
     await expect(kinds.getByText('Anime')).toHaveCount(0);
     await expect(page.locator('.channel-heading .count')).toHaveText('5 kept');
 
-    const rows = page.locator('.tbl .tr:not(.head)');
-    await expect(rows).toHaveCount(5);
-    await expect(rows.first()).toContainText('福格行为模型');
-    await expect(page.locator('.tbl .tr.head')).toHaveText('TitleByNote');
-
-    // a kind is a tab: the address is replaced, and the page does not jump back to its top
-    await page.setViewportSize({ width: 1366, height: 500 });
-    await page.evaluate(() => window.scrollTo(0, 500));
-    const before = await page.evaluate(() => window.scrollY);
-    expect(before).toBeGreaterThan(0);
-    await kinds.getByRole('link', { name: /Movie/ }).click();
-    await expect(page).toHaveURL(/\/media\?type=movie$/);
-    await expect(rows.first()).toContainText('爱情神话');
-    await expect(page.locator('.tbl .tr.head')).toHaveText('TitleByYearNote');
-    await expect(kinds.getByRole('link', { name: /Movie/ })).toHaveAttribute('aria-current', 'page');
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const table = page.getByRole('table');
+    const firstRow = table.getByRole('row').nth(1);
+    for (const { kind, columns, cells } of [
+      { kind: 'Book', columns: ['Author', 'Status'], cells: ['福格行为模型', 'B.J.福格', '—'] },
+      { kind: 'Movie', columns: ['Director', 'Watched'], cells: ['爱情神话 (2021)', '邵艺辉', '—'] },
+      { kind: 'Series', columns: ['Season', 'Watched'], cells: ['请回答1988 (2015)', 'Whole series', '—'] },
+      { kind: 'Game', columns: ['Studio', 'Status'], cells: ['Factorio (2013)', 'Wube Software', '—'] },
+    ]) {
+      const link = kinds.getByRole('link', { name: new RegExp(kind) });
+      if (kind !== 'Book') {
+        await link.click();
+        await expect(page).toHaveURL(new RegExp(`/media\\?type=${kind.toLowerCase()}$`));
+      }
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await expect(table.getByRole('columnheader')).toHaveText(['Title', ...columns]);
+      await expect(table.getByRole('row')).toHaveCount(6);
+      await expect(firstRow.getByRole('cell')).toHaveText(cells);
+    }
 
     // the back button leaves the page rather than walking back through the kinds
     await page.goBack();
@@ -395,11 +397,51 @@ test.describe('channel pages', () => {
 
     // a link straight to a kind opens on it; an unknown kind falls back to books
     await page.goto('/media?type=game');
-    await expect(rows.first()).toContainText('Factorio');
+    await expect(firstRow).toContainText('Factorio');
     await page.goto('/media?type=anime');
-    await expect(rows.first()).toContainText('福格行为模型');
+    await expect(firstRow).toContainText('福格行为模型');
     await expect(kinds.getByRole('link', { name: /Book/ })).toHaveAttribute('aria-current', 'page');
   });
+
+  for (const width of [1366, 390, 320]) {
+    test(`Media switches kinds without layout or scroll shifts at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 380 });
+      await page.goto('/media');
+      await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 36)));
+      const nav = page.getByRole('navigation', { name: 'Kinds' });
+      const geometry = () => nav.evaluate((element) => {
+        const links = Array.from(element.querySelectorAll('a'), (link) => {
+          const { x, y, width, height } = link.getBoundingClientRect();
+          return [x, y, width, height, getComputedStyle(link).fontWeight];
+        });
+        const cells = Array.from(document.querySelectorAll('.media-page .head + .tr [role="cell"]'), (cell) => {
+          const { x, y, width } = cell.getBoundingClientRect();
+          return { x, y, width };
+        });
+        return { links, cells, scrollX: element.scrollLeft, scrollY: window.scrollY, documentWidth: document.documentElement.scrollWidth };
+      });
+      const before = await geometry();
+      expect(before.scrollY).toBe(36);
+      expect(before.documentWidth).toBe(width);
+      expect(before.cells).toHaveLength(3);
+      const [title, detail, record] = before.cells;
+      expect(record.x).toBeGreaterThan(title.x);
+      if (width <= 720) {
+        expect(detail.x).toBe(title.x);
+        expect(detail.y).toBeGreaterThan(title.y);
+      } else {
+        expect(detail.x).toBeGreaterThan(title.x);
+        expect(record.x).toBeGreaterThan(detail.x);
+      }
+      for (const kind of ['movie', 'book', 'series', 'book', 'game', 'movie', 'series', 'book']) {
+        const link = nav.getByRole('link', { name: new RegExp(kind, 'i') });
+        await link.click();
+        await expect(link).toHaveAttribute('aria-current', 'page');
+        await expect(page).toHaveURL(new RegExp(`/media\\?type=${kind}$`));
+        expect(await geometry(), kind).toEqual(before);
+      }
+    });
+  }
 
   test('the Bookmarks page shows the latest summaries, and the Lab page counts what it lists', async ({ page }) => {
     await page.goto('/bookmarks');

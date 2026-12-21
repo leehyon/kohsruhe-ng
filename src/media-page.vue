@@ -10,21 +10,24 @@ import { MEDIA_KINDS, media } from './media';
 import type { MediaKind } from './media';
 
 const route = useRoute();
-const type = computed<MediaKind>(() => {
-  const wanted = route.query.type;
-  return MEDIA_KINDS.includes(wanted as MediaKind) ? wanted as MediaKind : 'book';
-});
-const rows = computed(() => media[type.value]);
-const label = (kind: string) => kind[0].toUpperCase() + kind.slice(1);
-// a column only shows when some row in this kind fills it
-const cols = computed(() => [
-  'minmax(0, 1.4fr)',
-  'minmax(0, 1fr)',
-  rows.value.some((row) => row.date) ? '64px' : '',
-  rows.value.some((row) => row.note) ? 'minmax(0, 1fr)' : '',
-].filter(Boolean).join(' '));
-const hasDate = computed(() => rows.value.some((row) => row.date));
-const hasNote = computed(() => rows.value.some((row) => row.note));
+const type = computed(() => MEDIA_KINDS.find((kind) => kind === route.query.type) ?? 'book');
+const kinds = {
+  book: { label: 'Book', detail: 'Author', record: 'Status' },
+  movie: { label: 'Movie', detail: 'Director', record: 'Watched' },
+  series: { label: 'Series', detail: 'Season', record: 'Watched' },
+  game: { label: 'Game', detail: 'Studio', record: 'Status' },
+} satisfies Record<MediaKind, { label: string; detail: string; record: string }>;
+const rows = computed(() => media[type.value].map((row) => {
+  const season = 'season' in row ? row.season : null;
+  const detail = 'author' in row ? row.author
+    : 'director' in row ? row.director
+    : 'studio' in row ? row.studio
+    : season === 'whole' ? 'Whole series'
+    : season !== null ? `Season ${season}` : undefined;
+  const progress = 'author' in row || 'studio' in row ? row.progress : undefined;
+  const date = 'author' in row || 'studio' in row ? progress?.finishedOn : row.watchedOn;
+  return { ...row, key: JSON.stringify([type.value, row.name, season]), detail, status: progress?.status, date };
+}));
 </script>
 
 <template>
@@ -39,20 +42,30 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
           replace
           :class="{ on: type === kind }"
           :aria-current="type === kind ? 'page' : undefined"
-          :data-lock="`Kind · ${label(kind)}`"
+          :data-lock="`Kind · ${kinds[kind].label}`"
         >
-          {{ label(kind) }}<i>{{ media[kind].length }}</i>
+          {{ kinds[kind].label }}<i>{{ media[kind].length }}</i>
         </RouterLink>
       </nav>
-      <div class="tbl" :style="{ '--cols': cols }">
-        <div class="tr head" aria-hidden="true">
-          <span>Title</span><span>By</span><span v-if="hasDate">Year</span><span v-if="hasNote">Note</span>
+      <div class="tbl" role="table" :aria-label="kinds[type].label">
+        <div class="tr head" role="row">
+          <span role="columnheader">Title</span>
+          <span role="columnheader">{{ kinds[type].detail }}</span>
+          <span role="columnheader">{{ kinds[type].record }}</span>
         </div>
-        <div v-for="row in rows" :key="row.name" class="tr" :lang="row.lang">
-          <span class="title" lang="zh-CN">{{ row.name }}</span>
-          <span class="sec">{{ row.creator }}</span>
-          <span v-if="hasDate" class="mono muted">{{ row.date }}</span>
-          <span v-if="hasNote" class="sec">{{ row.note }}</span>
+        <div v-for="row in rows" :key="row.key" class="tr" role="row">
+          <span class="title" role="cell">
+            <span :lang="row.lang ?? (type === 'game' ? 'en' : 'zh-CN')">{{ row.name }}</span>
+            <span v-if="row.releaseYear" class="year"> ({{ row.releaseYear }})</span>
+          </span>
+          <span class="detail" role="cell" :lang="type === 'book' || type === 'movie' ? 'zh-CN' : undefined">
+            {{ row.detail ?? '—' }}
+          </span>
+          <span class="record" role="cell">
+            <span v-if="row.status">{{ row.status }}</span>
+            <time v-if="row.date" :datetime="row.date">{{ row.date }}</time>
+            <template v-else-if="!row.status">—</template>
+          </span>
         </div>
       </div>
     </section>
@@ -71,7 +84,7 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 13px/18px var(--text-font);
+  font: 500 13px/18px var(--text-font);
   color: var(--case-ink);
   white-space: nowrap;
   text-decoration: none;
@@ -89,15 +102,18 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
 .seg > .on {
   background: var(--paper);
   box-shadow: inset 1px 1px var(--line);
-  font-weight: 600;
 }
-.seg > .on::before {
+.seg > *::before {
   content: '';
   width: 6px;
   height: 6px;
+  visibility: hidden;
+  flex: none;
+}
+.seg > .on::before {
+  visibility: visible;
   background: var(--yellow);
   box-shadow: 0 0 0 1px var(--ink);
-  flex: none;
 }
 .seg i {
   font-style: normal;
@@ -115,7 +131,7 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
 }
 .tr {
   display: grid;
-  grid-template-columns: var(--cols);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 9rem;
   gap: 12px;
   align-items: center;
   min-height: 30px;
@@ -132,18 +148,22 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
-.tr .title {
+.title,
+.detail {
   overflow-wrap: anywhere;
 }
-.sec {
+.detail,
+.year {
   color: var(--muted);
-  overflow-wrap: anywhere;
 }
-.mono {
-  font: 400 12px/1 var(--mono);
+.year,
+.record time {
+  font: 400 12px/16px var(--mono);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.muted {
+.record time {
+  display: block;
   color: var(--muted);
 }
 @media (max-width: 720px) {
@@ -164,34 +184,33 @@ const hasNote = computed(() => rows.value.some((row) => row.note));
     height: 44px;
     padding: 0 10px;
   }
-  .seg > .on::before {
-    display: none;
-  }
   .seg i {
     display: none;
   }
   .tr:not(.head) {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 6rem;
     gap: 0 12px;
     padding-top: 6px;
     padding-bottom: 6px;
   }
-  .tr :nth-child(2) {
+  .detail {
     grid-column: 1;
     grid-row: 2;
     font-size: 12px;
   }
-  .tr :nth-child(3) {
+  .record {
     grid-column: 2;
     grid-row: 1 / span 2;
+    text-align: right;
   }
-  .tr :nth-child(4):empty,
   .tr.head {
-    display: none;
-  }
-  .tr :nth-child(4) {
-    grid-column: 1 / -1;
-    font-size: 12px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 </style>
