@@ -12,11 +12,11 @@ import type { MediaKind } from './media';
 const route = useRoute();
 const type = computed(() => MEDIA_KINDS.find((kind) => kind === route.query.type) ?? 'book');
 const kinds = {
-  book: { label: 'Book', detail: 'Author', record: 'Status' },
-  movie: { label: 'Movie', detail: 'Director', record: 'Watched' },
-  series: { label: 'Series', detail: 'Season', record: 'Watched' },
-  game: { label: 'Game', detail: 'Studio', record: 'Status' },
-} satisfies Record<MediaKind, { label: string; detail: string; record: string }>;
+  book: { label: 'Book', detail: 'Author', record: 'Status', empty: 'No books yet.' },
+  movie: { label: 'Movie', detail: 'Director', record: 'Watched', empty: 'No movies yet.' },
+  series: { label: 'Series', detail: 'Season', record: 'Watched', empty: 'No series yet.' },
+  game: { label: 'Game', detail: 'Studio', record: 'Status', empty: 'No games yet.' },
+} satisfies Record<MediaKind, { label: string; detail: string; record: string; empty: string }>;
 const rows = computed(() => media[type.value].map((row) => {
   const season = 'season' in row ? row.season : null;
   const detail = 'author' in row ? row.author
@@ -47,7 +47,8 @@ const rows = computed(() => media[type.value].map((row) => {
           {{ kinds[kind].label }}<i>{{ media[kind].length }}</i>
         </RouterLink>
       </nav>
-      <div class="tbl" role="table" :aria-label="kinds[type].label">
+      <p v-if="!rows.length">{{ kinds[type].empty }}</p>
+      <div v-else class="tbl" role="table" :aria-label="kinds[type].label">
         <div class="tr head" role="row">
           <span role="columnheader">Title</span>
           <span role="columnheader">{{ kinds[type].detail }}</span>

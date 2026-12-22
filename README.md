@@ -60,7 +60,9 @@ status: draft
 
 ## 管理 Photos
 
-在 [content/photos](content/photos) 里每个主题写一份 YAML，例如一次出游、一次街拍或持续更新的系列。文件名（小写英文字母、数字、单连字符分隔）决定永久链接，例如 `karlsruhe.yaml` 对应 `/photos/karlsruhe`。相册按文件名排序，照片按 YAML 顺序展示，第一张是封面。
+在 `content/photos` 里每个主题写一份 YAML，例如一次出游、一次街拍或持续更新的系列。首次添加相册时需要创建 `content/photos` 目录，并在使用本地图片时创建 `content/photos/images` 目录。文件名（小写英文字母、数字、单连字符分隔）决定永久链接，例如 `karlsruhe.yaml` 对应 `/photos/karlsruhe`。相册按文件名排序，照片按 YAML 顺序展示，第一张是封面。
+
+下面的 YAML 只是文档示例，用来说明格式，不代表站点当前有已发布相册；当前站点没有已发布相册。
 
 ```yaml
 title: 卡尔苏厄街头
@@ -76,7 +78,7 @@ photos:
 ```
 
 - `description` 为可选的主题介绍，显示在相册标题下方，支持多行纯文本。换封面只需将目标照片移到 `photos` 第一项。
-- 每张照片只填 `file`、`caption` 和 `tags`。`file` 自动识别本地路径（`/photos/文件名`，对应 [`content/photos/images/`](content/photos/images)）和 R2 地址（`https://images.kohsruhe.com/`）。浏览器加载图片后自动读取尺寸。
+- 每张照片只填 `file`、`caption` 和 `tags`。`file` 自动识别本地路径（`/photos/文件名`，对应 `content/photos/images/`）和 R2 地址（`https://images.kohsruhe.com/`）。浏览器加载图片后自动读取尺寸。
 - 本地图片统一放在 `content/photos/images/`，不按相册分目录；多张照片或不同相册可以引用同一个文件。只有被 `public` 相册引用的本地图片才会发布，并保留 `/photos/文件名` 地址；未被引用的文件不会进入构建产物，缺图会中止构建。R2 图片继续使用原 HTTPS 地址，不下载或代理。
 - 若 `content/photos` 目录不存在或其中没有 YAML，站点视为暂无相册：仍生成 `/photos` 栏目页并显示 `0 albums` / `No albums yet.`，不生成相册页、标签页、图片附件或对应的 Sitemap 条目，但 `/photos` 仍保留在 Sitemap 中；其他目录错误、无效 YAML 或公开相册缺图仍会中止构建。
 - 每张照片独立填写 `tags`，无标签写 `[]`。无需维护分类清单；例如加入 `人像` 后，构建会自动生成跨主题的人像页，重复标签只计一次。
@@ -148,10 +150,10 @@ node scripts/memos-fetch.mjs
 - `TERM` 和 `LIVE` 的旋钮都按整圈 16 等分排布，每步 22.5°；正上方有一条刻度，左右各六条对称排列，底部留白。切入 `LIVE` 时，两个旋钮都从与 `TERM` 的 `ALL` 相同的刻度起步。左旋钮移向较新的动态，右旋钮移向较旧的动态；每步顺时针转一格，到第 13 格后再拧一步，指针会沿刻度逆时针转回起点，动态列表不循环。可随时手动滚动，开启减少动态效果时直接定位。
 - 切入 `02 LIVE` 时浏览器才向 [Mastodon](https://ohai.social/@leehyon) 请求最近 20 条动态，只保留公开原创，排除回复和转发。首屏在本地缓存 6 小时，跨刷新复用；到期后下次切入时更新，失败保留旧内容并可重试。列表隐藏滚动条，可用滚轮、触摸或键盘浏览；内容从屏幕上缘渐隐滑出。时间为 UTC，点击时间打开原文。普通模式只显示图片数量，不请求图片；`FULL` 展开正文和链接、按需加载图片预览，并可加载更早的动态。点击图片在新标签打开原图。有内容警告或敏感标记的动态默认折叠。
 - 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、About。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。
-- Photos 页（`/photos`）只展示主题封面、标题、张数与标签。进入主题后查看该相册；点击标签则跨主题展示匹配照片，并链接回各自的相册。照片墙为四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态。点击或按 Enter 放大，方向键、‹ › 或触屏滑动在当前结果内切换，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；当前照片为本地自绘的示例图。
-- Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime）。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。桌面固定三列：Title／Author／Status、Title／Director／Watched、Title／Season／Watched、Title／Studio／Status；手机左侧显示标题和次要信息，右侧显示状态或日期。发行年份跟随标题，不作为个人完成日期。Book 状态为 Reading、Finished（必须填写读完日期）、Dropped；Game 状态为 Playing、Paused、Finished（日期可选）、Dropped。电影和剧集记录看完日期，剧集每季一行、不分季则按整部记录。未知信息显示 `—`，不从旧备注推断。数据维护于 `src/media.ts`，个人日期使用 `YYYY-MM-DD`。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
+- Photos 页（`/photos`）只展示主题封面、标题、张数与标签。进入主题后查看该相册；点击标签则跨主题展示匹配照片，并链接回各自的相册。照片墙为四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态。点击或按 Enter 放大，方向键、‹ › 或触屏滑动在当前结果内切换，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；当前站点暂无已发布相册，`/photos` 显示 `0 albums` / `No albums yet.`。
+- Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime）。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。桌面固定三列：Title／Author／Status、Title／Director／Watched、Title／Season／Watched、Title／Studio／Status；手机左侧显示标题和次要信息，右侧显示状态或日期。发行年份跟随标题，不作为个人完成日期。Book 状态为 Reading、Finished（必须填写读完日期）、Dropped；Game 状态为 Playing、Paused、Finished（日期可选）、Dropped。电影和剧集记录看完日期，剧集每季一行、不分季则按整部记录。未知信息显示 `—`，不从旧备注推断。数据按四种类型维护在 `src/media.ts`（每类为数组），个人日期使用 `YYYY-MM-DD`；当前暂无公开记录，`/media` 显示 `0 kept`，各分类计数为 0，当前分类不显示空表格而分别显示 `No books yet.` / `No movies yet.` / `No series yet.` / `No games yet.`。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
 - Bookmarks 页（`/bookmarks`）按上游顺序静态展示最近 20 条外部书签，不再按日期分组；每条显示 UTC 收录日期、标题、来源域名和 AI 生成的 TL;DR（有则完整显示）。标题链接到原文，列表末尾的 `Browse older bookmarks` 链接到旧仓库完整归档；访客浏览时不会请求 GitHub 索引。
-- Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。条目为示例，数据在 `src/lab.ts`。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。
+- Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），有项目时再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。项目按分组维护在 `src/lab.ts`，每项包含 `name`、`desc` 和可选的 `link`，空分组不显示；当前暂无公开项目，`/lab` 显示 `0 projects` 和 `No projects yet.`，不显示空表格、表头或分组。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。
 - 同一文档内切换栏目和文章时，[SiteShell](src/site-shell.vue) 常驻：外围地图、状态栏、标题条、频道快捷键、页脚、全局搜索和滚动刻度尺不随页面重新挂载。全局搜索直达文章永久链接，TERM 保留屏内摘要并提供正文链接。
 - Memos 页（`/memos`）按时间倒序列出 `/api/moments` 返回的真实速记，每条显示本地时间与正文；标题栏右侧显示条数（`LOADING` / `UNAVAILABLE` / `N memos`），没有数据时显示对应提示（`Loading memos…` / `No memos yet.` / `Memos unavailable.`），不再显示静态样例，也不在构建产物里放正文。API 响应使用 `no-store`，不在 KV 之外增加 HTTP 缓存。
 - 每次进入 Memos 页都会重新读取公开快照；长链接自动折行，去除发布标签时保留正文的段落和缩进。若快照中有无法解析的条目，整份时间线显示 `Memos unavailable.`，不把无效数据当作空列表。切换到其他页面时从顶部开始，浏览器前进和后退恢复历史滚动位置。

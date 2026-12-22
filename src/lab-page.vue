@@ -6,7 +6,7 @@ import { computed } from 'vue';
 import ChannelHeading from './channel-heading.vue';
 import { hostOf, lab } from './lab';
 
-const groups = Object.keys(lab);
+const groups = Object.keys(lab).filter((group) => lab[group].length);
 const all = computed(() => groups.flatMap((group) => lab[group]));
 // the numbers row: counted from the list itself
 const numbers = computed(() => [
@@ -20,14 +20,15 @@ const numbers = computed(() => [
 <template>
   <main class="lab-page">
     <section class="band">
-      <ChannelHeading channel="lab">{{ all.length }} projects</ChannelHeading>
+      <ChannelHeading channel="lab">{{ all.length }} {{ all.length === 1 ? 'project' : 'projects' }}</ChannelHeading>
       <dl class="nums">
         <div v-for="[label, value] in numbers" :key="label">
           <dt>{{ label }}</dt>
           <dd>{{ value }}</dd>
         </div>
       </dl>
-      <div class="tbl">
+      <p v-if="!all.length">No projects yet.</p>
+      <div v-else class="tbl">
         <div class="tr head" aria-hidden="true">
           <span>Name</span><span>What it is</span><span>Where</span>
         </div>
