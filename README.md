@@ -55,7 +55,7 @@ status: draft
     A[写 Markdown] --> B[预览图表]
   ```
 
-- 旧站 `content/posts` 中 31 篇公开中文文章和周报已迁移，保留原日期和标签，首批 5 篇的链接不变。旧站草稿和英文版不迁移。Hugo 相册改用 Markdown 图片，Mermaid 源码保留在正文中；旧站开篇音乐不迁移，非本站域名的插图改为链接。
+- 旧站 `content/posts` 中 31 篇公开中文文章和周报已迁移，保留原日期和标签；当前正文地址统一为 `/blog/<slug>`，不再沿用旧站路径。旧站草稿和英文版不迁移。Hugo 相册改用 Markdown 图片，Mermaid 源码保留在正文中；旧站开篇音乐不迁移，非本站域名的插图改为链接。
 - `/rss.xml` 提供公开文章摘要订阅，`/sitemap.xml` 列出静态栏目、标签和文章。两者默认使用 `http://127.0.0.1:4173`；对外部署前用 `SITE_URL=https://preview.example.org npm run build` 指定实际站点地址（仅协议、主机和可选端口）。不要直接发布带本地地址的构建产物。
 
 ## 管理 Photos

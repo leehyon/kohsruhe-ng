@@ -45,7 +45,7 @@ status: public
 pip install openai
 ```
 
-如果是系统有安装多个 Python 版本，可参考「[之前文章](https://www.kohsruhe.com/zh/2022/12/manage-multi-pythons/)」使用 `py.exe` 指定 `pip` 版本安装：
+如果系统安装了多个 Python 版本，可以用 Windows 的 Python 启动器 `py.exe` 选择 Python 3，并让该版本对应的 `pip` 安装：
 
 ```powershell
 py -3 -m pip install openai
