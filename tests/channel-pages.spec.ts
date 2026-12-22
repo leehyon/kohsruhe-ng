@@ -12,6 +12,7 @@ import { MEDIA_KINDS, type MediaKind, type MediaStatus } from '../src/media';
 const gallery = photos(resolve('content'));
 const lab = readLab(resolve('content'));
 const media = readMedia(resolve('content'));
+const mediaHasCovers = MEDIA_KINDS.some(kind => media[kind].some(row => Boolean(row.cover)));
 const albumPaths = gallery.paths.filter(path => !path.startsWith('/photos/tag/'));
 const albumCount = albumPaths.length;
 const albumCountText = `${albumCount} ${albumCount === 1 ? 'album' : 'albums'}`;
@@ -98,6 +99,15 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
   await expect(kinds.getByText('Anime')).toHaveCount(0);
   await expect(kinds.getByRole('link', { name: new RegExp(mediaConfig[kind].label) }))
     .toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.media-page img')).toHaveCount(0);
+  await expect(page.locator('.cards')).toHaveCount(0);
+  const views = page.getByRole('navigation', { name: 'Views' });
+  if (mediaHasCovers) {
+    await expect(views).toBeVisible();
+    await expect(views.getByRole('link', { name: 'List' })).toHaveAttribute('aria-current', 'page');
+  } else {
+    await expect(views).toHaveCount(0);
+  }
   const expected = mediaRows[kind];
   if (!expected.length) {
     await expect(page.getByText(mediaConfig[kind].empty)).toBeVisible();
@@ -127,8 +137,8 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
     }
     await expect(cells.nth(1)).toHaveText(row.detail ?? '—');
     const record = cells.nth(2);
-    if (row.status) await expect(record.locator('.status')).toHaveText(row.status);
-    else await expect(record.locator('.status')).toHaveCount(0);
+    if (row.status) await expect(record.locator('.record-status')).toHaveText(row.status);
+    else await expect(record.locator('.record-status')).toHaveCount(0);
     if (row.date) {
       await expect(record.locator('time')).toHaveText(row.date);
       await expect(record.locator('time')).toHaveAttribute('datetime', row.date);
@@ -496,6 +506,20 @@ test.describe('channel pages', () => {
     await expectMediaIndex(page, 'game');
     await page.goto('/media?type=anime');
     await expectMediaIndex(page, 'book');
+
+    // without any configured cover, the gallery switch stays hidden and its URL falls back to the list
+    if (!mediaHasCovers) {
+      await page.goto('/media?view=gallery');
+      await expectMediaIndex(page, 'book');
+      await page.reload();
+      await expectMediaIndex(page, 'book');
+      await page.goto('/media?type=movie&view=gallery');
+      await expectMediaIndex(page, 'movie');
+      await page.reload();
+      await expectMediaIndex(page, 'movie');
+      await page.goto('/media?type=game&view=not-a-view');
+      await expectMediaIndex(page, 'game');
+    }
   });
 
   for (const width of [1366, 390, 320]) {
