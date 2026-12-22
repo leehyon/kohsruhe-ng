@@ -1,24 +1,114 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { build } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import { build, createServer } from 'vite';
 import { blog, readBlog } from '../scripts/blog';
 import { BOOKMARKS } from '../src/bookmarks';
 
+type PostData = {
+  slug: string;
+  title?: string;
+  date?: string;
+  kind?: string;
+  tags?: string;
+  excerpt?: string;
+  status?: string;
+  body?: string;
+};
+
+function writePost(root: string, file: string, data: PostData) {
+  mkdirSync(join(root, 'blog'), { recursive: true });
+  const lines = [
+    '---',
+    `slug: ${data.slug}`,
+    `title: ${JSON.stringify(data.title ?? data.slug)}`,
+    `date: ${data.date ?? '2026-01-01'}`,
+  ];
+  if (data.kind) lines.push(`kind: ${data.kind}`);
+  lines.push(
+    `tags: ${data.tags ?? '[example]'}`,
+    `excerpt: ${JSON.stringify(data.excerpt ?? 'Sample')}`,
+    `status: ${data.status ?? 'public'}`,
+    '---',
+    data.body ?? 'Body',
+  );
+  writeFileSync(join(root, 'blog', file), lines.join('\n'));
+}
+
 function fixture(root: string) {
   mkdirSync(join(root, 'blog'), { recursive: true });
-  return (file: string, slug: string, status = 'public', date = '2026-01-01', body = 'Body') => {
-    writeFileSync(join(root, 'blog', file), `---
-slug: ${slug}
-title: ${slug}
-date: ${date}
-kind: Notes
-tags: [example]
-excerpt: Sample
-status: ${status}
----
-${body}`);
+  return (file: string, slug: string, status = 'public', date = '2026-01-01', body = 'Body', tags = '[example]') => {
+    writePost(root, file, { slug, status, date, body, tags });
   };
+}
+
+async function startBlogSite(root: string, content: string) {
+  const projectRequire = createRequire(join(process.cwd(), 'package.json'));
+  const vueEntry = projectRequire.resolve('vue/dist/vue.runtime.esm-bundler.js');
+  const routerEntry = projectRequire.resolve('vue-router/dist/vue-router.mjs');
+  mkdirSync(root, { recursive: true });
+  writeFileSync(join(root, 'index.html'), `<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  <body><div id="app"></div><script type="module" src="/main.ts"></script></body>
+</html>`);
+  writeFileSync(join(root, 'main.ts'), `import { createApp, defineComponent, h, ref } from 'vue';
+import { createRouter, createWebHistory, RouterView } from 'vue-router';
+import '@repo/src/homepage.css';
+import BlogPage from '@repo/src/blog-page.vue';
+import CrtMonitor from '@repo/src/crt-monitor.vue';
+import SearchPalette from '@repo/src/search-palette.vue';
+import { posts } from 'virtual:blog';
+
+const Home = defineComponent({
+  setup() {
+    const palette = ref();
+    return () => h('div', { class: 'win' }, [
+      h('button', { id: 'open-search', type: 'button', onClick: () => palette.value?.open() }, 'Search'),
+      h(SearchPalette, { ref: palette }),
+      h(CrtMonitor),
+    ]);
+  },
+});
+const router = createRouter({ history: createWebHistory(), routes: [
+  { path: '/', component: Home },
+  { path: '/blog', component: BlogPage },
+  ...posts.map(post => ({
+    path: '/blog/' + post.slug,
+    component: () => post.load().then(module => ({
+      render: () => h('main', { class: 'blog-page' }, [
+        h('article', { class: 'reading' }, [
+          h('h1', post.title),
+          h('div', { class: 'prose', innerHTML: module.default.html }),
+        ]),
+      ]),
+    })),
+  })),
+] });
+const app = createApp({ render: () => h(RouterView) });
+app.use(router);
+router.isReady().then(() => app.mount('#app'));
+`);
+  const server = await createServer({
+    root,
+    cacheDir: join(root, '.vite-cache'),
+    optimizeDeps: { noDiscovery: true },
+    configFile: false,
+    logLevel: 'silent',
+    resolve: {
+      alias: [
+        { find: /^vue$/, replacement: vueEntry },
+        { find: /^vue-router$/, replacement: routerEntry },
+        { find: /^@repo/, replacement: process.cwd() },
+      ],
+    },
+    plugins: [blog(content), vue()],
+    server: { host: '127.0.0.1', port: 0, hmr: false, fs: { allow: [root, process.cwd()] } },
+  });
+  await server.listen();
+  return { server, origin: server.resolvedUrls!.local[0]!.replace(/\/$/, '') };
 }
 
 test('catalog identity survives insertion; invalid publishing data stops the build', ({}, info) => {
@@ -84,6 +174,12 @@ test('only public metadata, lazy bodies and referenced images reach Vite output'
   }
   const remote = 'https://images.kohsruhe.com/blog/remote.webp';
   post('shared.md', 'shared', 'public', '2026-01-01', `![shared](images/public-marker.png) ![remote](${remote})`);
+  post('empty-tags.md', 'empty-tags', 'public', '2024-05-01', '**empty-tags-body**', '[]');
+  const catalog = readBlog(root);
+  expect(catalog.posts.find(item => item.slug === 'empty-tags')).toEqual({
+    slug: 'empty-tags', date: '2024-05-01', title: 'empty-tags', tags: [], excerpt: 'Sample',
+  });
+  expect(catalog.posts.every(item => !('kind' in item))).toBe(true);
   writeFileSync(join(root, 'index.html'), '<script type="module" src="/main.js"></script>');
   writeFileSync(join(root, 'main.js'), "import { posts } from 'virtual:blog'; console.log(posts, import('virtual:blog-search'));");
   const result = await build({
@@ -102,7 +198,10 @@ test('only public metadata, lazy bodies and referenced images reach Vite output'
   expect(entry?.type === 'chunk' && entry.code).toContain('public-marker');
   expect(entry?.type === 'chunk' && entry.code).not.toContain('public-marker-body');
   expect(files.find(file => file.startsWith('rss.xml:'))).toContain('/blog/public-marker</link>');
+  expect(files.find(file => file.startsWith('rss.xml:'))).toContain('/blog/empty-tags</link>');
+  expect(files.find(file => file.startsWith('rss.xml:'))).toContain('<description>Kohsruhe Blog</description>');
   expect(files.find(file => file.startsWith('sitemap.xml:'))).toContain('/blog/public-marker</loc>');
+  expect(files.find(file => file.startsWith('sitemap.xml:'))).toContain('/blog/empty-tags</loc>');
   expect(files.find(file => file.includes('blog-search') && file.includes('public-marker-body'))).toBeDefined();
 });
 
@@ -283,6 +382,108 @@ test('syntax highlighting is present without JavaScript', async ({ browser }) =>
     await expect(page.getByRole('button', { name: 'Copy code' })).toHaveCount(0);
   } finally {
     await page.close();
+  }
+});
+
+test('isolated Blog fixture archives empty tags, isolates statuses and ignores legacy categories in search and TERM', async ({ page }, info) => {
+  const root = info.outputPath('blog-isolated');
+  const content = join(root, 'content');
+  writePost(content, 'empty-tags.md', {
+    slug: 'empty-tags', title: 'Empty tags article', date: '2024-05-01', tags: '[]',
+    excerpt: 'Public without categories', body: 'This body contains uniquebodyonlytoken and no old labels.',
+  });
+  writePost(content, 'stale-weekly.md', {
+    slug: 'stale-weekly', title: 'First metadata sample', date: '2024-06-01', kind: 'Weekly',
+    tags: '[alpha]', excerpt: 'Plain excerpt one', body: 'Plain body one.',
+  });
+  writePost(content, 'stale-essays.md', {
+    slug: 'stale-essays', title: 'Second metadata sample', date: '2025-03-02', kind: 'Essays',
+    tags: '[alpha]', excerpt: 'Plain excerpt two', body: 'Plain body two.',
+  });
+  writePost(content, 'stale-notes.md', {
+    slug: 'stale-notes', title: 'Third metadata sample', date: '2025-04-03', kind: 'Notes',
+    tags: '[beta]', excerpt: 'Plain excerpt three', body: 'Plain body three.',
+  });
+  writePost(content, 'draft.md', {
+    slug: 'draft-hidden', title: 'Draft hidden marker', date: '2025-05-01', status: 'draft',
+    tags: '[]', body: 'draftbodytoken',
+  });
+  writePost(content, 'private.md', {
+    slug: 'private-hidden', title: 'Private hidden marker', date: '2025-06-01', status: 'private',
+    tags: '[]', body: 'privatebodytoken',
+  });
+  const { server, origin } = await startBlogSite(join(root, 'site'), content);
+  try {
+    // The public post without kind and with tags: [] still builds into the year archive.
+    await page.goto(`${origin}/blog`);
+    await expect(page.locator('.channel-heading .count')).toHaveText('4 posts');
+    await expect(page.locator('.blog-page h3')).toHaveText(['2025', '2024']);
+    const entries = page.locator('.feed .entry');
+    await expect(entries).toHaveCount(4);
+    expect(await entries.evaluateAll(rows => rows.map(row => row.getAttribute('href')))).toEqual([
+      '/blog/stale-notes', '/blog/stale-essays', '/blog/stale-weekly', '/blog/empty-tags',
+    ]);
+    await expect(page.locator('.feed .table-head > span').first()).toHaveText('Date');
+    await expect(page.locator('.feed .table-head').first()).not.toContainText('Channel');
+    await expect(page.locator('body')).not.toContainText('hidden marker');
+    await expect(page.locator('body')).not.toContainText('draftbodytoken');
+    await expect(page.locator('body')).not.toContainText('privatebodytoken');
+
+    // Metadata-only legacy kind values never create global search hits; the subtitle is only the year.
+    await page.goto(`${origin}/`);
+    await page.locator('#open-search').click();
+    const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+    const field = palette.getByRole('combobox', { name: 'Search' });
+    await field.fill('uniquebodyonlytoken');
+    const bodyHit = palette.getByRole('option').filter({ hasText: 'Empty tags article' });
+    await expect(bodyHit).toHaveCount(1);
+    await expect(bodyHit.locator('.d')).toHaveText('2024');
+    for (const [query, title] of [
+      ['Weekly', 'First metadata sample'],
+      ['Essays', 'Second metadata sample'],
+      ['Notes', 'Third metadata sample'],
+    ] as const) {
+      await field.fill(query);
+      await expect(palette.getByRole('option').filter({ hasText: title })).toHaveCount(0);
+    }
+    await field.fill('uniquebodyonlytoken');
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/blog\/empty-tags$/);
+    await expect(page.locator('article h1')).toHaveText('Empty tags article');
+    await expect(page.locator('article')).toContainText('uniquebodyonlytoken');
+
+    // TERM combines year and tag filters and opens the article body; legacy kinds do not match.
+    await page.goto(`${origin}/`);
+    const screen = page.locator('#screen');
+    await screen.getByRole('button', { name: 'Open archive' }).click();
+    const hits = screen.locator('#term-results .term-hit');
+    await expect(hits).toHaveCount(4);
+    const year = page.getByRole('button', { name: /^Year:/ });
+    const tag = page.getByRole('button', { name: /^Tag:/ });
+    for (let i = 0; i < 3; i++) await year.press('ArrowRight');
+    await expect(year).toHaveAccessibleName('Year: 2024');
+    await expect(hits).toHaveCount(2);
+    await tag.press('ArrowRight');
+    await expect(tag).toHaveAccessibleName('Tag: alpha');
+    await expect(hits).toHaveText(['First metadata sample']);
+    await hits.first().click();
+    await expect(screen.locator('.term-preview')).toContainText('Plain excerpt one');
+    await screen.getByRole('link', { name: 'Read post →' }).click();
+    await expect(page).toHaveURL(/\/blog\/stale-weekly$/);
+    await expect(page.locator('article h1')).toHaveText('First metadata sample');
+    await expect(page.locator('article')).toContainText('Plain body one.');
+
+    await page.goto(`${origin}/`);
+    const termScreen = page.locator('#screen');
+    const input = termScreen.getByRole('textbox', { name: 'Terminal input' });
+    for (const query of ['Weekly', 'Essays', 'Notes']) {
+      await input.fill(query);
+      await input.press('Enter');
+      await expect(termScreen.locator('#term-results .term-hit')).toHaveCount(0);
+      await expect(termScreen).toContainText('No matches. Try another tag or reset the dials.');
+    }
+  } finally {
+    await server.close();
   }
 });
 

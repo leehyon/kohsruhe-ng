@@ -2,7 +2,6 @@
 slug: embedded-roadmap
 title: "[译] 嵌入式工程学习路线图"
 date: 2024-09-08
-kind: Notes
 tags:
   - translation
   - embedded

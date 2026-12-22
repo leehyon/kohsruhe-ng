@@ -2,7 +2,6 @@
 slug: weekly-5
 title: "周报 #05 你一生的故事"
 date: 2024-09-08
-kind: Weekly
 tags:
   - newsletter
   - communication

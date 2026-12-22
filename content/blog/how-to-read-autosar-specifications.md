@@ -2,7 +2,6 @@
 slug: how-to-read-autosar-specifications
 title: 高效阅读 AUTOSAR 官方文档
 date: 2026-09-10
-kind: Notes
 tags:
   - autosar
   - specification

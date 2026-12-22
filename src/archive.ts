@@ -12,7 +12,7 @@ export const NO_RESULTS = 'No posts yet.';
 
 export function matchesPost(post: ArchivePost, term: string) {
   const { name, alias } = channels.blog;
-  return [post.title, post.excerpt, post.kind, name, alias]
+  return [post.title, post.excerpt, name, alias]
     .some(field => field.toLowerCase().includes(term));
 }
 

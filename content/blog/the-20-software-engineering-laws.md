@@ -2,7 +2,6 @@
 slug: the-20-software-engineering-laws
 title: "[译] 软件工程 20 条定律"
 date: 2026-05-19
-kind: Notes
 tags:
   - translation
   - engineering

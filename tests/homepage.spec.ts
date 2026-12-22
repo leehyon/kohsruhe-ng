@@ -1,5 +1,12 @@
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { readBlog } from '../scripts/blog';
 import { BOOKMARKS } from '../src/bookmarks';
+
+const blogPosts = readBlog(resolve('content')).posts;
+const blogCount = blogPosts.length;
+const newsletterCount = blogPosts.filter(post => post.tags.includes('newsletter')).length;
+const weeklyTitleCount = blogPosts.filter(post => post.title.includes('周报')).length;
 
 test('the 40px masthead fits larger desktop labels without overflowing', async ({ page }) => {
   for (const width of [1280, 1101, 320]) {
@@ -479,7 +486,7 @@ test('dials intersect archive filters without changing the channel feed', async 
     await expect(tag).toHaveAccessibleName('Tag: learning');
     await tag.press('ArrowRight');
     await expect(tag).toHaveAccessibleName('Tag: ALL');
-    await expect(hits).toHaveCount(31);
+    await expect(hits).toHaveCount(blogCount);
     await expect(page.locator('#term-results')).not.toContainText('一段散步路线');
     await expect(page.locator('#recent .entry')).toHaveCount(8);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -516,7 +523,7 @@ test('empty years show no signal without changing the selected filters', async (
   await expect(scene).toBeVisible();
   await expect(tag).toHaveAccessibleName('Tag: newsletter');
   await dial.press('Home');
-  await expect(page.locator('.term-hit')).toHaveCount(13);
+  await expect(page.locator('.term-hit')).toHaveCount(newsletterCount);
 });
 
 test('CRT boots as a point then a line, collapses, and reboots after rapid toggles', async ({ page }) => {
@@ -759,7 +766,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   const tag = page.getByRole('button', { name: /^Tag:/ });
   await tag.press('ArrowRight');
   const results = screen.locator('#term-results');
-  await expect(results.getByRole('button')).toHaveCount(13);
+  await expect(results.getByRole('button')).toHaveCount(newsletterCount);
   const result = results.getByRole('button', { name: /周报 #10/ });
   await result.click();
   await expect(screen.locator('article')).toContainText('HomeKit');
@@ -776,7 +783,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await term.click();
   await expect(now).toHaveCount(0);
   await expect(tag).toHaveAccessibleName('Tag: newsletter');
-  await expect(results.getByRole('button')).toHaveCount(13);
+  await expect(results.getByRole('button')).toHaveCount(newsletterCount);
   await screen.getByRole('button', { name: 'Exit archive' }).click();
   await expect(archive).toBeFocused();
   await live.click();
@@ -820,9 +827,9 @@ test('TERM handles commands locally and narrows article matches with the dials',
   await input.fill('搜索 自托管');
   await input.press('Enter');
   await expect(hits).toContainText('Remark42');
-  await input.fill('weekly');
+  await input.fill('周报');
   await screen.getByRole('button', { name: 'Run command' }).click();
-  await expect(hits).toHaveCount(13);
+  await expect(hits).toHaveCount(weeklyTitleCount);
   await input.press('/');
   await expect(input).toHaveValue('/');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -860,7 +867,7 @@ test('FULL preserves the current channel, expands LIVE and returns focus on exit
   const before = await page.evaluate(() => window.scrollY);
   const screen = page.locator('#screen');
   const input = screen.getByRole('textbox', { name: 'Terminal input' });
-  await input.fill('Weekly');
+  await input.fill('周报');
 
   await toggle.press('Enter');
   const full = page.getByRole('dialog', { name: 'Expanded CRT' });
@@ -871,17 +878,17 @@ test('FULL preserves the current channel, expands LIVE and returns focus on exit
   await expect(full.locator('.controls')).toBeHidden();
   await expect(exit).toHaveText('esc');
   await expect(exit).toBeInViewport({ ratio: 1 });
-  await expect(input).toHaveValue('Weekly');
+  await expect(input).toHaveValue('周报');
   await input.press('Enter');
-  await expect(full.locator('#term-results .term-hit')).toHaveCount(13);
+  await expect(full.locator('#term-results .term-hit')).toHaveCount(weeklyTitleCount);
   await page.keyboard.press('Escape');
   await expect(full).toHaveCount(0);
   await expect(toggle).toBeFocused();
-  await expect(screen.locator('#term-results .term-hit')).toHaveCount(13);
+  await expect(screen.locator('#term-results .term-hit')).toHaveCount(weeklyTitleCount);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
 
   await toggle.press('Enter');
-  await expect(full.locator('#term-results .term-hit')).toHaveCount(13);
+  await expect(full.locator('#term-results .term-hit')).toHaveCount(weeklyTitleCount);
   for (const viewport of [{ width: 1440, height: 900 }, { width: 640, height: 320 }]) {
     await page.setViewportSize(viewport);
     expect(await screen.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
@@ -935,7 +942,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette).toBeVisible();
   await expect(field).toBeFocused();
   await expect(palette.locator('li')).toHaveCount(10);
-  await expect(palette).toContainText(`${31 + BOOKMARKS.length} records`);
+  await expect(palette).toContainText(`${blogCount + BOOKMARKS.length} records`);
 
   await field.fill('零散笔记');
   await expect(palette.locator('li')).toHaveText(['Memos零散笔记']);
@@ -947,7 +954,9 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await expect(palette.locator('li:not([aria-disabled])')).toHaveCount(0);
   await expect(palette).toContainText('No matches.');
   await field.fill('vibe');
-  await expect(palette.getByRole('option', { name: /周报 #10.*Vibe Coding/ })).toBeVisible();
+  const vibe = palette.getByRole('option', { name: /周报 #10.*Vibe Coding/ });
+  await expect(vibe).toBeVisible();
+  await expect(vibe.locator('.d')).toHaveText('2026');
   await expect(palette.locator('li.on')).toHaveCount(1);
 
   // Esc closes and hands the keyboard back
@@ -960,7 +969,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   // The parent channel name finds its posts even when the result shows a sub-label.
   await page.keyboard.press('Meta+k');
   await field.fill('Blog');
-  await expect(palette.locator('li').filter({ hasText: /Blog|Weekly ·|Essays ·|Notes ·/ })).toHaveCount(32);
+  await expect(palette.locator('li .no')).toHaveCount(blogCount);
   await expect(palette.locator('li.on')).toContainText('Blog');
   await page.keyboard.press('ArrowDown');
   await expect(palette.locator('li.on')).toContainText('聊聊通胀');

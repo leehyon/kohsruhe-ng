@@ -8,7 +8,7 @@ defineProps<{ posts: ArchivePost[]; dated?: boolean }>();
 <template>
   <div v-if="posts.length" class="feed">
     <div class="table-head" aria-hidden="true">
-      <span>{{ dated ? 'Date' : 'No.' }}</span><span>Channel</span><span>Title</span>
+      <span>{{ dated ? 'Date' : 'No.' }}</span><span>Title</span>
     </div>
     <RouterLink
       v-for="post in posts"
@@ -16,11 +16,10 @@ defineProps<{ posts: ArchivePost[]; dated?: boolean }>();
       :to="post.path"
       class="entry"
       :data-post="post.slug"
-      :data-lock="`Post ${post.number} · ${post.kind}`"
+      :data-lock="`Post ${post.number}`"
     >
       <time v-if="dated" class="meta" :datetime="post.date">{{ post.date.slice(5) }}</time>
       <span v-else class="meta">{{ post.number }}</span>
-      <span class="meta">{{ post.kind }}</span>
       <span class="title" lang="zh-CN">{{ post.title }}</span>
       <span class="arrow" aria-hidden="true">→</span>
     </RouterLink>

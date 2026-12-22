@@ -2,7 +2,6 @@
 slug: weekly-11
 title: "周报 #11 无题"
 date: 2026-03-23
-kind: Weekly
 tags:
   - newsletter
   - llm

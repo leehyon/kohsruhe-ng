@@ -2,7 +2,6 @@
 slug: a16z-ai-canon
 title: "[译] AI 学习法典"
 date: 2024-08-25
-kind: Notes
 tags:
   - transformer
   - reading

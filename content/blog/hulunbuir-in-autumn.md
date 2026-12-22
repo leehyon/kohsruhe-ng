@@ -2,7 +2,6 @@
 slug: hulunbuir-in-autumn
 title: 摄影：呼伦贝尔的秋
 date: 2024-10-12
-kind: Essays
 tags:
   - hulunbuir
   - autumn

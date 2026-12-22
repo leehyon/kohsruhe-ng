@@ -2,7 +2,6 @@
 slug: home-networking
 title: 装修笔记：家庭网络和全屋智能
 date: 2026-08-24
-kind: Notes
 tags:
   - smart-home
   - homekit

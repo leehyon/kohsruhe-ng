@@ -27,7 +27,6 @@ npm run dev
 slug: first-note
 title: 第一篇笔记
 date: 2026-12-20
-kind: Notes
 tags: [coding, design]
 excerpt: 在这里写一段独立的摘要。
 status: draft
@@ -37,7 +36,7 @@ status: draft
 ```
 
 - 所有文件必须声明唯一 `slug`（小写英文字母、数字，单个连字符分隔）和 `status`（`public`、`private`、`draft`）。只有 `public` 发布。发布后保留 `slug`，改标题、文件名或日期不会改变 `/blog/first-note`。
-- 公开文章必须有标题、真实日历日期 `YYYY-MM-DD`、分类 `Weekly` / `Essays` / `Notes`、字符串标签数组（可为 `[]`）、摘要和正文。日期用于倒序排列，不是定时发布开关；同日按 slug 升序。原始 HTML 不执行。
+- 公开文章必须有标题、真实日历日期 `YYYY-MM-DD`、字符串标签数组（可为 `[]`）、摘要和正文。Blog 按年份归档、按现有标签浏览，不再设置 `Weekly` / `Essays` / `Notes` 固定分类，也不需要把旧分类补成同名标签；标签为空时文章仍按年份出现在归档中。日期用于倒序排列，不是定时发布开关；同日按 slug 升序。原始 HTML 不执行。
 - Blog 图片优先使用 R2：正文可直接写 `![说明](https://images.kohsruhe.com/blog/chart.webp)`。构建不下载外链图片，只接受该域名的 HTTPS 图片地址。
 - 本地图片统一放在 [`content/blog/images/`](content/blog/images)，不按文章分目录。正文写 `![说明](images/chart.png)`，多篇可以引用同一个文件。文件名允许英文字母、数字、`_`、`-`，扩展名支持 png、jpg、jpeg、webp、gif 或 avif。只有被公开文章引用的本地图片会发布，缺图会中止构建。
 - `private` 和 `draft` 只控制站点输出，**不能保护公开 Git 仓库中的源码和历史**。不要把私密材料提交到公开仓库，也不要把文章附件放进会直接复制的 `public/`。撤回已发布内容需要重新构建和部署。
@@ -192,17 +191,17 @@ node scripts/memos-fetch.mjs
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
 - 首页在 hero 下方展示最近 8 篇公开文章（Latest posts）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和 Footprints；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。状态栏时间来自访客设备。
 - About 档案卡的 `True name` 默认遮挡，长按或用键盘激活后显示 `ACCESS DENIED`；页面不保存真实姓名。`Mail` 为可点击的邮箱地址。
-- 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。打开时按需加载公开文章全文索引，在浏览器内匹配栏目名（含中文别名）、分类、标题、标签、摘要、正文及静态书签的标题、来源和摘要。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
+- 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。打开时按需加载公开文章全文索引，在浏览器内匹配栏目名（含中文别名）、搜索副标题中的年份、标题、标签、摘要、正文及静态书签的标题、来源和摘要。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Latest posts、About）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
 - CRT 有两个频道：`01 TERM` 和 `02 LIVE`。首次进入首页或重新开机都回到 TERM 待机画面；保留亮点展开为横线的开机效果，开启减少动态效果时直接显示。换台只改变屏内内容，不跳页。
 - CRT 底部的 `TERM`、`LIVE`、`FULL` 和 `PWR` 共用相同尺寸和按压反馈。暗红色 `PWR` 与当前频道键在开机时略微压低，亮起琥珀色指示灯。
 - `FULL` 放大当前频道，隐藏机壳和旋钮，聚焦 TERM 输入框或 LIVE 时间线。按 `Esc` 或点右下角的 `esc` 回到原位。
-- TERM 借鉴 [pseudoyuOS 的频道与终端设计](https://github.com/pseudoyu/pseudoyuOS/blob/28ee5a198ff7b74b6fc722b33296798f19bf789b/src/components/MachineCrt.vue#L786-L807)。点击示例问题，或在 `>_` 后输入并回车。`help` 查看帮助、`about` 了解本站、`archive` 浏览档案、`clear` / `exit` 回到待机。其余输入按关键词匹配公开文章标题、摘要和分类，支持「写过哪些智能家居文章？」等固定问法。所有处理都在浏览器本地完成，不调用模型。
+- TERM 借鉴 [pseudoyuOS 的频道与终端设计](https://github.com/pseudoyu/pseudoyuOS/blob/28ee5a198ff7b74b6fc722b33296798f19bf789b/src/components/MachineCrt.vue#L786-L807)。点击示例问题，或在 `>_` 后输入并回车。`help` 查看帮助、`about` 了解本站、`archive` 浏览档案、`clear` / `exit` 回到待机。其余输入按关键词匹配公开文章标题和摘要，支持「写过哪些智能家居文章？」等固定问法。所有处理都在浏览器本地完成，不调用模型。
 - `TERM` 档案只检索 Blog。左旋钮选年份，右旋钮选 `ALL` 或文章数最多的 7 个标签。同篇重复标签只计一次，同频按首次出现排序；年份和关键词不改变标签档位。点击文章预览摘要。旋钮支持点击、轻触和方向键，Home 键恢复 `ALL`；切台或重新开机不改变筛选设定。
 - 年份预留 2022–2026 年，并包含 Blog 中其他已核实的年份。整年无文章时显示旅行者号探测器与 `NO SIGNAL · 年份`；开启减少动态效果时画面静止。只有标签不匹配时显示普通的无结果提示。列表隐藏滚动条，仍可用滚轮或触屏滚动。
 - `TERM` 和 `LIVE` 的旋钮都按整圈 16 等分排布，每步 22.5°；正上方有一条刻度，左右各六条对称排列，底部留白。切入 `LIVE` 时，两个旋钮都从与 `TERM` 的 `ALL` 相同的刻度起步。左旋钮移向较新的动态，右旋钮移向较旧的动态；每步顺时针转一格，到第 13 格后再拧一步，指针会沿刻度逆时针转回起点，动态列表不循环。可随时手动滚动，开启减少动态效果时直接定位。
 - 切入 `02 LIVE` 时浏览器才向 [Mastodon](https://ohai.social/@leehyon) 请求最近 20 条动态，只保留公开原创，排除回复和转发。首屏在本地缓存 6 小时，跨刷新复用；到期后下次切入时更新，失败保留旧内容并可重试。列表隐藏滚动条，可用滚轮、触摸或键盘浏览；内容从屏幕上缘渐隐滑出。时间为 UTC，点击时间打开原文。普通模式只显示图片数量，不请求图片；`FULL` 展开正文和链接、按需加载图片预览，并可加载更早的动态。点击图片在新标签打开原图。有内容警告或敏感标记的动态默认折叠。
-- 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、About。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。
+- 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、About。Blog 按年份归档、按现有标签浏览，不再设 Weekly、Essays、Notes 固定分类；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。
 - Photos 页（`/photos`）只展示主题封面、标题、张数与标签。进入主题后查看该相册；点击标签则跨主题展示匹配照片，并链接回各自的相册。照片墙为四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态。点击或按 Enter 放大，方向键、‹ › 或触屏滑动在当前结果内切换，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；当前站点暂无已发布相册，`/photos` 显示 `0 albums` / `No albums yet.`。
 - Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime）。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。桌面固定三列：Title／Author／Record、Title／Director／Record、Title／Season／Record、Title／Studio／Record；手机左侧显示标题、短评和次要信息，右侧显示 Record。标题读取 `title`，行标识使用跨文件唯一的 `id`，发行年份跟随标题，不作为个人完成日期。Record 列依次展示映射后的状态（Book 的 `in_progress` 显示 Reading，Movie/Series 显示 Watching，Game 显示 Playing；`completed` 显示 Finished，Game 的 `on_hold` 显示 Paused）、读取 `completedAt` 的完成日期（在状态下方以 `YYYY-MM-DD` 显示并保留 `<time datetime>`）、读取 `rating` 的简洁 `4/5` 评分（读屏文本为 “Rating: 4 out of 5”）；三者都缺失时沿用单个 `—`。评分可独立于状态存在；已完成但没有日期时只显示状态。有 `review` 时在标题下方按纯文本显示，保留实际换行，不解析 Markdown 或 HTML，也不默认截断或折叠；没有短评时不留空块。`startedAt`、`tags`、`url` 不展示，也不请求外链；List 不生成封面图片或请求封面。任一分类配置了 `cover` 时，分类导航旁出现 List / Gallery 切换（当前公开内容尚无 `cover`，所以不显示切换，`/media?view=gallery` 回落为列表）；Gallery 仅懒加载已配置的 `cover`，用 2:3 区域和 `contain` 显示，未配置或加载失败时显示同尺寸占位，卡片沿用列表的记录与短评规则。未知信息不推断，不从旧备注补齐。数据按四种类型维护在 `content/media/books.yaml`、`movies.yaml`、`series.yaml`、`games.yaml`，字段规则见“管理 Media 与 Lab”；当前 Book 为空（`/media` 默认显示 `0 kept` 和 `No books yet.`，不显示空表格），Movie 为《欢迎来到龙餐厅》（`welcome-to-dragon-restaurant`），Series 为《悬案解码》第一季（`dept-q-s01`，`season: 1`），Game 为《无人深空》（`no-mans-sky`，`developer: Hello Games`，`platform: Xbox`，`status: in_progress` 显示 Playing）。当前记录未填写评分或短评，Movie/Series 的 Record 显示 `—`，Game 显示 Playing。各分类计数与空状态由实际 YAML 数据生成。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
 - Bookmarks 页（`/bookmarks`）按上游顺序静态展示最近 20 条外部书签，不再按日期分组；每条显示 UTC 收录日期、标题、来源域名和 AI 生成的 TL;DR（有则完整显示）。标题链接到原文，列表末尾的 `Browse older bookmarks` 链接到旧仓库完整归档；访客浏览时不会请求 GitHub 索引。

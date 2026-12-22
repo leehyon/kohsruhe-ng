@@ -2,14 +2,19 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { readBlog } from '../scripts/blog';
 import { readLab } from '../scripts/lab';
 import { readMedia } from '../scripts/media';
 import { photos } from '../scripts/photos';
 import { BOOKMARKS } from '../src/bookmarks';
 import { hostOf } from '../src/lab';
+import { tagPath } from '../src/post';
 import { MEDIA_KINDS, type MediaKind, type MediaStatus } from '../src/media';
 
 const gallery = photos(resolve('content'));
+const blogPosts = readBlog(resolve('content')).posts;
+const postCountText = (count: number) => `${count} ${count === 1 ? 'post' : 'posts'}`;
+const blogCountText = postCountText(blogPosts.length);
 const lab = readLab(resolve('content'));
 const media = readMedia(resolve('content'));
 const mediaHasCovers = MEDIA_KINDS.some(kind => media[kind].some(row => Boolean(row.cover)));
@@ -301,8 +306,8 @@ test.describe('channel pages', () => {
     await expect(page).toHaveURL(/\/blog$/);
     await expect(page.locator('.channel-heading .number')).toHaveText('01');
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
-    await expect(page.locator('.channel-heading .count')).toHaveText('31 posts');
-    await expect(page.locator('.feed .entry')).toHaveCount(31);
+    await expect(page.locator('.channel-heading .count')).toHaveText(blogCountText);
+    await expect(page.locator('.feed .entry')).toHaveCount(blogPosts.length);
     await expect(page.locator('#desktop').getByRole('link', { name: 'Blog' }))
       .toHaveAttribute('aria-current', 'page');
     await expect(records).toHaveCount(0);
@@ -368,12 +373,12 @@ test.describe('channel pages', () => {
     await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
     await expect(page).toHaveURL(/\/blog$/);
     const entries = page.locator('.feed .entry');
-    await expect(entries).toHaveCount(31);
+    await expect(entries).toHaveCount(blogPosts.length);
     expect(await entries.evaluateAll(rows => rows.slice(0, 8).map(row => row.getAttribute('href')))).toEqual(previewLinks);
     await expect(page.locator('.status')).not.toContainText('PREVIEW');
     await expect(page.locator('.caption')).toHaveText('Blog');
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
-    await expect(page.locator('.channel-heading .count')).toHaveText('31 posts');
+    await expect(page.locator('.channel-heading .count')).toHaveText(blogCountText);
     await expect(page.locator('.channel-heading')).not.toContainText('PREVIEW');
 
     // A permalink opens the article, and Back returns focus to the entry it came from.
@@ -384,7 +389,10 @@ test.describe('channel pages', () => {
     await expect(article.locator('h1')).toHaveText('嵌入式系统的可预测性');
     await expect(article).toContainText('最近在修 QAC');
     await expect(page.locator('.channel-heading')).toHaveCount(0);
-    await expect(page.locator('article .meta')).toContainText('Notes');
+    const embeddedDate = blogPosts.find(post => post.slug === 'embedded-predictability')!.date;
+    await expect(page.locator('article .meta')).toHaveText(embeddedDate);
+    await expect(page.locator('article .meta time')).toHaveAttribute('datetime', embeddedDate);
+    await expect(page.locator('article .meta')).not.toContainText('Notes');
     const back = page.getByRole('link', { name: '← Back to Blog' });
     await expect(back).toBeVisible();
     await expect(page.locator('.blog-page .band')).toBeFocused();
@@ -398,9 +406,51 @@ test.describe('channel pages', () => {
     const blog = page.locator('#desktop').getByRole('link', { name: 'Blog' });
     await blog.click();
     await expect(page).toHaveURL(/\/blog$/);
-    await expect(page.locator('.feed .entry')).toHaveCount(31);
+    await expect(page.locator('.feed .entry')).toHaveCount(blogPosts.length);
     await expect(page.locator('article')).toHaveCount(0);
     await expect(blog).toBeFocused();
+  });
+
+  test('Blog archive lists drop the category column without overflow on desktop and phones', async ({ page }) => {
+    for (const width of [1366, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      const recent = page.locator('#recent');
+      await expect(recent.locator('.table-head > span')).toHaveText(['No.', 'Title']);
+      await expect(recent.locator('.entry')).toHaveCount(Math.min(8, blogPosts.length));
+      const recentRow = recent.locator('.entry').first();
+      await expect(recentRow.locator(':scope > *')).toHaveCount(3);
+      await expect(recentRow.locator('.meta')).toHaveCount(1);
+      expect(await recentRow.evaluate(row => getComputedStyle(row).gridTemplateColumns.trim().split(/\s+/).length)).toBe(3);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+      await page.goto('/blog');
+      await expect(page.locator('.channel-heading .count')).toHaveText(blogCountText);
+      const feed = page.locator('.blog-page .feed').first();
+      await expect(feed.locator('.table-head > span')).toHaveText(['Date', 'Title']);
+      await expect(feed.locator('.table-head')).not.toContainText('Channel');
+      const row = feed.locator('.entry').first();
+      await expect(row.locator(':scope > *')).toHaveCount(3);
+      await expect(row.locator('.meta')).toHaveCount(1);
+      expect(await row.evaluate(item => getComputedStyle(item).gridTemplateColumns.trim().split(/\s+/).length)).toBe(3);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      const boxes = await row.locator(':scope > *').evaluateAll(children => children.map(child => {
+        const box = child.getBoundingClientRect();
+        return { x: box.x, y: box.y, right: box.right };
+      }));
+      for (const box of boxes) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(width + 0.5);
+      }
+      if (width > 620) {
+        expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x);
+        expect(boxes[1]!.x).toBeLessThan(boxes[2]!.x);
+      } else {
+        expect(boxes[1]!.y).toBeLessThan(boxes[0]!.y);
+        expect(boxes[2]!.x).toBeGreaterThan(boxes[1]!.x);
+      }
+    }
   });
 
   test('the home and channel content share the same frame and inset', async ({ page }) => {
@@ -675,10 +725,22 @@ test.describe('channel pages', () => {
       await expect(page.locator('article #section-3')).toBeInViewport();
       await expect(page.locator('article img')).toHaveCount(3);
       await expect(page).toHaveTitle(/从 Cusdis 到 Remark42/);
+      const cusdis = blogPosts.find(post => post.slug === 'cusdis-to-remark42')!;
+      await expect(page.locator('article .meta')).toHaveText(cusdis.date);
+      await expect(page.locator('article .meta time')).toHaveAttribute('datetime', cusdis.date);
       await page.getByRole('link', { name: '← Back to Blog' }).click();
       await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
-      await expect(page.locator('.channel-heading .count')).toHaveText('31 posts');
-      await expect(page.locator('.feed .entry')).toHaveCount(31);
+      await expect(page.locator('.channel-heading .count')).toHaveText(blogCountText);
+      await expect(page.locator('.feed .entry')).toHaveCount(blogPosts.length);
+      await expect(page.locator('.feed .entry time').first()).toHaveAttribute('datetime', blogPosts[0]!.date);
+      const tag = cusdis.tags[0]!;
+      const tagPosts = blogPosts.filter(post => post.tags.includes(tag));
+      await page.getByRole('navigation', { name: 'Tags' }).getByRole('link')
+        .filter({ hasText: `#${tag}` }).first().click();
+      await expect(page).toHaveURL(new RegExp(`${tagPath(tag).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+      await expect(page.locator('.channel-heading .count')).toHaveText(postCountText(tagPosts.length));
+      await expect(page.locator('.feed .entry')).toHaveCount(tagPosts.length);
+      await expect(page.locator('.feed .entry time').first()).toHaveAttribute('datetime', tagPosts[0]!.date);
       await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
       await expect(page).toHaveURL(/\/#whoami$/);
       await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();

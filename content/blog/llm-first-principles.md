@@ -2,7 +2,6 @@
 slug: llm-first-principles
 title: 第一性原理理解 LLM
 date: 2026-05-27
-kind: Notes
 tags:
   - llm
   - view

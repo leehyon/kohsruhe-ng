@@ -2,7 +2,6 @@
 slug: weekly-10
 title: "周报 #10 智能家居和 Vibe Coding 的尝试"
 date: 2026-03-06
-kind: Weekly
 tags:
   - newsletter
   - llm

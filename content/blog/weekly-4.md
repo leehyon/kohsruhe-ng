@@ -2,7 +2,6 @@
 slug: weekly-4
 title: "周报 #04 专注力和工作的意义"
 date: 2024-09-01
-kind: Weekly
 tags:
   - newsletter
   - concentration

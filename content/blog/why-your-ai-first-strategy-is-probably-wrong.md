@@ -2,7 +2,6 @@
 slug: why-your-ai-first-strategy-is-probably-wrong
 title: "[译] 为什么你的「AI 优先」战略很可能是错的"
 date: 2026-05-26
-kind: Notes
 tags:
   - translation
   - engineering

@@ -2,7 +2,6 @@
 slug: inflation-beyond-money
 title: 聊聊通胀
 date: 2026-10-13
-kind: Notes
 tags:
   - inflation
   - economic

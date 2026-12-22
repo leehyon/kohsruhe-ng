@@ -2,7 +2,6 @@
 slug: weekly-6
 title: "周报 #06 锻炼、混沌和技术债"
 date: 2024-09-16
-kind: Weekly
 tags:
   - newsletter
   - chaos

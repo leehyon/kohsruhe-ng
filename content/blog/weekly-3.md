@@ -2,7 +2,6 @@
 slug: weekly-3
 title: "周报 #03 长安三万里"
 date: 2023-08-06
-kind: Weekly
 tags:
   - newsletter
   - tang

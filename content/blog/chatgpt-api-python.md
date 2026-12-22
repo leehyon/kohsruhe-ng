@@ -2,7 +2,6 @@
 slug: chatgpt-api-python
 title: 薅一把 ChatGPT API
 date: 2023-03-06
-kind: Notes
 tags:
   - chatgpt
   - guide

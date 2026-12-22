@@ -2,7 +2,6 @@
 slug: weekly-13
 title: "周报 #13 记一次失败的小红书起号经历"
 date: 2026-09-11
-kind: Weekly
 tags:
   - newsletter
   - vlog

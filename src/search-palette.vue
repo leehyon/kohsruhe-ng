@@ -44,7 +44,7 @@ const records: PostItem[] = BLOG_POSTS.map((post): PostItem => {
     kind: 'post',
     path: post.path,
     t: post.title,
-    d: `${post.kind} · ${post.year}`,
+    d: `${post.year}`,
     no: post.number,
     post,
   };

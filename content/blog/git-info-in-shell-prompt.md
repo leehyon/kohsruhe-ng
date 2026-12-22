@@ -2,7 +2,6 @@
 slug: git-info-in-shell-prompt
 title: 在终端中自动提示 Git 信息
 date: 2023-07-21
-kind: Notes
 tags:
   - git
   - powershell

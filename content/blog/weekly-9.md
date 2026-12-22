@@ -2,7 +2,6 @@
 slug: weekly-9
 title: "周报 #09 过年的日子"
 date: 2026-02-27
-kind: Weekly
 tags:
   - newsletter
 excerpt: 距离上一次写周报已经是 2024 年了，那个时候大 A 刚刚经历了 924，一转眼这就到 2026 年了，这期间大盘涨了 1000 多点，而我的账户还没回本。

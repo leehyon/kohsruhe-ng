@@ -2,7 +2,6 @@
 slug: cusdis-to-remark42
 title: 从 Cusdis 到 Remark42：博客评论系统迁移记
 date: 2026-08-22
-kind: Essays
 tags:
   - cusdis
   - self-host

@@ -2,7 +2,6 @@
 slug: weekly-2
 title: "周报 #02 热爱可抵岁月漫长"
 date: 2023-07-23
-kind: Weekly
 tags:
   - newsletter
   - photography

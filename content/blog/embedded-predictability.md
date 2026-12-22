@@ -2,7 +2,6 @@
 slug: embedded-predictability
 title: 嵌入式系统的可预测性
 date: 2026-05-25
-kind: Notes
 tags:
   - coding
   - cpp

@@ -2,7 +2,6 @@
 slug: cheat-sheet
 title: 速查表
 date: 2026-05-08
-kind: Notes
 tags:
   - cheat
   - cli

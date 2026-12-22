@@ -2,7 +2,6 @@
 slug: travel-map-on-about
 title: 给博客加了一张旅行地图
 date: 2026-09-07
-kind: Notes
 tags:
   - amap
   - blog

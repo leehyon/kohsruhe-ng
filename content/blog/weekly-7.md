@@ -2,7 +2,6 @@
 slug: weekly-7
 title: "周报 #07 欢迎来到联邦宇宙"
 date: 2024-09-22
-kind: Weekly
 tags:
   - newsletter
   - fediverse

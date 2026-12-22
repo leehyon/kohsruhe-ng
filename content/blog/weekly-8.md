@@ -2,7 +2,6 @@
 slug: weekly-8
 title: "周报 #08 国庆长假和这就是牛市吗"
 date: 2024-10-13
-kind: Weekly
 tags:
   - newsletter
   - market

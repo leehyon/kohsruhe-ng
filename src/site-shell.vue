@@ -30,7 +30,7 @@ const sections = computed(() => {
 const descriptions: Record<ChannelId, string> = {
   home: "Kohsruhe, my journal from five cities I've called home.",
   about: 'About Kohsruhe and the places I have visited.',
-  blog: '按年份和标签浏览 Kohsruhe 的周报、随笔与技术笔记。',
+  blog: '按年份和标签浏览 Kohsruhe 的公开文章。',
   memos: 'Kohsruhe 的公开速记，记录日常片段和零散想法。',
   photos: '按主题浏览生活和旅行相册，或按标签查看不同相册中的照片。',
   media: '读过的书、看过的电影和剧集，以及玩过的游戏。',

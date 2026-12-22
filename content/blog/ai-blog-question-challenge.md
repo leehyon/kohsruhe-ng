@@ -2,7 +2,6 @@
 slug: ai-blog-question-challenge
 title: AI 博客问题挑战
 date: 2026-06-10
-kind: Notes
 tags:
   - survey
   - blog

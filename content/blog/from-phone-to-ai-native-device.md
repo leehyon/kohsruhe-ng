@@ -2,7 +2,6 @@
 slug: from-phone-to-ai-native-device
 title: 可穿戴设备的两点启发
 date: 2026-06-11
-kind: Notes
 tags:
   - ai
   - view

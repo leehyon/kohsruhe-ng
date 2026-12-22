@@ -2,7 +2,6 @@
 slug: autosar-bsw-uml-model
 title: 借助 UML Model 深入 AUTOSAR BSW
 date: 2026-09-15
-kind: Notes
 tags:
   - autosar
   - learning

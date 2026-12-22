@@ -6,7 +6,7 @@ import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import type { Plugin } from 'vite';
 import { parseDocument } from 'yaml';
-import { kinds, tagPath, type Post, type Story } from '../src/post';
+import { tagPath, type Post, type Story } from '../src/post';
 import { channels } from '../src/site';
 
 function text(value: unknown): value is string {
@@ -101,7 +101,7 @@ export function readBlog(root: string) {
     const data = yaml.toJS();
     if (!['public', 'private', 'draft'].includes(data?.status))
       throw new Error(`${file}: status must be public, private or draft`);
-    const { slug, date, title, kind, tags, excerpt } = data;
+    const { slug, date, title, tags, excerpt } = data;
     if (!text(slug) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
       throw new Error(`${file}: invalid slug`);
     if (slugs.has(slug)) throw new Error(`${file}: duplicate slug ${slug}`);
@@ -113,7 +113,6 @@ export function readBlog(root: string) {
       throw new Error(`${file}: invalid date (expected YYYY-MM-DD)`);
     if (!text(title) || !text(excerpt) || !match[2].trim())
       throw new Error(`${file}: title, excerpt and body must be nonempty`);
-    if (!kinds.includes(kind)) throw new Error(`${file}: invalid kind`);
     if (!Array.isArray(tags) || !tags.every(text)) throw new Error(`${file}: invalid tags`);
 
     const md = new MarkdownIt({
@@ -165,7 +164,7 @@ export function readBlog(root: string) {
     }
     search.set(slug, words.join(' ').toLowerCase());
     bodies.set(slug, { html: md.renderer.render(tokens, md.options, env), headings });
-    posts.push({ slug, date, title, kind, tags: [...new Set<string>(tags)], excerpt });
+    posts.push({ slug, date, title, tags: [...new Set<string>(tags)], excerpt });
   }
   posts.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug, 'en'));
   return { posts, bodies, images, diagrams, search };
@@ -191,7 +190,7 @@ function feeds(posts: Post[], extraPaths: string[]) {
   return new Map([
     ['rss.xml', `${xml}
 <rss version="2.0"><channel><title>Kohsruhe</title><link>${url(channels.blog.path)}</link>
-<description>Kohsruhe · Weekly, Essays &amp; Notes</description>
+<description>Kohsruhe Blog</description>
 ${items.join('\n')}
 </channel></rss>`],
     ['sitemap.xml', `${xml}

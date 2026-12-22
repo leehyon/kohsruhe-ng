@@ -2,7 +2,6 @@
 slug: weekly-1
 title: "周报 #01 学而不思则罔"
 date: 2023-07-16
-kind: Weekly
 tags:
   - newsletter
   - life

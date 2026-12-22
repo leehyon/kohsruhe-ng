@@ -127,7 +127,7 @@ async function copyCode(event: MouseEvent) {
         <article class="reading" lang="zh-CN">
           <header class="article-header">
             <RouterLink class="back link" data-lock="Back" :to="channels.blog.path">← Back to Blog</RouterLink>
-            <div class="meta">{{ story.post.kind }} · <time :datetime="story.post.date">{{ story.post.date }}</time></div>
+            <div class="meta"><time :datetime="story.post.date">{{ story.post.date }}</time></div>
             <h1>{{ story.post.title }}</h1>
             <div v-if="story.post.tags.length" class="tags">
               <RouterLink v-for="tag in story.post.tags" :key="tag" :to="tagPath(tag)">#{{ tag }}</RouterLink>

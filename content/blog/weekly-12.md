@@ -2,7 +2,6 @@
 slug: weekly-12
 title: "周报 #12 重置的诱惑和失焦的当下"
 date: 2026-08-28
-kind: Weekly
 tags:
   - newsletter
   - restart
