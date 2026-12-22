@@ -235,7 +235,7 @@ onMounted(() => { screenReady.value = true; });
                     type="button"
                     @click="openScreenPost(post)"
                   >{{ post.title }}</button>
-                  <p v-if="!matches.length" class="readout">No matches. Try another tag or reset the dials.</p>
+                  <p v-if="!matches.length" class="readout">No matches. Try another keyword or adjust the dials.</p>
                 </template>
               </div>
             </template>

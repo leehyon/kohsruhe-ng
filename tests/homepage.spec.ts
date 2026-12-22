@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 import { readBlog } from '../scripts/blog';
 import { BOOKMARKS } from '../src/bookmarks';
 
-const blogPosts = readBlog(resolve('content')).posts;
+const blogCatalog = readBlog(resolve('content'));
+const blogPosts = blogCatalog.posts;
 const blogCount = blogPosts.length;
 const newsletterCount = blogPosts.filter(post => post.tags.includes('newsletter')).length;
 const weeklyTitleCount = blogPosts.filter(post => post.title.includes('周报')).length;
@@ -966,15 +967,24 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   expect(await screen.innerHTML()).toBe(previousScreen);
 
   // Enter on a channel switches the page channel; the archive dialog is gone with it.
-  // The parent channel name finds its posts even when the result shows a sub-label.
+  // A channel alias finds the channel and only posts whose own metadata or body contains it.
+  const metadataHasAlias = (post: typeof blogPosts[number]) =>
+    [post.title, post.excerpt, ...post.tags].some(field => field.toLowerCase().includes('博客'));
+  const aliasMatches = [
+    ...blogPosts.filter(metadataHasAlias),
+    ...blogPosts.filter(post => !metadataHasAlias(post)
+      && blogCatalog.search.get(post.slug)?.includes('博客')),
+  ];
   await page.keyboard.press('Meta+k');
-  await field.fill('Blog');
-  await expect(palette.locator('li .no')).toHaveCount(blogCount);
-  await expect(palette.locator('li.on')).toContainText('Blog');
-  await page.keyboard.press('ArrowDown');
-  await expect(palette.locator('li.on')).toContainText('聊聊通胀');
-  await page.keyboard.press('ArrowUp');
-  await expect(palette.locator('li.on')).toContainText('Blog');
+  await field.fill('博客');
+  await expect(palette.locator('li').first()).toContainText('Blog');
+  await expect(palette.locator('li .no')).toHaveCount(aliasMatches.length);
+  if (aliasMatches.length) {
+    await page.keyboard.press('ArrowDown');
+    await expect(palette.locator('li.on')).toContainText(aliasMatches[0]!.title);
+    await page.keyboard.press('ArrowUp');
+    await expect(palette.locator('li.on')).toContainText('Blog');
+  }
   await field.press('Enter');
   await expect(palette).toHaveCount(0);
   await expect(page).toHaveURL(/\/blog$/);

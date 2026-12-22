@@ -11,9 +11,10 @@ export type ArchivePost = typeof BLOG_POSTS[number];
 export const NO_RESULTS = 'No posts yet.';
 
 export function matchesPost(post: ArchivePost, term: string) {
-  const { name, alias } = channels.blog;
-  return [post.title, post.excerpt, name, alias]
-    .some(field => field.toLowerCase().includes(term));
+  const needle = term.trim().toLowerCase();
+  if (!needle) return true;
+  return [post.title, post.excerpt, ...post.tags]
+    .some(field => field.toLowerCase().includes(needle));
 }
 
 const tagCounts = new Map<string, number>();
@@ -26,9 +27,8 @@ export const TOP_TAGS = TAGS
   .map(([tag]) => tag);
 
 export function filterArchive(year?: number, tag?: string, query = '') {
-  const term = query.toLowerCase();
   return BLOG_POSTS.filter(post =>
     (year === undefined || post.year === year) && (tag === undefined || post.tags.includes(tag))
-    && (!term || matchesPost(post, term)),
+    && matchesPost(post, query),
   );
 }

@@ -10,7 +10,7 @@ Kohsruhe 是个人记录站，也是自己的数字分身：留下零散笔记�
 - **TRACE：** 首页地图用 `TRACE` 取代 `Channel Map`，按居住先后展示城市级足迹：Shexian (Anhui) → Guangzhou → Dalian → Karlsruhe → Shanghai。每处均居住过一年以上，不推断具体起止年份。
 - **内容区块：** Blog 按标签和年份浏览，取消 Weekly、Essays、Notes 固定分类。其他栏目为 Memos、Photos、Media、Bookmarks、Lab 和 About（首页 `/#whoami`）。取消 Threads；Now 不设独立栏目。首版只区分公开和仅自己可见，朋友权限留待后续。
 - **Footprints：** 在 About 中用地图和备注讲述旅行与个人经历，不列地点清单。正式站未配置高德时隐藏足迹；配置后加载失败可重试。
-- **CRT：** 只在首页挂载，保留 TERM 和 LIVE。TERM 支持自然语言输入、固定问答、关键词检索及年份和标签旋钮，无法回答时引导进入全局全文搜索。LIVE 按需读取 Mastodon 公开原创动态，双旋钮逐条浏览，FULL 阅读完整内容。当前不接模型，未来只在访客明确触发时才外发提问。见 [DR-007](../decisions/kohsruhe-decision-records.md#dr-007--生活动态只在-crt-的-live-频道展示)。
+- **CRT：** 只在首页挂载，保留 TERM 和 LIVE。TERM 支持自然语言输入、固定问答、关键词检索及年份和标签旋钮；关键词只匹配公开文章标题、摘要和标签，无法回答或没有结果时留在 TERM 内提示，不转入全局搜索、不加载全文索引。LIVE 按需读取 Mastodon 公开原创动态，双旋钮逐条浏览，FULL 阅读完整内容。当前不接模型，未来只在访客明确触发时才外发提问。见 [DR-007](../decisions/kohsruhe-decision-records.md#dr-007--生活动态只在-crt-的-live-频道展示)。
 
 ## 内容来源与部署
 

@@ -72,7 +72,7 @@ const items = computed<Item[]>(() => {
   const postHits: PostItem[] = [];
   const bodyHits: PostItem[] = [];
   for (const item of records) {
-    if (has(item.d) || has(item.no) || matchesPost(item.post, term) || item.post.tags.some(has))
+    if (has(item.d) || has(item.no) || matchesPost(item.post, term))
       postHits.push(item);
     else if (bodyIndex.value?.[item.post.slug]?.includes(term)) bodyHits.push(item);
   }

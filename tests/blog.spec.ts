@@ -480,8 +480,196 @@ test('isolated Blog fixture archives empty tags, isolates statuses and ignores l
       await input.fill(query);
       await input.press('Enter');
       await expect(termScreen.locator('#term-results .term-hit')).toHaveCount(0);
-      await expect(termScreen).toContainText('No matches. Try another tag or reset the dials.');
+      await expect(termScreen).toContainText('No matches. Try another keyword or adjust the dials.');
     }
+  } finally {
+    await server.close();
+  }
+});
+
+test('isolated Blog fixture shares keyword matching across TERM and global search and keeps search lazy', async ({ page }, info) => {
+  const root = info.outputPath('blog-shared-search');
+  const content = join(root, 'content');
+  writePost(content, 'shared.md', {
+    slug: 'shared-filters',
+    title: 'Sharedtitleword article',
+    date: '2024-04-02',
+    tags: '[sharedtagword, alpha]',
+    excerpt: 'Excerpt with sharedexcerptword',
+    body: 'This body repeats sharedtitleword and also has uniquebodyonlytoken.',
+  });
+  writePost(content, 'blog-mention.md', {
+    slug: 'blog-mention',
+    title: 'Alias mention sample',
+    date: '2025-02-03',
+    tags: '[beta]',
+    excerpt: 'Only this excerpt mentions 博客.',
+    body: 'Plain alias body and crossmatchtoken.',
+  });
+  writePost(content, 'other.md', {
+    slug: 'other-post',
+    title: 'Other metadata post',
+    date: '2024-07-04',
+    tags: '[alpha]',
+    excerpt: 'Crossmatchtoken metadata excerpt',
+    body: 'Other body mentions crossmatchtoken too.',
+  });
+  writePost(content, 'draft.md', {
+    slug: 'draft-hidden',
+    title: 'Draft hidden marker',
+    date: '2026-01-01',
+    tags: '[drafttagword]',
+    excerpt: 'Draft excerpt',
+    status: 'draft',
+    body: 'draftbodytoken sharedtitleword',
+  });
+  writePost(content, 'private.md', {
+    slug: 'private-hidden',
+    title: 'Private hidden marker',
+    date: '2026-01-02',
+    tags: '[privatetagword]',
+    excerpt: 'Private excerpt',
+    status: 'private',
+    body: 'privatebodytoken sharedtitleword',
+  });
+  const { server, origin } = await startBlogSite(join(root, 'site'), content);
+  try {
+    const indexRequests: string[] = [];
+    page.on('request', (request) => {
+      if (decodeURIComponent(request.url()).includes('blog-search')) indexRequests.push(request.url());
+    });
+
+    await page.goto(origin + '/');
+    const screen = page.locator('#screen');
+    const termInput = screen.getByRole('textbox', { name: 'Terminal input' });
+    const termHits = screen.locator('#term-results .term-hit');
+    const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+    const field = palette.getByRole('combobox', { name: 'Search' });
+
+    // Fixed Q&A and natural-language parsing stay inside TERM.
+    await termInput.fill('What is Kohsruhe?');
+    await termInput.press('Enter');
+    await expect(screen.getByRole('status')).toContainText('personal site');
+    await termInput.fill('写过哪些 sharedtitleword 文章？');
+    await termInput.press('Enter');
+    await expect(termHits).toHaveText(['Sharedtitleword article']);
+
+    // Title, excerpt and tags share the same rule in TERM: trim, ignore case, substring.
+    for (const keyword of ['  SHAREDTITLEWORD  ', 'sharedexcerptword', 'sharedtagword']) {
+      await termInput.fill(keyword);
+      await termInput.press('Enter');
+      await expect(termHits).toHaveText(['Sharedtitleword article']);
+    }
+    await termInput.fill('uniquebodyonlytoken');
+    await termInput.press('Enter');
+    await expect(termHits).toHaveCount(0);
+    await expect(screen).toContainText('No matches. Try another keyword or adjust the dials.');
+
+    // The channel alias only matches posts whose own content contains it.
+    await termInput.fill('博客');
+    await termInput.press('Enter');
+    await expect(termHits).toHaveText(['Alias mention sample']);
+    await termInput.fill('Blog');
+    await termInput.press('Enter');
+    await expect(termHits).toHaveCount(0);
+
+    // Year and tag dials intersect the keyword filter.
+    await termInput.fill('sharedtagword');
+    await termInput.press('Enter');
+    const yearDial = page.getByRole('button', { name: /^Year:/ });
+    const tagDial = page.getByRole('button', { name: /^Tag:/ });
+    for (let i = 0; i < 3; i++) await yearDial.press('ArrowRight');
+    await expect(yearDial).toHaveAccessibleName('Year: 2024');
+    for (let i = 0; i < 3; i++) await tagDial.press('ArrowRight');
+    await expect(tagDial).toHaveAccessibleName('Tag: sharedtagword');
+    await expect(termHits).toHaveText(['Sharedtitleword article']);
+    await yearDial.press('ArrowLeft');
+    await expect(yearDial).toHaveAccessibleName('Year: 2025');
+    await expect(termHits).toHaveCount(0);
+    await expect(screen).toContainText('No matches. Try another keyword or adjust the dials.');
+    await yearDial.press('Home');
+    await tagDial.press('Home');
+    await expect(termHits).toHaveText(['Sharedtitleword article']);
+    await termHits.first().click();
+    await expect(screen.locator('.term-preview')).toContainText('Excerpt with sharedexcerptword');
+    await screen.getByRole('link', { name: 'Read post →' }).click();
+    await expect(page).toHaveURL(/\/blog\/shared-filters$/);
+    await expect(page.locator('article')).toContainText('uniquebodyonlytoken');
+
+    // Unanswerable questions, missing matches and hidden statuses never load the full index or open global search.
+    await page.goto(origin + '/');
+    const termScreen = page.locator('#screen');
+    const termField = termScreen.getByRole('textbox', { name: 'Terminal input' });
+    await termField.fill('/ask Can you plan my next trip?');
+    await termField.press('Enter');
+    await expect(termScreen.getByRole('status')).toContainText('AI is not connected');
+    for (const query of [
+      'zqv-no-results-token', 'drafttagword', 'privatetagword',
+      'draftbodytoken', 'privatebodytoken', 'Draft hidden marker', 'Private hidden marker',
+    ]) {
+      await termField.fill(query);
+      await termField.press('Enter');
+      await expect(termScreen.locator('#term-results .term-hit')).toHaveCount(0);
+      await expect(termScreen).toContainText('No matches. Try another keyword or adjust the dials.');
+    }
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(indexRequests).toEqual([]);
+
+    // Opening from the top bar ignores the TERM prompt and lazily loads the body index.
+    await termField.fill('term-only-prompt');
+    await page.locator('#open-search').click();
+    await expect(palette).toBeVisible();
+    await expect(field).toHaveValue('');
+    await expect.poll(() => indexRequests.length).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+
+    // The keyboard shortcut also opens an empty independent search.
+    await page.keyboard.press('Control+k');
+    await expect(palette).toBeVisible();
+    await expect(field).toHaveValue('');
+    await expect(termField).toHaveValue('term-only-prompt');
+
+    const postOptions = palette.locator('li:has(.no)');
+    // Title, excerpt and tags hit the same article in global search, without duplicate results.
+    for (const keyword of ['SHAREDTITLEWORD', '  sharedexcerptword  ', 'sharedtagword']) {
+      await field.fill(keyword);
+      await expect(postOptions).toHaveCount(1);
+      await expect(postOptions).toContainText('Sharedtitleword article');
+      await expect(postOptions.locator('.d')).toHaveText('2024');
+    }
+    // Year and article-number shortcuts still work alongside shared keyword metadata.
+    await field.fill('2024');
+    await expect(postOptions.locator('.t')).toHaveText(['Other metadata post', 'Sharedtitleword article']);
+    await field.fill('01');
+    await expect(palette.locator('li').first().locator('.t')).toHaveText('Blog');
+    await expect(postOptions.locator('.t')).toHaveText(['Alias mention sample']);
+    // Metadata hits precede body-only hits, and a metadata+body match appears once.
+    await field.fill('  CROSSMATCHTOKEN  ');
+    await expect(postOptions.locator('.t'))
+      .toHaveText(['Other metadata post', 'Alias mention sample']);
+    // The channel alias finds the channel first and only articles whose own text mentions it.
+    await field.fill('博客');
+    await expect(palette.locator('li').first().locator('.t')).toHaveText('Blog');
+    await expect(postOptions.locator('.t')).toHaveText(['Alias mention sample']);
+    await field.fill('Blog');
+    await expect(palette.locator('li').first().locator('.t')).toHaveText('Blog');
+    await expect(postOptions).toHaveCount(0);
+    for (const query of [
+      'drafttagword', 'privatetagword', 'draftbodytoken', 'privatebodytoken',
+      'Draft hidden marker', 'Private hidden marker',
+    ]) {
+      await field.fill(query);
+      await expect(palette.locator('li:not([aria-disabled])')).toHaveCount(0);
+    }
+
+    // A body-only word only matches in global search and opens the article body.
+    await field.fill('uniquebodyonlytoken');
+    await expect(postOptions).toHaveCount(1);
+    await expect(postOptions).toContainText('Sharedtitleword article');
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/blog\/shared-filters$/);
+    await expect(page.locator('article')).toContainText('uniquebodyonlytoken');
   } finally {
     await server.close();
   }
