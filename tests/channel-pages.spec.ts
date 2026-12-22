@@ -12,7 +12,8 @@ import { tagPath } from '../src/post';
 import { MEDIA_KINDS, type MediaKind, type MediaStatus } from '../src/media';
 
 const gallery = photos(resolve('content'));
-const blogPosts = readBlog(resolve('content')).posts;
+const blogCatalog = readBlog(resolve('content'));
+const blogPosts = blogCatalog.posts;
 const postCountText = (count: number) => `${count} ${count === 1 ? 'post' : 'posts'}`;
 const blogCountText = postCountText(blogPosts.length);
 const lab = readLab(resolve('content'));
@@ -689,6 +690,104 @@ test.describe('channel pages', () => {
       expect(box?.x).toBeGreaterThanOrEqual(0);
       expect(box && box.x + box.width).toBeLessThanOrEqual(390);
     }
+  });
+
+  test('direct channel, post and tag pages never mount CRT or request LIVE', async ({ page }) => {
+    const liveRequests: string[] = [];
+    await page.route('https://ohai.social/**', route => {
+      liveRequests.push(route.request().url());
+      return route.fulfill({ json: [] });
+    });
+    await page.route('**/api/moments', route => route.fulfill({ json: { moments: [] } }));
+    await page.addInitScript(() => {
+      document.addEventListener('animationstart', event => {
+        if (event.animationName === 'tube-start') document.documentElement.dataset.crtBoots = 'yes';
+      });
+    });
+    const paths = ['/blog', '/memos', '/photos', '/media', '/bookmarks', '/lab'];
+    const tagged = blogPosts.find(post => post.tags.length);
+    const post = tagged ?? blogPosts[0];
+    if (post) paths.push(`/blog/${post.slug}`);
+    if (tagged) paths.push(tagPath(tagged.tags[0]));
+    for (const path of paths) {
+      await page.goto(path);
+      await expect(page.locator('.status time'), path).toBeVisible();
+      await expect(page.locator('.machine'), path).toHaveCount(0);
+      await expect(page.locator('#screen'), path).toHaveCount(0);
+      await expect(page.getByRole('textbox', { name: 'Terminal input' }), path).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Mastodon updates' }), path).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Expanded CRT' }), path).toHaveCount(0);
+      expect(await page.locator('html').getAttribute('data-crt-boots'), path).toBeNull();
+    }
+    expect(liveRequests).toEqual([]);
+  });
+
+  test('global search shortcuts, theme and history stay independent of CRT off the homepage', async ({ page }) => {
+    let liveRequests = 0;
+    await page.route('https://ohai.social/**', route => {
+      liveRequests += 1;
+      return route.fulfill({ json: [] });
+    });
+    await page.goto('/photos');
+    const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+    const field = palette.getByRole('combobox', { name: 'Search' });
+    const openButton = page.getByRole('button', { name: 'Search channels and posts' });
+    const site = page.locator('.site');
+    await expect(page.locator('.machine')).toHaveCount(0);
+
+    await openButton.click();
+    await expect(palette).toBeVisible();
+    for (const post of blogPosts) {
+      const metadata = [post.title, post.excerpt, ...post.tags].map(text => text.toLowerCase());
+      const keyword = blogCatalog.search.get(post.slug)?.match(/[a-z]{6,}/g)
+        ?.find(word => metadata.every(text => !text.includes(word)));
+      if (!keyword) continue;
+      await field.fill(keyword);
+      await expect(palette.locator('li:has(.no)').getByText(post.title, { exact: true }).first()).toBeVisible();
+      break;
+    }
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+
+    await page.keyboard.press('/');
+    await expect(palette).toBeVisible();
+    await field.fill('实验室');
+    await expect(palette.locator('li').first().locator('.t')).toHaveText('Lab');
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+
+    await page.keyboard.press('Control+k');
+    await expect(palette).toBeVisible();
+    const bookmark = BOOKMARKS[0];
+    if (bookmark) {
+      await field.fill(bookmark.title);
+      await expect(palette.getByRole('option').getByText(bookmark.title, { exact: true }).first()).toBeVisible();
+    }
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+
+    await page.keyboard.press('Meta+k');
+    await expect(palette).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await expect(site).toHaveClass(/night/);
+    await page.locator('#desktop').getByRole('link', { name: 'Media' }).click();
+    await expect(page).toHaveURL(/\/media$/);
+    await expect(site).toHaveClass(/night/);
+    await expect(page.locator('.machine')).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/photos$/);
+    await expect(site).toHaveClass(/night/);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/media$/);
+    await expect(site).toHaveClass(/night/);
+    await openButton.click();
+    await expect(palette).toBeVisible();
+    await expect(field).toBeFocused();
+    await page.keyboard.press('Escape');
+    expect(liveRequests).toBe(0);
   });
 
   test('global search on a channel page returns to the homepage with the pick', async ({ page }) => {

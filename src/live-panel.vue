@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { cachedFeed, entries, fresh, loadFeed, profile } from './live';
 
 defineProps<{ expanded: boolean }>();
@@ -38,19 +38,30 @@ function onScroll(event: Event) {
   }
 }
 
+let request: AbortController | undefined;
+
 async function load(cursor?: string) {
+  const controller = new AbortController();
+  request?.abort();
+  request = controller;
+  const { signal } = controller;
   loading.value = true;
   failed.value = false;
   try {
-    const page = await loadFeed(cursor);
+    const page = await loadFeed(signal, cursor);
+    if (signal.aborted) return;
     const items = entries(page);
     posts.value = cursor ? posts.value.concat(items) : items;
     next.value = page.next;
   } catch (error) {
+    if (signal.aborted) return;
     console.error('Cannot receive LIVE updates', error);
     failed.value = true;
   } finally {
-    loading.value = false;
+    if (!signal.aborted) {
+      loading.value = false;
+      request = undefined;
+    }
   }
 }
 
@@ -65,6 +76,8 @@ onMounted(() => {
   }
   load();
 });
+
+onBeforeUnmount(() => request?.abort());
 </script>
 
 <template>

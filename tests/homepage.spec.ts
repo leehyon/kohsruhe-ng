@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
 import { readBlog } from '../scripts/blog';
 import { BOOKMARKS } from '../src/bookmarks';
 
@@ -734,6 +734,162 @@ test('LIVE caches public originals for six hours across reloads and retries stal
   await expect(feed.locator('article')).toHaveCount(0);
   expect(calls).toBe(3);
 });
+
+test('CRT mounts only on the homepage and survives hash navigation without duplicating', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/api/moments', route => route.fulfill({ json: { moments: [] } }));
+  let liveRequests = 0;
+  await page.route(liveApi, route => {
+    liveRequests += 1;
+    return route.fulfill({ json: [status] });
+  });
+  await page.addInitScript(() => {
+    document.addEventListener('animationstart', event => {
+      if (event.animationName !== 'tube-start') return;
+      const root = document.documentElement;
+      root.dataset.crtBoots = String(Number(root.dataset.crtBoots ?? 0) + 1);
+    });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-crt-boots', '1');
+  await expect(page.locator('.machine')).toHaveCount(1);
+  const machine = await page.locator('.machine').elementHandle();
+  expect(machine).not.toBeNull();
+  expect(liveRequests).toBe(0);
+
+  await page.locator('#screen').getByRole('button', { name: 'Open archive' }).click();
+  const tagDial = page.getByRole('button', { name: /^Tag:/ });
+  await tagDial.press('ArrowRight');
+  const selectedTag = await tagDial.getAttribute('aria-label');
+  await expect(page.getByRole('region', { name: 'Archive', exact: true })).toBeVisible();
+
+  // Same-route hash navigation keeps the mounted CRT and its TERM state.
+  await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+  await expect(page).toHaveURL(/\/#whoami$/);
+  expect(await machine!.evaluate(element => element.isConnected)).toBe(true);
+  await expect(page.locator('.machine')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Tag:/ })).toHaveAccessibleName(selectedTag!);
+  await expect(page.locator('html')).toHaveAttribute('data-crt-boots', '1');
+  await page.getByRole('link', { name: 'Kohsruhe home' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await machine!.evaluate(element => element.isConnected)).toBe(true);
+  await expect(page.getByRole('button', { name: /^Tag:/ })).toHaveAccessibleName(selectedTag!);
+  await expect(page.locator('html')).toHaveAttribute('data-crt-boots', '1');
+
+  // Leaving the homepage unmounts CRT; returning starts a fresh TERM instance.
+  await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
+  await expect(page).toHaveURL(/\/blog$/);
+  expect(await machine!.evaluate(element => element.isConnected)).toBe(false);
+  await expect(page.locator('.machine')).toHaveCount(0);
+  await expect(page.locator('#screen')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Expanded CRT' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Kohsruhe home' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('.machine')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '01 TERM' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Archive', exact: true })).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-crt-boots', '2');
+
+  // Repeated round trips leave one CRT and no extra requests.
+  for (const [link, path] of [['Photos', /\/photos$/], ['Media', /\/media$/]] as const) {
+    await page.locator('#desktop').getByRole('link', { name: link }).click();
+    await expect(page).toHaveURL(path);
+    await expect(page.locator('.machine')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Kohsruhe home' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('.machine')).toHaveCount(1);
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-crt-boots', '4');
+  expect(liveRequests).toBe(0);
+
+  // Browser history unmounts an open FULL dialog cleanly.
+  await page.getByRole('button', { name: 'Expand CRT' }).click();
+  const full = page.getByRole('dialog', { name: 'Expanded CRT' });
+  await expect(full).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/media$/);
+  await expect(page.locator('.machine')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Expanded CRT' })).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('.machine')).toHaveCount(1);
+  await expect(page.locator('html')).toHaveAttribute('data-crt-boots', '5');
+
+  await page.getByRole('button', { name: '02 LIVE' }).click();
+  const feed = page.getByRole('region', { name: 'Mastodon updates' });
+  await expect(feed.locator('article')).toHaveCount(1);
+  expect(liveRequests).toBe(1);
+  const power = page.getByRole('button', { name: 'CRT power' });
+  await power.click();
+  await expect(power).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#screen')).toBeHidden();
+  await power.click();
+  await expect(page.getByRole('button', { name: '01 TERM' })).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+for (const exit of ['leaving the homepage', 'switching to TERM'] as const) {
+  test(`${exit} cancels a pending LIVE request and a quick return loads fresh`, async ({ page }) => {
+    let requests = 0;
+    let firstRequest: Route | undefined;
+    let cancelled = false;
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    page.on('requestfailed', request => {
+      if (request === firstRequest?.request()) cancelled = true;
+    });
+    await page.route(liveApi, route => {
+      requests += 1;
+      if (requests === 1) {
+        firstRequest = route;
+        return;
+      }
+      return route.fulfill({ json: [{ ...status, id: '43', content: 'Fresh post' }] });
+    });
+
+    await page.goto('/');
+    const live = page.getByRole('button', { name: '02 LIVE' });
+    const term = page.getByRole('button', { name: '01 TERM' });
+    const feed = page.getByRole('region', { name: 'Mastodon updates' });
+    await live.click();
+    await expect(feed).toContainText('TUNING IN...');
+    await expect.poll(() => requests).toBe(1);
+
+    if (exit === 'leaving the homepage') {
+      await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
+      await expect(page).toHaveURL(/\/blog$/);
+      await expect(page.locator('.machine')).toHaveCount(0);
+    } else {
+      await term.click();
+      await expect(term).toHaveAttribute('aria-pressed', 'true');
+    }
+    await expect(feed).toHaveCount(0);
+    await expect.poll(() => cancelled).toBe(true);
+
+    if (exit === 'leaving the homepage') {
+      await page.getByRole('link', { name: 'Kohsruhe home' }).click();
+    }
+    await live.click();
+    await expect(feed.locator('article')).toHaveCount(1);
+    await expect(feed).toContainText('Fresh post');
+    await expect(feed).not.toContainText('SIGNAL LOST');
+
+    if (!firstRequest) throw new Error('Expected the first LIVE request to be intercepted');
+    await firstRequest.fulfill({ json: [{ ...status, id: '1', content: 'Stale pending post' }] });
+    await term.click();
+    await live.click();
+    await expect(feed.locator('article')).toHaveText(/Fresh post/);
+    expect(requests).toBe(2);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('TERM archive and LIVE work independently of page navigation', async ({ page }) => {
   await page.route(liveApi, route => route.fulfill({ json: [] }));

@@ -74,7 +74,6 @@ export function entries(snapshot: Snapshot) {
 }
 
 let memory: Snapshot | undefined;
-let pending: Promise<Snapshot> | undefined;
 
 export function cachedFeed() {
   try {
@@ -97,27 +96,25 @@ export function fresh(snapshot: Snapshot) {
   return age >= 0 && age < lifetime;
 }
 
-async function request(cursor?: string): Promise<Snapshot> {
+export async function loadFeed(signal: AbortSignal, cursor?: string): Promise<Snapshot> {
   const url = new URL(endpoint);
   url.search = 'limit=20&exclude_replies=true&exclude_reblogs=true';
   if (cursor) url.searchParams.set('max_id', cursor);
-  const response = await fetch(url, { signal: AbortSignal.timeout(12000), credentials: 'omit' });
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
+  const response = await fetch(url, { signal: requestSignal, credentials: 'omit' });
   if (!response.ok) throw new Error(`LIVE: HTTP ${response.status}`);
   const statuses = publicStatuses(await response.json());
   const next = response.headers.get('Link')?.match(/<[^>]*[?&]max_id=(\d+)[^>]*>;\s*rel="next"/)?.[1];
-  return { saved: Date.now(), statuses, next };
-}
+  requestSignal.throwIfAborted();
 
-export function loadFeed(cursor?: string) {
-  if (cursor) return request(cursor);
-  pending ??= request().then(snapshot => {
+  const snapshot = { saved: Date.now(), statuses, next };
+  if (!cursor) {
     memory = snapshot;
     try {
       localStorage.setItem(cacheKey, JSON.stringify(snapshot));
     } catch (error) {
       console.warn('Using in-memory LIVE cache', error);
     }
-    return snapshot;
-  }).finally(() => { pending = undefined; });
-  return pending;
+  }
+  return snapshot;
 }
