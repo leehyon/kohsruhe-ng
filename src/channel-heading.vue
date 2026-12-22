@@ -18,7 +18,7 @@ const drawings: Partial<Record<ChannelId, string>> = {
     <span v-if="channel !== 'about'" class="number">{{ channelNumber(channel) }}</span>
     <h2>{{ channels[channel].name }}</h2>
     <span v-if="channel !== 'about'" class="scale" aria-hidden="true"></span>
-    <span class="count" aria-live="polite"><slot>PREVIEW</slot></span>
+    <span class="count" aria-live="polite"><slot /></span>
     <svg viewBox="0 0 48 44" width="48" height="44" fill="none" stroke="currentColor" aria-hidden="true">
       <path d="M1 7V1H7 M41 1H47V7 M47 37V43H41 M7 43H1V37" />
       <path :d="drawings[channel]" stroke-width="1.5" stroke-linejoin="round" />

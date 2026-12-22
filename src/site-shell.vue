@@ -108,9 +108,8 @@ onUnmounted(() => {
           <ChannelLinks :current="channel" />
         </nav>
       </details>
-      <span class="preview cell push">PREVIEW</span>
       <button
-        ref="searchButton" class="cell search" type="button" aria-label="Search channels and posts" aria-haspopup="dialog"
+        ref="searchButton" class="cell search push" type="button" aria-label="Search channels and posts" aria-haspopup="dialog"
         @click="palette?.open(searchButton)"
       >
         <span class="hint" aria-hidden="true">CTRL K</span> &gt;#
@@ -127,7 +126,7 @@ onUnmounted(() => {
       </button>
     </header>
     <div class="win">
-      <div class="caption"><span>{{ section }}</span><span>PREVIEW</span></div>
+      <div class="caption"><span>{{ section }}</span></div>
       <RouterView v-if="route.matched.length" :key="channel === 'photos' ? route.path : undefined" />
       <main v-else><section class="band"><h2>Page not found</h2></section></main>
       <footer>

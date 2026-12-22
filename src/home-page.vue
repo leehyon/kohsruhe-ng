@@ -48,7 +48,7 @@ async function showLatest() {
     <div id="records">
       <section id="recent" ref="recent" class="band" tabindex="-1">
         <div class="section-head">
-          <h2>Latest posts</h2><span class="meta">{{ formatNumber(latestPosts.length) }} · PREVIEW</span>
+          <h2>Latest posts</h2><span class="meta">{{ formatNumber(latestPosts.length) }}</span>
         </div>
         <ArchiveFeed :posts="latestPosts" />
       </section>

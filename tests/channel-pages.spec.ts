@@ -159,7 +159,11 @@ test.describe('channel pages', () => {
     await page.goto('/');
     const recent = page.locator('#recent .entry');
     await expect(recent).toHaveCount(8);
-    await expect(page.locator('#recent .section-head')).toContainText('08 · PREVIEW');
+    await expect(page.locator('.status')).not.toContainText('PREVIEW');
+    await expect(page.locator('.caption')).toContainText('Home');
+    await expect(page.locator('.caption')).not.toContainText('PREVIEW');
+    await expect(page.locator('#recent .section-head h2')).toHaveText('Latest posts');
+    await expect(page.locator('#recent .section-head .meta')).toHaveText('08');
     const previewLinks = await recent.evaluateAll(rows => rows.map(row => row.getAttribute('href')));
     await expect(recent.first()).toContainText('聊聊通胀');
     await expect(page.locator('#records .channel-heading')).toHaveCount(0);
@@ -169,8 +173,11 @@ test.describe('channel pages', () => {
     const entries = page.locator('.feed .entry');
     await expect(entries).toHaveCount(31);
     expect(await entries.evaluateAll(rows => rows.slice(0, 8).map(row => row.getAttribute('href')))).toEqual(previewLinks);
+    await expect(page.locator('.status')).not.toContainText('PREVIEW');
+    await expect(page.locator('.caption')).toHaveText('Blog');
     await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
     await expect(page.locator('.channel-heading .count')).toHaveText('31 posts');
+    await expect(page.locator('.channel-heading')).not.toContainText('PREVIEW');
 
     // A permalink opens the article, and Back returns focus to the entry it came from.
     const entry = entries.filter({ hasText: '嵌入式系统的可预测性' });

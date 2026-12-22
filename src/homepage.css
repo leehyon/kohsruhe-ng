@@ -201,8 +201,7 @@ footer {
   .more-channels nav a:nth-child(n + 3) { display: flex; }
 }
 @media (max-width: 680px) {
-  .status .preview, .search .hint { display: none; }
-  .more-channels { margin-right: auto; }
+  .search .hint { display: none; }
 }
 @media (max-width: 620px) {
   #desktop a:nth-child(n + 2) { display: none; }
@@ -247,9 +246,6 @@ button.cell:not(.search):hover {
 }
 .theme-toggle > .inactive {
   visibility: hidden;
-}
-.preview {
-  color: #bdbab1;
 }
 .win {
   --content-inset: 39px;
