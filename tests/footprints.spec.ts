@@ -1,5 +1,67 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { createServer } from 'vite';
+import { createServer, type Plugin } from 'vite';
+import type { FootprintPlace } from '../src/footprints';
+
+const publicPlaces: FootprintPlace[] = JSON.parse(
+  readFileSync(join(process.cwd(), 'content/footprints/places.json'), 'utf8'),
+);
+
+function placeCount(places: FootprintPlace[], year: string, thisYear: number) {
+  return places.filter(place => place.visits.some(({ date }) => {
+    const visited = Number(date.slice(0, 4));
+    if (year === 'Earlier') return visited <= thisYear - 3;
+    return year === 'All' || visited === Number(year);
+  })).length;
+}
+
+function countLabel(count: number) {
+  return `${count} ${count === 1 ? 'place' : 'places'}`;
+}
+
+const fixturePlaces: FootprintPlace[] = [
+  {
+    name: 'Fixture North', lng: 121.5, lat: 31.2,
+    visits: [
+      { date: '2015-08-10', note: '' },
+      { date: '2023-04-01', note: 'First visit note' },
+    ],
+  },
+  {
+    name: 'Fixture Middle', lng: 120.1, lat: 30.2,
+    visits: [
+      { date: '2013-07-30', note: 'Old trip' },
+      { date: '2024-12-31', note: 'Year end' },
+    ],
+  },
+  {
+    name: 'Fixture South', lng: 119.2, lat: 29.1,
+    visits: [
+      { date: '2024-06-15' },
+      { date: '2026-01-02', note: 'Current year' },
+    ],
+  },
+  {
+    name: 'Fixture East', lng: 118.3, lat: 28.3,
+    visits: [{ date: '2025-05-05', note: 'Last year' }],
+  },
+];
+
+function footprintsFixture(places: FootprintPlace[]): Plugin {
+  const moduleId = '\0footprints-fixture';
+  return {
+    name: 'footprints-fixture',
+    enforce: 'pre',
+    resolveId(id) {
+      if (id === 'virtual:footprints') return moduleId;
+    },
+    load(id) {
+      if (id !== moduleId) return;
+      return `export const places = ${JSON.stringify(places)};`;
+    },
+  };
+}
 
 test('Footprints year controls work without the SDK on narrow screens', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 320, height: 844 }, hasTouch: true });
@@ -9,7 +71,8 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
       requests++;
       return route.abort();
     });
-    await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
+    const now = new Date('2026-06-15T12:00:00Z');
+    await page.clock.setFixedTime(now);
     await page.goto('/');
     expect(requests).toBe(0);
     await page.locator('summary[aria-label="More channels"]').tap();
@@ -25,13 +88,13 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
       'All', '2026', '2025', '2024', 'Earlier',
     ]);
     await expect(years.getByRole('button', { pressed: true })).toHaveText('All');
-    await years.getByText('2026').tap();
     const count = archive.locator('.count');
-    await expect(count).toHaveText('30 places');
+    await years.getByText('2026').tap();
+    await expect(count).toHaveText(countLabel(placeCount(publicPlaces, '2026', now.getFullYear())));
     await years.getByText('2025').tap();
-    await expect(count).toHaveText('10 places');
+    await expect(count).toHaveText(countLabel(placeCount(publicPlaces, '2025', now.getFullYear())));
     await years.getByText('Earlier').tap();
-    await expect(count).toHaveText('103 places');
+    await expect(count).toHaveText(countLabel(placeCount(publicPlaces, 'Earlier', now.getFullYear())));
     await expect(map.getByRole('status')).toBeVisible();
     await expect(records.locator('input, article, .feed, .places')).toHaveCount(0);
     for (const width of [390, 320]) {
@@ -59,6 +122,7 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
 test('Footprints opens repeat visits inside the map and clears them on close or fit', async ({ page }) => {
   const server = await createServer({
     define: { 'import.meta.env.VITE_AMAP_KEY': JSON.stringify('test-only') },
+    plugins: [footprintsFixture(fixturePlaces)],
     server: { host: '127.0.0.1', port: 0, hmr: false },
   });
   try {
@@ -111,38 +175,38 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await map.getByRole('button', { name: 'Retry' }).click();
     const canvas = map.locator('.canvas');
     await expect(canvas).toHaveAttribute('data-service', `${origin}_AMapService`);
-    await expect(canvas).toHaveAttribute('data-view', '166');
+    await expect(canvas).toHaveAttribute('data-view', '4');
     await expect(canvas).toHaveAttribute('data-style', 'amap://styles/grey');
     await expect(map.getByRole('button', { name: 'Fit all' })).toBeVisible();
     await expect(map.getByRole('dialog')).toHaveCount(0);
-    const pin = canvas.getByRole('button', { name: '广州', exact: true });
+    const pin = canvas.getByRole('button', { name: 'Fixture North', exact: true });
     await pin.click();
-    const popup = map.getByRole('dialog', { name: '广州' });
-    await expect(popup.locator('time')).toHaveText(['2015-03-26', '2023-08-16']);
-    await expect(popup).toContainText('考德福');
+    const popup = map.getByRole('dialog', { name: 'Fixture North' });
+    await expect(popup.locator('time')).toHaveText(['2015-08-10', '2023-04-01']);
+    await expect(popup.locator('span')).toHaveText(['First visit note']);
     await expect(pin).toHaveClass(/chosen/);
     const years = page.getByRole('group', { name: 'Visit year' });
     await years.getByText('2024').click();
     await expect(popup).toHaveCount(0);
-    await expect(canvas.locator('.pin')).toHaveCount(24);
-    await expect(canvas).toHaveAttribute('data-view', '24');
+    await expect(canvas.locator('.pin')).toHaveCount(2);
+    await expect(canvas).toHaveAttribute('data-view', '2');
     await expect(pin).toHaveCount(0);
-    const chengdu = canvas.getByRole('button', { name: '成都', exact: true });
-    await chengdu.click();
+    const middle = canvas.getByRole('button', { name: 'Fixture Middle', exact: true });
+    await middle.click();
     await expect(map.locator('time')).toHaveText(['2024-12-31']);
     await map.getByRole('button', { name: 'Fit year' }).click();
-    await expect(canvas).toHaveAttribute('data-view', '24');
+    await expect(canvas).toHaveAttribute('data-view', '2');
     await years.getByText('Earlier').press('Enter');
-    await expect(canvas.locator('.pin')).toHaveCount(103);
-    await chengdu.click();
+    await expect(canvas.locator('.pin')).toHaveCount(2);
+    await middle.click();
     await expect(map.locator('time')).toHaveText(['2013-07-30']);
     await pin.click();
-    await expect(popup.locator('time')).toHaveText(['2015-03-26', '2023-08-16']);
-    await expect(popup).toContainText('考德福');
+    await expect(popup.locator('time')).toHaveText(['2015-08-10', '2023-04-01']);
+    await expect(popup.locator('span')).toHaveText(['First visit note']);
     await map.getByRole('button', { name: 'Fit range' }).click();
-    await expect(canvas).toHaveAttribute('data-view', '103');
+    await expect(canvas).toHaveAttribute('data-view', '2');
     await years.getByText('All').click();
-    await expect(canvas.locator('.pin')).toHaveCount(166);
+    await expect(canvas.locator('.pin')).toHaveCount(4);
     await pin.click();
     await expect(popup.locator('time')).toHaveCount(2);
     await popup.getByRole('button', { name: 'Close visit' }).click();
@@ -163,7 +227,7 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     expect(detail.y + detail.height).toBeLessThan(bounds.y + bounds.height - 48);
     await map.getByRole('button', { name: 'Fit all' }).click();
     await expect(popup).toHaveCount(0);
-    await expect(canvas).toHaveAttribute('data-view', '166');
+    await expect(canvas).toHaveAttribute('data-view', '4');
     await page.getByRole('link', { name: 'Kohsruhe home' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(canvas).toBeAttached();

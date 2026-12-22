@@ -1,3 +1,7 @@
+declare module 'virtual:footprints' {
+  export const places: import('./footprints').FootprintPlace[];
+}
+
 declare module 'virtual:lab' {
   export const lab: Record<string, import('./lab').LabEntry[]>;
 }

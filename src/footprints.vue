@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { places } from 'virtual:footprints';
 import { loadAMap, mapKey, type TravelMap } from './amap';
-import places from './footprints.json';
 
 const props = defineProps<{ night: boolean }>();
 const style = computed(() => `amap://styles/${props.night ? 'dark' : 'grey'}`);

@@ -216,7 +216,11 @@ node scripts/memos-fetch.mjs
 
 首页 About 的英文自述、近况（NOW）、联系方式与经历线在 [about-profile.vue](src/about-profile.vue) 中维护，随首页静态生成。桌面端并排展示 KOH 身份卡与自述，窄屏改为上下排列，足迹地图始终在下方。首次滚动到档案时播放身份卡扫描动画，开启减少动态效果时直接显示静态版。身份卡使用 [头像](public/avatar.webp)，浏览器标签页使用从头像裁切的 [favicon](public/favicon.ico)。
 
-Footprints 在首页 About 中作为 `02 / Travel archive`，年份筛选、地点计数和地图共用同一个面板。[公开足迹](src/footprints.json)来自[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。配置高德后，地图进入视口才请求 SDK，加载失败可重试。
+Footprints 在首页 About 中作为 `02 / Travel archive`，年份筛选、地点计数和地图共用同一个面板。[公开足迹](content/footprints/places.json)来自[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。
+
+数据位于 [content/footprints/places.json](content/footprints/places.json)，根节点是地点数组，每项包含 `name`、GCJ-02 经纬度 `lng` / `lat` 与非空的 `visits` 数组；每次到访包含 `YYYY-MM-DD` 格式的 `date`，`note` 可省略或为字符串（允许空字符串，原样展示）。数组顺序即地点展示顺序，每个地点内 `visits` 的顺序即到访展示顺序，同一地点内日期不能重复。根节点可写 `[]`，此时显示 0 个地点。构建时会校验文件存在与可读、JSON 语法、字段、坐标范围、有效日历日期及重复到访日期；校验失败会中止构建，并定位到文件、地点、到访及字段。这里只应维护作者愿意公开的地点、日期和备注。
+
+配置高德后，地图进入视口才请求 SDK，加载失败可重试。
 
 表头固定为单行五个按钮：`All`（默认）、访客本地日历的今年、去年、前年和 `Earlier`（前年之前的全部到访）。即使某年没有记录也保留该按钮。切换范围会关闭浮层、更新地点数并调整地图视野。点选标记只显示该范围内的到访日期和原文备注，关闭按钮或 Esc 可收起浮层。`All` 恢复所有年份和点位。未配置地图时仍可切换表头查看地点数。
 
