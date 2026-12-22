@@ -1,5 +1,23 @@
 export const BOOKMARK_DATA = [
   {
+    "title": "为什么 AI 看得懂照片，却认不准一张户型图？",
+    "url": "https://www.tortorse.com/archives/how-ai-sees-a-floor-plan/",
+    "date": "2026-12-22",
+    "tldr": "AI 能看懂照片靠的是切块后的视觉 Token，但户型图缺少冗余，缩图与精确几何提取才是弱项；更关键的是这个窄市场商业上不划算。别被同一个上传框骗了。"
+  },
+  {
+    "title": "全球最大影子图书馆倒下了，互联网「大海贼时代」正在落幕",
+    "url": "https://www.ifanr.com/1702827",
+    "date": "2026-12-21",
+    "tldr": "安娜档案馆因音乐版权诉讼与服务器失控宣告终结。它曾让读秀等珍贵馆藏流通，也喂饱了 AI 大模型。作者认为，靠历史契机形成的互联网「大海贼时代」正在落幕，但保存与开放知识不该永远由「海盗」继承。"
+  },
+  {
+    "title": "Top 10 Prompts to Try with GPT-6.3 Astra",
+    "url": "https://www.sitepoint.com/gpt-6-3-astra-prompts/",
+    "date": "2026-12-21",
+    "tldr": "文章给出 10 个 GPT-6.3 Astra 提示词模板，强调指明输入、限定改动范围、规定验证方式；前 4 个做音视频只读分析，后 6 个在 Codex 沙箱中做代码任务。"
+  },
+  {
     "title": "A Language For Nobody",
     "url": "https://lucumr.pocoo.org/2026/12/13/a-language-for-nobody/",
     "date": "2026-12-18",
@@ -100,23 +118,5 @@ export const BOOKMARK_DATA = [
     "url": "https://www.vinniefalco.com/p/c-needs-to-catch-up-and-fast",
     "date": "2026-12-03",
     "tldr": "C++ 的问题不只是内存安全，而是缺少 Cargo 式包生态、可组合库与渐进标准机制；AI 不能补缺，C++ 正从通用语言退为底层 kernel/ABI。"
-  },
-  {
-    "title": "Self-hosted software development factory",
-    "url": "https://kudmitry.com/articles/self-hosted-software-development-factory/",
-    "date": "2026-12-01",
-    "tldr": "作者用 Proxmox 搭家庭自托管开发工厂：每项目一 VM，Forgejo 管 issue/CI，tipoca 调度 Claude Code，VLAN 与 agent-vault 隔离，人工审查。"
-  },
-  {
-    "title": "Letter to a junior technical writer",
-    "url": "https://passo.uno/letter-to-a-junior-tech-writer/",
-    "date": "2026-12-01",
-    "tldr": "文章认为 AI 时代技术写作仍值得进入，但初级写作者须从文字执行者转为知识架构师，用作品、观点、人脉和持续学习争取机会，并靠人文训练与社群支持成长。"
-  },
-  {
-    "title": "我的 macOS 与 AI 环境配置偏好",
-    "url": "https://blog.zhilu.site/2026/macos-ai-setup",
-    "date": "2026-11-23",
-    "tldr": "作者重装 macOS 后整理的精简开发与 AI 环境配置：Ghostty + Zsh、fnm 与 pnpm、Codex 和 Herdr 等 Agent 工具，外加实用小软件，主打少而核心、规避包管理心智负担。"
   }
 ] as const;
