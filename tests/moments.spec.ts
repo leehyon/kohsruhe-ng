@@ -175,6 +175,15 @@ const publicMemo = {
   tags: ['kohsruhe'], createTime: '2026-12-19T09:00:00Z',
 };
 
+interface UpstreamMemo {
+  name: string;
+  content: string;
+  visibility: string;
+  tags: string[];
+  createTime: string;
+  parent?: string | null;
+}
+
 function workerFixture() {
   const entries = new Map<string, { value: string; expirationTtl: number }>();
   const env: Parameters<typeof worker.fetch>[1] = {
@@ -198,6 +207,58 @@ function workerFixture() {
   });
   const scheduled = () => worker.scheduled({ cron: '0 19 * * *', scheduledTime: Date.now() }, env);
   return { entries, env, call, sync, scheduled };
+}
+
+function mockUpstream(records: UpstreamMemo[]) {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    expect(url.pathname).toBe('/api/memos');
+    expect(url.searchParams.get('filter')).toBe(publishFilter('kohsruhe'));
+    return Response.json({
+      memos: records.filter((record) =>
+        record.parent == null && record.visibility === 'PUBLIC' && record.tags.includes('kohsruhe')),
+    });
+  };
+  return () => {
+    globalThis.fetch = originalFetch;
+  };
+}
+
+async function expectRevokedWithoutCollateral(
+  revoke: (records: UpstreamMemo[], target: UpstreamMemo) => void,
+) {
+  const { env, call, sync } = workerFixture();
+  const kept: UpstreamMemo = {
+    ...publicMemo, name: 'memos/keep', content: '保留 #kohsruhe', createTime: '2026-12-19T09:00:00Z',
+  };
+  const target: UpstreamMemo = {
+    ...publicMemo, name: 'memos/target', content: '撤回 #kohsruhe', createTime: '2026-12-18T09:00:00Z',
+  };
+  const records = [kept, target];
+  const restore = mockUpstream(records);
+  try {
+    const first = await sync(env.MOMENTS_SYNC_TOKEN);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ syncedAt: expect.any(String), count: 2 });
+    const before = await call();
+    expect(before.status).toBe(200);
+    expect((await before.json()).moments.map((moment: { id: string }) => moment.id))
+      .toEqual(['memos/keep', 'memos/target']);
+
+    revoke(records, target);
+
+    const second = await sync(env.MOMENTS_SYNC_TOKEN);
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ syncedAt: expect.any(String), count: 1 });
+    const after = await call();
+    expect(after.status).toBe(200);
+    expect(await after.json()).toEqual({
+      moments: [{ id: 'memos/keep', createdAt: kept.createTime, text: '保留' }],
+    });
+  } finally {
+    restore();
+  }
 }
 
 test('scheduled sync writes only public top-level moments, and visitor requests never call Memos', async () => {
@@ -283,6 +344,24 @@ test('manual sync requires a separate token and a valid empty result revokes the
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('manual sync removes a deleted memo without dropping the others', async () => {
+  await expectRevokedWithoutCollateral((records, target) => {
+    records.splice(records.indexOf(target), 1);
+  });
+});
+
+test('manual sync removes a memo changed to PRIVATE without dropping the others', async () => {
+  await expectRevokedWithoutCollateral((_records, target) => {
+    target.visibility = 'PRIVATE';
+  });
+});
+
+test('manual sync removes a memo whose publish tag was removed without dropping the others', async () => {
+  await expectRevokedWithoutCollateral((_records, target) => {
+    target.tags = target.tags.filter((tag) => tag !== 'kohsruhe');
+  });
 });
 
 test('failed or incomplete sync preserves a previous snapshot only until it is 72 hours old', async () => {
