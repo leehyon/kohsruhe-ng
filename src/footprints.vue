@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { places } from 'virtual:footprints';
-import { loadAMap, mapKey, type TravelMap } from './amap';
+import { loadAMap, type TravelMap } from './amap';
 
 const props = defineProps<{ night: boolean }>();
 const style = computed(() => `amap://styles/${props.night ? 'dark' : 'grey'}`);
@@ -20,7 +20,7 @@ const visible = computed(() => places.flatMap((place, index) => {
   const visits = place.visits.filter(({ date }) => matchesYear(date));
   return visits.length ? [{ ...place, visits, index }] : [];
 }));
-const state = ref<'disabled' | 'idle' | 'loading' | 'ready' | 'failed'>(mapKey ? 'idle' : 'disabled');
+const state = ref<'idle' | 'loading' | 'ready' | 'failed'>('idle');
 const canvas = ref<HTMLElement>();
 const panel = ref<HTMLElement>();
 const closeButton = ref<HTMLButtonElement>();
@@ -47,14 +47,16 @@ function closeVisit() {
 
 function disposeMap() {
   clearTimeout(timeout);
+  timeout = undefined;
   updateMarkers = undefined;
   closeVisit();
-  map?.destroy();
+  const instance = map;
   map = undefined;
+  instance?.destroy();
 }
 
-function unavailable() {
-  if (disposed) return;
+function unavailable(instance?: TravelMap) {
+  if (disposed || (instance && map !== instance)) return;
   state.value = 'failed';
   disposeMap();
 }
@@ -74,16 +76,18 @@ async function expand() {
 }
 
 async function startMap() {
-  if (!mapKey || (state.value !== 'idle' && state.value !== 'failed')) return;
+  if (state.value !== 'idle' && state.value !== 'failed') return;
+  disposeMap();
   state.value = 'loading';
   await nextTick();
   if (disposed) return;
   try {
     const sdk = await loadAMap();
     if (disposed || !canvas.value) return;
-    map = new sdk.Map(canvas.value, {
+    const instance = new sdk.Map(canvas.value, {
       viewMode: '2D', mapStyle: style.value, resizeEnable: true,
     });
+    map = instance;
     const markers = places.map((place, index) => {
       const pin = document.createElement('button');
       pin.type = 'button';
@@ -95,7 +99,7 @@ async function startMap() {
       });
       function openVisit() {
         const current = visible.value.find((entry) => entry.index === index);
-        if (!current || state.value !== 'ready') return;
+        if (disposed || map !== instance || !current || state.value !== 'ready') return;
         closeVisit();
         selected.value = current;
         pin.classList.add('chosen');
@@ -134,11 +138,12 @@ async function startMap() {
       if (active.length) map?.add(active);
       fit();
     };
-    timeout = window.setTimeout(unavailable, 15000);
-    map.on('error', unavailable);
-    map.on('complete', () => {
-      if (!map || state.value !== 'loading') return;
+    timeout = window.setTimeout(() => unavailable(instance), 15000);
+    instance.on('error', () => unavailable(instance));
+    instance.on('complete', () => {
+      if (disposed || map !== instance || state.value !== 'loading') return;
       clearTimeout(timeout);
+      timeout = undefined;
       state.value = 'ready';
     });
     updateMarkers();
@@ -153,7 +158,7 @@ function retryMap() {
 }
 
 onMounted(() => {
-  if (!mapKey || !panel.value) return;
+  if (!panel.value) return;
   canExpand.value = document.fullscreenEnabled;
   document.addEventListener('fullscreenchange', syncFullscreen);
   observer = new IntersectionObserver((entries) => {
@@ -219,8 +224,7 @@ onBeforeUnmount(() => {
           </div>
         </template>
         <div v-else role="status">
-          <template v-if="state === 'disabled'">Map not configured.</template>
-          <template v-else-if="state === 'failed'">
+          <template v-if="state === 'failed'">
             Map failed to load. <button type="button" @click="retryMap">Retry</button>
           </template>
           <template v-else-if="state === 'idle'">Map loads when in view.</template>

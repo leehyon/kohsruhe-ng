@@ -189,7 +189,7 @@ node scripts/memos-fetch.mjs
 - 标签页隐藏时，头像切换为灰色取景框，标题显示 `SIGNAL LOST`。返回时立即恢复头像，显示 `REACQUIRED` 两秒后恢复页面标题；站内跳转则立即显示新标题。
 - 首页切换为单列时，简介使用整行宽度并自然换行，TRACE 与 CRT 等宽。
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
-- 首页在 hero 下方展示最近 8 篇公开文章（Latest posts）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和 Footprints；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。状态栏时间来自访客设备。
+- 首页在 hero 下方展示最近 8 篇公开文章（Latest posts）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和可选的 Footprints 地图（未配置高德时整个区块隐藏）；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。状态栏时间来自访客设备。
 - About 档案卡的 `True name` 默认遮挡，长按或用键盘激活后显示 `ACCESS DENIED`；页面不保存真实姓名。`Mail` 为可点击的邮箱地址。
 - 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板独立打开，不继承 TERM 的查询；首次打开时按需通过同源请求加载带内容哈希的公开文章全文索引，避免跨版本复用旧索引；加载成功后在当前页面复用。浏览器内匹配栏目名（含中文别名）、年份和文章编号快捷匹配、文章标题/摘要/标签（与 TERM 共用同一规则：去除首尾空白、忽略大小写、子串匹配）、仅出现在正文中的词，以及静态书签的标题、来源和摘要；结果按栏目 → 文章元数据 → 仅正文 → 书签排列，同一文章只出现一次。索引加载失败时仍可搜索栏目、文章元数据和书签；关闭再打开会重新请求索引，不自动循环重试。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Latest posts、About）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
@@ -214,22 +214,22 @@ node scripts/memos-fetch.mjs
 
 ## About 与 Footprints
 
-首页 About 的英文自述、近况（NOW）、联系方式与经历线在 [about-profile.vue](src/about-profile.vue) 中维护，随首页静态生成。桌面端并排展示 KOH 身份卡与自述，窄屏改为上下排列，足迹地图始终在下方。首次滚动到档案时播放身份卡扫描动画，开启减少动态效果时直接显示静态版。身份卡使用 [头像](public/avatar.webp)，浏览器标签页使用从头像裁切的 [favicon](public/favicon.ico)。
+首页 About 的英文自述、近况（NOW）、联系方式与经历线在 [about-profile.vue](src/about-profile.vue) 中维护，随首页静态生成。桌面端并排展示 KOH 身份卡与自述，窄屏改为上下排列；配置高德时足迹地图显示在自述下方。首次滚动到档案时播放身份卡扫描动画，开启减少动态效果时直接显示静态版。身份卡使用 [头像](public/avatar.webp)，浏览器标签页使用从头像裁切的 [favicon](public/favicon.ico)。
 
-Footprints 在首页 About 中作为 `02 / Travel archive`，年份筛选、地点计数和地图共用同一个面板。[公开足迹](content/footprints/places.json)来自[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。
+Footprints 是 About 的可选地图区块：配置 `VITE_AMAP_KEY` 时在首页 About 中作为 `02 / Travel archive` 显示，年份筛选、地点计数和地图共用同一个面板；未配置时整个 Footprints 区块隐藏，About 其他内容和站点其他功能不受影响。[公开足迹](content/footprints/places.json)来自[旧站 About](https://www.kohsruhe.com/zh/about/) 的 `data/travel.yaml`（`779b570`），已逐条对照公开页面。沿用 GCJ-02 坐标，同名地点按首次位置合并。
 
 数据位于 [content/footprints/places.json](content/footprints/places.json)，根节点是地点数组，每项包含 `name`、GCJ-02 经纬度 `lng` / `lat` 与非空的 `visits` 数组；每次到访包含 `YYYY-MM-DD` 格式的 `date`，`note` 可省略或为字符串（允许空字符串，原样展示）。数组顺序即地点展示顺序，每个地点内 `visits` 的顺序即到访展示顺序，同一地点内日期不能重复。根节点可写 `[]`，此时显示 0 个地点。构建时会校验文件存在与可读、JSON 语法、字段、坐标范围、有效日历日期及重复到访日期；校验失败会中止构建，并定位到文件、地点、到访及字段。这里只应维护作者愿意公开的地点、日期和备注。
 
-配置高德后，地图进入视口才请求 SDK，加载失败可重试。
+表头固定为单行五个按钮：`All`（默认）、访客本地日历的今年、去年、前年和 `Earlier`（前年之前的全部到访）。即使某年没有记录也保留该按钮。切换范围会关闭浮层、更新地点数并调整地图视野。点选标记只显示该范围内的到访日期和原文备注，关闭按钮或 Esc 可收起浮层。`All` 恢复所有年份和点位。
 
-表头固定为单行五个按钮：`All`（默认）、访客本地日历的今年、去年、前年和 `Earlier`（前年之前的全部到访）。即使某年没有记录也保留该按钮。切换范围会关闭浮层、更新地点数并调整地图视野。点选标记只显示该范围内的到访日期和原文备注，关闭按钮或 Esc 可收起浮层。`All` 恢复所有年份和点位。未配置地图时仍可切换表头查看地点数。
+启用 Footprints 地图需要同时准备以下两项：
 
-启用交互地图需要同时准备以下两项：
+1. 在高德控制台申请 **Web 端（JS API）** Key，限制允许的站点域名。将公开的 Web JS API Key 设为构建环境变量 `VITE_AMAP_KEY`，或在未跟踪的 `.env.local` 中设置，重启开发服务器或重新构建。该值会出现在浏览器中；缺失、空字符串或仅含空白字符都视为未配置，此时不挂载 Footprints、不请求 SDK，也不影响 About 的 WHOAMI 身份卡、自述、经历、NOW 与联系方式。
+2. 按[高德安全代理文档](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)配置同源 `/_AMapService`：优先将 `/v4/map/styles` 转至 `webapi.amap.com`，其余代理路径转至 `restapi.amap.com`，去掉固定前缀并由服务端追加 `jscode`。安全密钥只存于代理服务端，**不要**放进 `VITE_*`、客户端文件或版本库。静态构建本身不提供高德安全代理，同源 `/_AMapService` 仍需另行正确配置；本地联调也需通过已配置代理的同源入口访问。
 
-1. 在高德控制台申请 **Web 端（JS API）** Key，限制允许的站点域名。将公开的 JS Key 设为构建环境变量 `VITE_AMAP_KEY`，或在未跟踪的 `.env.local` 中设置，重启开发服务器或重新构建。该值会出现在浏览器中。
-2. 按[高德安全代理文档](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)配置同源 `/_AMapService`：优先将 `/v4/map/styles` 转至 `webapi.amap.com`，其余代理路径转至 `restapi.amap.com`，去掉固定前缀并由服务端追加 `jscode`。安全密钥只存于代理服务端，**不要**放进 `VITE_*`、客户端文件或版本库。静态构建本身不提供代理，本地联调也需通过已配置代理的同源入口访问。
+配置存在时，地图进入视口后才请求 SDK 并初始化。客户端只能判断构建时是否存在非空的公开 Key，无法预先确认 Key 或代理是否可用。SDK 下载失败、超时、地图初始化抛错、地图触发 `error` 事件或迟迟没有 `complete` 事件时，保留标题、年份筛选和地点计数，在地图区域显示 `Map failed to load.` 与 `Retry`，可手动就地重试而不刷新页面，并保留当前选择的年份；不显示替代地点列表，也不自动无限重试。
 
-未设置 Key 时不请求 SDK；缺少配置或加载失败时仅在地图内提示。地图采用高德 JS API 2.0 [官方灰色和暗色底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)，不修改高德 Logo 或版权。首页外围地图和 TRACE 不依赖高德。
+地图采用高德 JS API 2.0 [官方灰色和暗色底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)，不修改高德 Logo 或版权。首页外围地图和 TRACE 不依赖高德。隐藏地图只是界面行为，不等于保护足迹数据隐私。
 
 ## 外层地图
 

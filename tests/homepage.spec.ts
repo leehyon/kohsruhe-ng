@@ -1346,8 +1346,9 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await expect(title).toBeInViewport();
   await expect(page.locator('.more-channels a[aria-current="location"]')).toHaveText('About');
   await expect(heading.locator('.number, .scale')).toHaveCount(0);
-  await expect(about.locator('.archive-label')).toContainText('Travel archive');
-  await expect(about.getByRole('group', { name: 'Visit year' })).toBeVisible();
+  await expect(about.locator('.profile-label[aria-hidden="true"]')).toHaveText('Personal statement');
+  await expect(about.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+  await expect(about.locator('.identity-fields')).toBeVisible();
   expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   await page.evaluate(() => window.scrollTo(0, 0));

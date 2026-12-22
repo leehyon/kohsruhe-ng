@@ -37,7 +37,7 @@ declare global {
   }
 }
 
-export const mapKey = import.meta.env.VITE_AMAP_KEY?.trim();
+export const mapKey = import.meta.env.VITE_AMAP_KEY?.trim() || undefined;
 let pending: Promise<AMapSDK> | undefined;
 
 export function loadAMap(): Promise<AMapSDK> {

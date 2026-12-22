@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { BLOG_POSTS } from './archive';
 import AboutProfile from './about-profile.vue';
+import { mapKey } from './amap';
 import ActivityHeading from './activity-heading.vue';
 import ArchiveFeed from './archive-feed.vue';
 import ChannelHeading from './channel-heading.vue';
@@ -56,7 +57,7 @@ async function showLatest() {
     <section :id="ABOUT_ID" class="band" tabindex="-1" aria-label="About">
       <ChannelHeading channel="about">WHOAMI</ChannelHeading>
       <AboutProfile />
-      <Footprints :night="night" />
+      <Footprints v-if="mapKey" :night="night" />
     </section>
   </main>
 </template>

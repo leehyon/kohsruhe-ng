@@ -354,7 +354,8 @@ test.describe('channel pages', () => {
     const section = page.getByRole('region', { name: 'About' });
     await expect(section).toBeFocused();
     await expect(section.getByRole('heading', { name: 'About' })).toBeInViewport();
-    await expect(section.getByRole('region', { name: 'Travel map' })).toBeVisible();
+    await expect(section.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+    await expect(section.locator('.identity-fields')).toBeVisible();
     await expect(page.locator('#recent .entry')).toHaveCount(8);
   });
 
@@ -843,7 +844,8 @@ test.describe('channel pages', () => {
       await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
       await expect(page).toHaveURL(/\/#whoami$/);
       await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
-      await expect(page.getByRole('region', { name: 'Travel archive' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+      await expect(page.locator('.identity-fields')).toBeVisible();
       await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.ico');
       await expect(page.locator('#recent .entry')).toHaveCount(8);
       await page.goto('/memos');
