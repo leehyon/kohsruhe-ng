@@ -1,5 +1,7 @@
+import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createServer, type Plugin } from 'vite';
+import { readBlog } from '../scripts/blog';
 import type { FootprintPlace } from '../src/footprints';
 
 declare global {
@@ -9,6 +11,8 @@ declare global {
     __throwNextMap?: boolean;
   }
 }
+
+const recentPostCount = Math.min(8, readBlog(resolve('content')).posts.length);
 
 function placeCount(places: FootprintPlace[], year: string, thisYear: number) {
   return places.filter(place => place.visits.some(({ date }) => {
@@ -220,7 +224,7 @@ test('Footprints stays unmounted when VITE_AMAP_KEY is missing, empty or whitesp
       await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
       await page.goto(origin);
       const about = page.getByRole('region', { name: 'About' });
-      await expect(page.locator('#recent .entry')).toHaveCount(8);
+      await expect(page.locator('#recent .entry')).toHaveCount(recentPostCount);
       await expect(about.getByRole('heading', { name: 'About', exact: true })).toBeAttached();
       await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
       await expect(page).toHaveURL(/\/#whoami$/);

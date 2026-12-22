@@ -1,11 +1,14 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import vue from '@vitejs/plugin-vue';
 import { build, createServer, preview } from 'vite';
 import { blog, readBlog } from '../scripts/blog';
 import { BOOKMARKS } from '../src/bookmarks';
+
+const publicBlog = readBlog(resolve('content'));
+const llmPostCount = publicBlog.posts.filter(post => post.tags.includes('llm')).length;
 
 type PostData = {
   slug: string;
@@ -251,10 +254,10 @@ test('body search opens a readable post with mobile anchors and static tag archi
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.locator('.tags').getByText('#llm').click();
   await expect(page).toHaveURL(/\/blog\/tag\/llm$/);
-  await expect(page.locator('.entry')).toHaveCount(4);
+  await expect(page.locator('.entry')).toHaveCount(llmPostCount);
   await expect(page).toHaveTitle('#llm · Blog · Kohsruhe');
   await page.reload();
-  await expect(page.locator('.entry')).toHaveCount(4);
+  await expect(page.locator('.entry')).toHaveCount(llmPostCount);
 });
 
 test('archive tags fit two rows and can be expanded without losing the active filter', async ({ page }) => {
@@ -412,6 +415,55 @@ test('syntax highlighting is present without JavaScript', async ({ browser }) =>
     await expect(page.getByRole('button', { name: 'Copy code' })).toHaveCount(0);
   } finally {
     await page.close();
+  }
+});
+
+test('empty years show no signal without changing the selected filters', async ({ page }, info) => {
+  const root = info.outputPath('term-empty-year');
+  const content = join(root, 'content');
+  writePost(content, 'older.md', {
+    slug: 'older-newsletter', title: 'Older newsletter', date: '2023-05-01', tags: '[newsletter]',
+  });
+  writePost(content, 'newer.md', {
+    slug: 'newer-newsletter', title: 'Newer newsletter', date: '2024-06-01', tags: '[newsletter]',
+  });
+  writePost(content, 'other.md', {
+    slug: 'other-post', title: 'Other post', date: '2023-06-01', tags: '[example]',
+  });
+
+  const { server, origin } = await startBlogSite(join(root, 'site'), content);
+  try {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(origin);
+    const dial = page.getByRole('button', { name: /^Year:/ });
+    const scene = page.locator('#screen .empty-year');
+    const tag = page.getByRole('button', { name: /^Tag:/ });
+    const hits = page.locator('#term-results .term-hit');
+    await tag.press('ArrowRight');
+    await dial.press('End');
+    await expect(dial).toHaveAccessibleName('Year: 2022');
+    await expect(scene).toHaveText('NO SIGNAL · 2022');
+    expect(await scene.ariaSnapshot()).not.toContain('404');
+    await expect(page.locator('#screen .filters')).toContainText('2022');
+    await dial.press('ArrowLeft');
+    await expect(dial).toHaveAccessibleName('Year: 2023');
+    await expect(scene).toHaveCount(0);
+    await expect(hits).toHaveText(['Older newsletter']);
+    await dial.press('End');
+    await expect(scene.locator('.voyager')).toHaveCSS('animation-name', 'none');
+    const power = page.getByRole('button', { name: 'CRT power' });
+    await power.click();
+    await expect(scene).toBeHidden();
+    await power.click();
+    await expect(page.getByText('K–01 / STANDBY')).toBeVisible();
+    await page.getByRole('button', { name: 'Open archive' }).click();
+    await expect(scene).toBeVisible();
+    await expect(tag).toHaveAccessibleName('Tag: newsletter');
+    await dial.press('Home');
+    await expect(hits).toHaveText(['Newer newsletter', 'Older newsletter']);
+  } finally {
+    await server.close();
   }
 });
 

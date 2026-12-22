@@ -6,8 +6,13 @@ import { BOOKMARKS } from '../src/bookmarks';
 const blogCatalog = readBlog(resolve('content'));
 const blogPosts = blogCatalog.posts;
 const blogCount = blogPosts.length;
+const recentCount = Math.min(8, blogCount);
 const newsletterCount = blogPosts.filter(post => post.tags.includes('newsletter')).length;
 const weeklyTitleCount = blogPosts.filter(post => post.title.includes('周报')).length;
+const smartHomeTitles = blogPosts
+  .filter(post => [post.title, post.excerpt, ...post.tags]
+    .some(field => field.toLowerCase().includes('智能家居')))
+  .map(post => post.title);
 
 test('the 40px masthead fits larger desktop labels without overflowing', async ({ page }) => {
   for (const width of [1280, 1101, 320]) {
@@ -91,7 +96,7 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
       '01 SHX', '02 CAN', '03 DLC', '04 KAR', '05 SHA',
     ]);
     await expect(page.locator('.map-label')).toContainText('LAST STOP SHA');
-    await expect(page.locator('#recent .entry')).toHaveCount(8);
+    await expect(page.locator('#recent .entry')).toHaveCount(recentCount);
     const about = page.getByRole('region', { name: 'About' });
     await expect(about.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
     const fields = about.locator('.identity-fields');
@@ -461,6 +466,15 @@ test('renders the Karlsruhe street map in both themes', async ({ page }) => {
 });
 
 test('dials intersect archive filters without changing the channel feed', async ({ browser }) => {
+  const latestYear = Math.max(2026, ...blogPosts.map(post => Number(post.date.slice(0, 4))));
+  const yearPosts = blogPosts.filter(post => post.date.startsWith(`${latestYear}-`));
+  const tagCounts = new Map<string, number>();
+  for (const { tags } of blogPosts) {
+    for (const tag of tags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+  const dialTags = [...tagCounts].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([tag]) => tag);
+  const firstTagAngles = ['-112.5deg', '-90deg'];
+
   const page = await browser.newPage({ viewport: { width: 320, height: 900 }, hasTouch: true });
   try {
     await page.goto('/');
@@ -468,63 +482,30 @@ test('dials intersect archive filters without changing the channel feed', async 
     await expect(hits).toHaveCount(0);
     await page.getByRole('button', { name: 'Year: ALL' }).tap();
     await expect(page.locator('.lockf.on')).toHaveCount(0);
-    const year = page.getByRole('button', { name: 'Year: 2026' });
+    const year = page.getByRole('button', { name: `Year: ${latestYear}` });
     await expect(year).toBeVisible();
     await expect(year).toHaveCSS('--turn', '-112.5deg');
-    await expect(hits).toHaveCount(18);
+    await expect(hits).toHaveCount(yearPosts.length);
     const tag = page.getByRole('button', { name: /^Tag:/ });
-    await tag.press('ArrowRight');
-    await expect(tag).toHaveAccessibleName('Tag: newsletter');
-    await expect(tag).toHaveCSS('--turn', '-112.5deg');
-    await expect(hits).toHaveText([/周报 #13/, /周报 #12/, /周报 #11/, /周报 #10/, /周报 #09/]);
-    await tag.tap();
-    await expect(tag).toHaveAccessibleName('Tag: llm');
-    await expect(tag).toHaveCSS('--turn', '-90deg');
-    await expect(hits).toHaveText([/第一性原理/, /周报 #11/, /周报 #10/]);
+    for (const [index, label] of dialTags.entries()) {
+      if (index === 1) await tag.tap();
+      else await tag.press('ArrowRight');
+      await expect(tag).toHaveAccessibleName(`Tag: ${label}`);
+      const angle = firstTagAngles[index];
+      if (angle) await expect(tag).toHaveCSS('--turn', angle);
+      await expect(hits).toHaveText(yearPosts.filter(post => post.tags.includes(label)).map(post => post.title));
+    }
     await year.press('Home');
-    await expect(tag).toHaveAccessibleName('Tag: llm');
-    for (let i = 0; i < 5; i++) await tag.press('ArrowRight');
-    await expect(tag).toHaveAccessibleName('Tag: learning');
+    await expect(tag).toHaveAccessibleName(`Tag: ${dialTags.at(-1) ?? 'ALL'}`);
     await tag.press('ArrowRight');
     await expect(tag).toHaveAccessibleName('Tag: ALL');
     await expect(hits).toHaveCount(blogCount);
     await expect(page.locator('#term-results')).not.toContainText('一段散步路线');
-    await expect(page.locator('#recent .entry')).toHaveCount(8);
+    await expect(page.locator('#recent .entry')).toHaveCount(recentCount);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
     await page.close();
   }
-});
-
-test('empty years show no signal without changing the selected filters', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 844 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  const dial = page.getByRole('button', { name: /^Year:/ });
-  const scene = page.locator('#screen .empty-year');
-  const tag = page.getByRole('button', { name: /^Tag:/ });
-  await tag.press('ArrowRight');
-  await dial.press('End');
-  await expect(dial).toHaveAccessibleName('Year: 2022');
-  await expect(scene).toHaveText('NO SIGNAL · 2022');
-  expect(await scene.ariaSnapshot()).not.toContain('404');
-  await expect(page.locator('#screen .filters')).toContainText('2022');
-  await dial.press('ArrowLeft');
-  await expect(dial).toHaveAccessibleName('Year: 2023');
-  await expect(scene).toHaveCount(0);
-  await expect(page.locator('.term-hit')).toHaveCount(3);
-  await dial.press('End');
-  await expect(scene.locator('.voyager')).toHaveCSS('animation-name', 'none');
-  const power = page.getByRole('button', { name: 'CRT power' });
-  await power.click();
-  await expect(scene).toBeHidden();
-  await power.click();
-  await expect(page.getByText('K–01 / STANDBY')).toBeVisible();
-  await page.getByRole('button', { name: 'Open archive' }).click();
-  await expect(scene).toBeVisible();
-  await expect(tag).toHaveAccessibleName('Tag: newsletter');
-  await dial.press('Home');
-  await expect(page.locator('.term-hit')).toHaveCount(newsletterCount);
 });
 
 test('CRT boots as a point then a line, collapses, and reboots after rapid toggles', async ({ page }) => {
@@ -973,14 +954,14 @@ test('TERM handles commands locally and narrows article matches with the dials',
   await input.press('Enter');
   await screen.getByRole('button', { name: 'Any posts about smart homes?' }).click();
   const hits = screen.locator('#term-results .term-hit');
-  await expect(hits).toHaveText([/家庭网络和全屋智能/, /周报 #10/]);
+  await expect(hits).toHaveText(smartHomeTitles);
   await page.getByRole('button', { name: /^Tag:/ }).press('End');
   await expect(screen).toContainText('No matches.');
   await page.getByRole('button', { name: /^Tag:/ }).press('Home');
-  await expect(hits).toHaveText([/家庭网络和全屋智能/, /周报 #10/]);
+  await expect(hits).toHaveText(smartHomeTitles);
   await input.fill('写过哪些智能家居文章？');
   await input.press('Enter');
-  await expect(hits).toHaveText([/家庭网络和全屋智能/, /周报 #10/]);
+  await expect(hits).toHaveText(smartHomeTitles);
   await input.fill('搜索 自托管');
   await input.press('Enter');
   await expect(hits).toContainText('Remark42');
@@ -1364,7 +1345,7 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await expect(title).toBeInViewport();
   await page.reload();
   await expect(title).toBeInViewport();
-  await expect(page.locator('#recent .entry')).toHaveCount(8);
+  await expect(page.locator('#recent .entry')).toHaveCount(recentCount);
 });
 
 test('keeps channel navigation in the top bar and progressively moves links into More', async ({ page }) => {

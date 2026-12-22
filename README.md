@@ -4,19 +4,25 @@ Kohsruhe 的首页预览由 Vue 3 + Vite SSG 构建。五城 TRACE 保留原轨�
 
 ## 本地运行
 
-需要 Node.js 20.19+（20.x）或 22.12+ 及 npm。
+固定使用 Node.js 24.20.0（见 [`.nvmrc`](.nvmrc)）及随 Node 提供的 npm；CI 基准系统为 Ubuntu 24.04（Noble），并从同一份 `.nvmrc` 读取 Node 版本。在干净检出的仓库中按顺序执行：
 
 ```shell
 npm ci
-npx playwright install chromium
+npx playwright install --with-deps chromium
+sudo apt-get update
+sudo apt-get install -y fonts-noto-cjk=1:20230817+repack1-3
+fc-match -f '%{family}\n' 'Noto Sans CJK SC'
+npm run build
 npm run dev
 ```
+
+`npm ci` 按 `package-lock.json` 安装依赖。`npx playwright install --with-deps chromium` 从已安装的 Playwright 1.58.2 安装配套 Chromium 及 Linux 系统依赖，不使用系统 Chrome 或 latest 浏览器。中文字体采用 Noble 的 `fonts-noto-cjk=1:20230817+repack1-3`，上面的包版本与 `fc-match` 应实际匹配到 `Noto Sans CJK SC`；需要图形界面的开发预览再运行 `npm run dev`。
 
 使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。普通构建只读取当前工作树中的静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)，不请求书签上游，也不改写源码。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本。此分支没有创建或部署 Cloudflare 资源。
 
 需要更新 Bookmarks 时，维护者显式运行 `npm run bookmarks:refresh`。该命令从 [kohsmemo-summary](https://github.com/leehyon/kohsmemo-summary/blob/main/latest.json) 拉取 `latest.json`，沿用上游顺序并最多选取前 20 条，校验通过后才原子替换 `src/bookmarks-data.ts`；请求失败、HTTP 非成功、响应不是有效 JSON、选中记录校验失败或写入失败时会明确报错并以非零状态退出，不会清空或覆盖上次有效快照。该命令需要网络连接。刷新后应审查 `src/bookmarks-data.ts` 的 diff，确认内容后单独提交书签快照变更，再运行普通构建。
 
-开发和构建时，Playwright 使用本地 Chromium 排版 Mermaid 图；构建环境也需要安装 Chromium 和中文字体。运行 `npm run build` 和 `npm test`，验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。
+开发和构建时，Playwright 使用上述本地 Chromium 排版 Mermaid 图；构建环境也需要安装配套 Chromium 和中文字体。先在原始内容上完成 `npm run build`，再运行 `npm test`（CI 使用 `npm test -- --workers=1 --reporter=dot`），验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。
 
 夜间模式的暖炭灰色板仅用于中间内容窗口，交互高亮仍用原来的黄色；顶栏、外侧地图与 CRT 保留原有配色。
 
