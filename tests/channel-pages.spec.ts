@@ -19,10 +19,10 @@ const labGroups = Object.entries(lab).filter(([, entries]) => entries.length);
 const labEntries = labGroups.flatMap(([group, entries]) => entries.map(entry => ({ group, ...entry })));
 const labCountText = `${labEntries.length} ${labEntries.length === 1 ? 'project' : 'projects'}`;
 const mediaConfig = {
-  book: { label: 'Book', detail: 'Author', record: 'Status', empty: 'No books yet.' },
-  movie: { label: 'Movie', detail: 'Director', record: 'Watched', empty: 'No movies yet.' },
-  series: { label: 'Series', detail: 'Season', record: 'Watched', empty: 'No series yet.' },
-  game: { label: 'Game', detail: 'Studio', record: 'Status', empty: 'No games yet.' },
+  book: { label: 'Book', detail: 'Author', record: 'Record', empty: 'No books yet.' },
+  movie: { label: 'Movie', detail: 'Director', record: 'Record', empty: 'No movies yet.' },
+  series: { label: 'Series', detail: 'Season', record: 'Record', empty: 'No series yet.' },
+  game: { label: 'Game', detail: 'Studio', record: 'Record', empty: 'No games yet.' },
 } satisfies Record<MediaKind, { label: string; detail: string; record: string; empty: string }>;
 const mediaStatusLabels = {
   book: { wishlist: 'Wishlist', in_progress: 'Reading', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
@@ -37,6 +37,8 @@ const mediaRows = {
     detail: row.author,
     status: row.status ? mediaStatusLabels.book[row.status] : undefined,
     date: row.completedAt,
+    rating: row.rating,
+    review: row.review,
   })),
   movie: media.movie.map(row => ({
     title: row.title,
@@ -44,6 +46,8 @@ const mediaRows = {
     detail: row.director,
     status: row.status ? mediaStatusLabels.movie[row.status] : undefined,
     date: row.completedAt,
+    rating: row.rating,
+    review: row.review,
   })),
   series: media.series.map(row => ({
     title: row.title,
@@ -52,6 +56,8 @@ const mediaRows = {
       : row.season !== undefined ? `Season ${row.season}` : undefined,
     status: row.status ? mediaStatusLabels.series[row.status] : undefined,
     date: row.completedAt,
+    rating: row.rating,
+    review: row.review,
   })),
   game: media.game.map(row => ({
     title: row.title,
@@ -59,6 +65,8 @@ const mediaRows = {
     detail: row.developer,
     status: row.status ? mediaStatusLabels.game[row.status] : undefined,
     date: row.completedAt,
+    rating: row.rating,
+    review: row.review,
   })),
 };
 
@@ -107,18 +115,34 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
   await expect(tableRows).toHaveCount(expected.length + 1);
   for (const [index, row] of expected.entries()) {
     const cells = tableRows.nth(index + 1).getByRole('cell');
-    await expect(cells.nth(0)).toHaveText(`${row.title}${row.releaseYear ? ` (${row.releaseYear})` : ''}`);
+    await expect(cells.nth(0).locator('.heading'))
+      .toHaveText(`${row.title}${row.releaseYear ? ` (${row.releaseYear})` : ''}`);
+    const review = cells.nth(0).locator('.review');
+    if (row.review) {
+      expect(await review.evaluate((element) => element.textContent)).toBe(row.review);
+      await expect(review).toHaveCSS('white-space', 'pre-wrap');
+      expect(await review.evaluate((element) => element.childElementCount)).toBe(0);
+    } else {
+      await expect(review).toHaveCount(0);
+    }
     await expect(cells.nth(1)).toHaveText(row.detail ?? '—');
     const record = cells.nth(2);
-    if (row.status) await expect(record.locator('span')).toHaveText(row.status);
-    else await expect(record.locator('span')).toHaveCount(0);
+    if (row.status) await expect(record.locator('.status')).toHaveText(row.status);
+    else await expect(record.locator('.status')).toHaveCount(0);
     if (row.date) {
       await expect(record.locator('time')).toHaveText(row.date);
       await expect(record.locator('time')).toHaveAttribute('datetime', row.date);
     } else {
       await expect(record.locator('time')).toHaveCount(0);
     }
-    if (!row.status && !row.date) await expect(record).toHaveText('—');
+    if (row.rating) {
+      const rating = record.locator('.rating');
+      await expect(rating.locator('.sr-only')).toHaveText(`Rating: ${row.rating} out of 5`);
+      await expect(rating.locator('[aria-hidden="true"]')).toHaveText(`${row.rating}/5`);
+    } else {
+      await expect(record.locator('.rating')).toHaveCount(0);
+    }
+    if (!row.status && !row.date && !row.rating) await expect(record).toHaveText('—');
   }
 }
 

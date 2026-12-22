@@ -13,10 +13,10 @@ import type { MediaKind, MediaStatus } from './media';
 const route = useRoute();
 const type = computed(() => MEDIA_KINDS.find((kind) => kind === route.query.type) ?? 'book');
 const kinds = {
-  book: { label: 'Book', detail: 'Author', record: 'Status', empty: 'No books yet.' },
-  movie: { label: 'Movie', detail: 'Director', record: 'Watched', empty: 'No movies yet.' },
-  series: { label: 'Series', detail: 'Season', record: 'Watched', empty: 'No series yet.' },
-  game: { label: 'Game', detail: 'Studio', record: 'Status', empty: 'No games yet.' },
+  book: { label: 'Book', detail: 'Author', record: 'Record', empty: 'No books yet.' },
+  movie: { label: 'Movie', detail: 'Director', record: 'Record', empty: 'No movies yet.' },
+  series: { label: 'Series', detail: 'Season', record: 'Record', empty: 'No series yet.' },
+  game: { label: 'Game', detail: 'Studio', record: 'Record', empty: 'No games yet.' },
 } satisfies Record<MediaKind, { label: string; detail: string; record: string; empty: string }>;
 const statusLabels = {
   book: { wishlist: 'Wishlist', in_progress: 'Reading', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
@@ -66,16 +66,23 @@ const rows = computed(() => media[type.value].map((row) => {
         </div>
         <div v-for="row in rows" :key="row.id" class="tr" role="row">
           <span class="title" role="cell">
-            <span :lang="row.lang ?? (type === 'game' ? 'en' : 'zh-CN')">{{ row.title }}</span>
-            <span v-if="row.releaseYear" class="year"> ({{ row.releaseYear }})</span>
+            <span class="heading">
+              <span :lang="row.lang ?? (type === 'game' ? 'en' : 'zh-CN')">{{ row.title }}</span>
+              <span v-if="row.releaseYear" class="year"> ({{ row.releaseYear }})</span>
+            </span>
+            <span v-if="row.review" class="review">{{ row.review }}</span>
           </span>
           <span class="detail" role="cell" :lang="type === 'book' || type === 'movie' ? 'zh-CN' : undefined">
             {{ row.detail ?? '—' }}
           </span>
           <span class="record" role="cell">
-            <span v-if="row.status">{{ row.status }}</span>
+            <span v-if="row.status" class="status">{{ row.status }}</span>
             <time v-if="row.date" :datetime="row.date">{{ row.date }}</time>
-            <template v-else-if="!row.status">—</template>
+            <span v-if="row.rating" class="rating">
+              <span class="sr-only">Rating: {{ row.rating }} out of 5</span>
+              <span aria-hidden="true">{{ row.rating }}/5</span>
+            </span>
+            <template v-if="!row.status && !row.date && !row.rating">—</template>
           </span>
         </div>
       </div>
@@ -146,7 +153,7 @@ const rows = computed(() => media[type.value].map((row) => {
   gap: 12px;
   align-items: center;
   min-height: 30px;
-  padding: 0 12px;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--line);
 }
 .tr:last-child {
@@ -154,28 +161,65 @@ const rows = computed(() => media[type.value].map((row) => {
 }
 .tr.head {
   min-height: 24px;
+  padding: 4px 12px;
   font: 600 12px/16px var(--text-font);
   color: var(--muted);
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
+}
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 .title,
 .detail {
   overflow-wrap: anywhere;
 }
 .detail,
-.year {
+.year,
+.review {
   color: var(--muted);
 }
+.review {
+  display: block;
+  font-size: 13px;
+  line-height: 19px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.detail {
+  min-width: 0;
+}
 .year,
-.record time {
+.record time,
+.rating {
   font: 400 12px/16px var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.record time {
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.record time,
+.rating {
   display: block;
   color: var(--muted);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 @media (max-width: 720px) {
   /* one row across the page, all four kinds in sight: their counts stay off (the head counts the open one); on a
