@@ -50,14 +50,19 @@ async function writeSnapshot(entries, outputPath) {
   }
 }
 
-export async function runBookmarksBuild({
+export async function runBookmarksRefresh({
   fetcher = fetch,
   outputPath = fileURLToPath(new URL('../src/bookmarks-data.ts', import.meta.url)),
 } = {}) {
-  const response = await fetcher(SOURCE_URL, {
-    headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(20_000),
-  });
+  let response;
+  try {
+    response = await fetcher(SOURCE_URL, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (error) {
+    throw new Error(`Could not fetch ${SOURCE_URL}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
   if (!response.ok)
     throw new Error(`GET ${SOURCE_URL} returned ${response.status}.`);
 
@@ -69,12 +74,12 @@ export async function runBookmarksBuild({
   }
   const entries = createSnapshot(index);
   await writeSnapshot(entries, outputPath);
-  console.log(`Bookmarks: ${entries.length} entries from latest.json.`);
+  console.log(`Bookmarks refreshed: ${entries.length} entries from latest.json.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  runBookmarksBuild().catch((error) => {
-    console.error(`Bookmarks build failed: ${error.message}`);
+  runBookmarksRefresh().catch((error) => {
+    console.error(`Bookmarks refresh failed: ${error.message}`);
     process.exitCode = 1;
   });
 }
