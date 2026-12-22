@@ -7,6 +7,7 @@ import { BLOG_POSTS, matchesPost } from './archive';
 import { BOOKMARKS, hostOf } from './bookmarks';
 import { channels as siteChannels, navigation } from './site';
 import type { ArchivePost } from './archive';
+import { loadBlogSearch } from 'virtual:blog-search';
 
 const router = useRouter();
 
@@ -55,6 +56,7 @@ const bookmarks: BookmarkItem[] = BOOKMARKS.map((entry, index) => ({
 }));
 const bodyIndex = ref<Record<string, string>>();
 const failed = ref(false);
+let bodyIndexRequest: Promise<Record<string, string>> | undefined;
 
 const query = ref('');
 const selected = ref(0);
@@ -90,11 +92,17 @@ function openPalette(trigger?: HTMLElement) {
   opener = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   dialog.value.toggleAttribute('data-reserve-gutter', document.documentElement.clientWidth < window.innerWidth);
   dialog.value.showModal();
-  if (!bodyIndex.value) {
+  if (!bodyIndex.value && !bodyIndexRequest) {
     failed.value = false;
-    import('virtual:blog-search').then(module => { bodyIndex.value = module.default; }, error => {
+    const request = loadBlogSearch();
+    bodyIndexRequest = request;
+    void request.then(index => {
+      bodyIndex.value = index;
+    }, error => {
       failed.value = true;
       console.error('Unable to load Blog search index', error);
+    }).finally(() => {
+      if (bodyIndexRequest === request) bodyIndexRequest = undefined;
     });
   }
   if (list.value) list.value.scrollTop = 0;

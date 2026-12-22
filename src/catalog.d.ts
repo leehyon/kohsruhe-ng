@@ -16,6 +16,5 @@ declare module 'virtual:blog' {
 }
 
 declare module 'virtual:blog-search' {
-  const index: Record<string, string>;
-  export default index;
+  export function loadBlogSearch(): Promise<Record<string, string>>;
 }

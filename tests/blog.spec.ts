@@ -1,9 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import vue from '@vitejs/plugin-vue';
-import { build, createServer } from 'vite';
+import { build, createServer, preview } from 'vite';
 import { blog, readBlog } from '../scripts/blog';
 import { BOOKMARKS } from '../src/bookmarks';
 
@@ -44,10 +44,7 @@ function fixture(root: string) {
   };
 }
 
-async function startBlogSite(root: string, content: string) {
-  const projectRequire = createRequire(join(process.cwd(), 'package.json'));
-  const vueEntry = projectRequire.resolve('vue/dist/vue.runtime.esm-bundler.js');
-  const routerEntry = projectRequire.resolve('vue-router/dist/vue-router.mjs');
+function writeBlogApp(root: string) {
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, 'index.html'), `<!doctype html>
 <html lang="en">
@@ -72,7 +69,7 @@ const Home = defineComponent({
     ]);
   },
 });
-const router = createRouter({ history: createWebHistory(), routes: [
+const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes: [
   { path: '/', component: Home },
   { path: '/blog', component: BlogPage },
   ...posts.map(post => ({
@@ -91,24 +88,57 @@ const app = createApp({ render: () => h(RouterView) });
 app.use(router);
 router.isReady().then(() => app.mount('#app'));
 `);
+}
+
+function projectAliases() {
+  const projectRequire = createRequire(join(process.cwd(), 'package.json'));
+  return [
+    { find: /^vue$/, replacement: projectRequire.resolve('vue/dist/vue.runtime.esm-bundler.js') },
+    { find: /^vue-router$/, replacement: projectRequire.resolve('vue-router/dist/vue-router.mjs') },
+    { find: /^@repo/, replacement: process.cwd() },
+  ];
+}
+
+async function startBlogSite(root: string, content: string, base = '/') {
+  writeBlogApp(root);
   const server = await createServer({
     root,
+    base,
     cacheDir: join(root, '.vite-cache'),
     optimizeDeps: { noDiscovery: true },
     configFile: false,
     logLevel: 'silent',
-    resolve: {
-      alias: [
-        { find: /^vue$/, replacement: vueEntry },
-        { find: /^vue-router$/, replacement: routerEntry },
-        { find: /^@repo/, replacement: process.cwd() },
-      ],
-    },
+    resolve: { alias: projectAliases() },
     plugins: [blog(content), vue()],
     server: { host: '127.0.0.1', port: 0, hmr: false, fs: { allow: [root, process.cwd()] } },
   });
   await server.listen();
-  return { server, origin: server.resolvedUrls!.local[0]!.replace(/\/$/, '') };
+  const address = server.httpServer.address();
+  if (!address || typeof address === 'string') throw new Error('Expected a local dev server address');
+  return { server, origin: `http://127.0.0.1:${address.port}` };
+}
+
+async function startBuiltBlogSite(root: string, content: string, base = '/') {
+  const dist = join(root, 'dist');
+  writeBlogApp(root);
+  await build({
+    root,
+    base,
+    configFile: false,
+    logLevel: 'silent',
+    resolve: { alias: projectAliases() },
+    plugins: [blog(content), vue()],
+    build: { outDir: dist, emptyOutDir: true },
+  });
+  const server = await preview({
+    root,
+    base,
+    configFile: false,
+    preview: { host: '127.0.0.1', port: 0 },
+  });
+  const address = server.httpServer.address();
+  if (!address || typeof address === 'string') throw new Error('Expected a local preview address');
+  return { server, origin: `http://127.0.0.1:${address.port}`, dist };
 }
 
 test('catalog identity survives insertion; invalid publishing data stops the build', ({}, info) => {
@@ -536,7 +566,8 @@ test('isolated Blog fixture shares keyword matching across TERM and global searc
   try {
     const indexRequests: string[] = [];
     page.on('request', (request) => {
-      if (decodeURIComponent(request.url()).includes('blog-search')) indexRequests.push(request.url());
+      if (/blog-search-[^/]+\.json(?:\?|$)/.test(decodeURIComponent(request.url())))
+        indexRequests.push(request.url());
     });
 
     await page.goto(origin + '/');
@@ -672,6 +703,104 @@ test('isolated Blog fixture shares keyword matching across TERM and global searc
     await expect(page.locator('article')).toContainText('uniquebodyonlytoken');
   } finally {
     await server.close();
+  }
+});
+
+test('global Blog search retries a failed body index request against the production build', async ({ page }, info) => {
+  const root = info.outputPath('blog-search-retry');
+  const content = join(root, 'content');
+  writePost(content, 'retry.md', {
+    slug: 'retry-post',
+    title: 'Retry metadata article',
+    date: '2025-02-03',
+    tags: '[retrytag]',
+    excerpt: 'Retry excerpt',
+    body: 'This body contains uniquebodyretrytoken.',
+  });
+  const { server, origin } = await startBuiltBlogSite(join(root, 'site'), content);
+  const indexRequests: string[] = [];
+  let attempts = 0;
+  await page.route('**/blog-search-*.json', async route => {
+    attempts += 1;
+    if (attempts === 1) await route.abort();
+    else await route.continue();
+  });
+  page.on('request', request => {
+    if (/blog-search-[^/]+\.json(?:\?|$)/.test(decodeURIComponent(request.url())))
+      indexRequests.push(request.url());
+  });
+
+  try {
+    await page.goto(`${origin}/`);
+    const palette = page.getByRole('dialog', { name: 'Search channels and posts' });
+    const field = palette.getByRole('combobox', { name: 'Search' });
+    const postOptions = palette.locator('li:has(.no)');
+    expect(indexRequests).toEqual([]);
+
+    await page.locator('#open-search').click();
+    await expect(palette.getByRole('alert')).toContainText('Reopen search to retry');
+    await expect.poll(() => indexRequests.length).toBe(1);
+    await field.fill('retrytag');
+    await expect(postOptions).toContainText('Retry metadata article');
+    await field.fill('uniquebodyretrytoken');
+    await expect(postOptions).toHaveCount(0);
+
+    await page.keyboard.press('Escape');
+    await page.locator('#open-search').click();
+    await expect.poll(() => indexRequests.length).toBe(2);
+    await expect(palette.getByRole('alert')).toHaveCount(0);
+    await field.fill('uniquebodyretrytoken');
+    await expect(postOptions).toHaveCount(1);
+    await expect(postOptions).toContainText('Retry metadata article');
+
+    await page.keyboard.press('Escape');
+    await page.locator('#open-search').click();
+    await expect(palette).toBeVisible();
+    expect(indexRequests).toHaveLength(2);
+  } finally {
+    await server.close();
+  }
+});
+
+test('Blog search index URL respects the Vite base path in dev and production', async ({ page }, info) => {
+  const root = info.outputPath('blog-search-base');
+  const content = join(root, 'content');
+  const base = '/mounted/';
+  writePost(content, 'base.md', {
+    slug: 'base-path',
+    title: 'Base path article',
+    body: 'This body contains basepathbodytoken.',
+  });
+
+  const dev = await startBlogSite(join(root, 'dev'), content, base);
+  try {
+    const indexRequests: string[] = [];
+    page.on('request', request => {
+      if (/blog-search-[^/]+\.json(?:\?|$)/.test(decodeURIComponent(request.url())))
+        indexRequests.push(request.url());
+    });
+    await page.goto(`${dev.origin}${base}`);
+    expect(indexRequests).toEqual([]);
+    await page.locator('#open-search').click();
+    await expect.poll(() => indexRequests.length).toBe(1);
+    expect(new URL(indexRequests[0]!).pathname).toMatch(/^\/mounted\/blog-search-[^/]+\.json$/);
+    await page.getByRole('combobox', { name: 'Search' }).fill('basepathbodytoken');
+    await expect(page.getByRole('option').filter({ hasText: 'Base path article' })).toHaveCount(1);
+  } finally {
+    await dev.server.close();
+  }
+
+  const production = await startBuiltBlogSite(join(root, 'production'), content, base);
+  try {
+    const asset = readdirSync(production.dist).find(file => /^blog-search-[^/]+\.json$/.test(file));
+    expect(asset).toBeDefined();
+    const bundle = readdirSync(join(production.dist, 'assets'))
+      .filter(file => file.endsWith('.js'))
+      .map(file => readFileSync(join(production.dist, 'assets', file), 'utf8'))
+      .join('\n');
+    expect(bundle).toContain(`/mounted/${asset}`);
+  } finally {
+    await production.server.close();
   }
 });
 

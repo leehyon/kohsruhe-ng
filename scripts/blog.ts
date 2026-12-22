@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -205,19 +206,27 @@ export function blog(root: string, extraPaths: string[] = []): Plugin {
   let xml: Map<string, string>;
   let build = false;
   let ssr = false;
+  let base = '/';
+  let searchAsset = '';
+  let searchSource = '';
   return {
     name: 'public-blog',
     configResolved(config) {
       build = config.command === 'build' && !config.build.ssr;
       ssr = !!config.build.ssr;
+      base = config.base;
     },
     async buildStart() {
       catalog = readBlog(root);
+      searchSource = JSON.stringify(Object.fromEntries(catalog.search));
+      const digest = createHash('sha256').update(searchSource).digest('hex').slice(0, 16);
+      searchAsset = `blog-search-${digest}.json`;
       if (!ssr) await renderDiagrams(catalog.diagrams, catalog.images);
       xml = feeds(catalog.posts, extraPaths);
       if (!build) return;
       for (const [fileName, source] of [...catalog.images, ...xml])
         this.emitFile({ type: 'asset', fileName, source });
+      this.emitFile({ type: 'asset', fileName: searchAsset, source: searchSource });
     },
     configureServer(server) {
       server.watcher.add(root);
@@ -225,7 +234,14 @@ export function blog(root: string, extraPaths: string[] = []): Plugin {
         if (path.startsWith(`${root}/`)) void server.restart();
       });
       server.middlewares.use((req, res, next) => {
-        const url = req.url?.split('?')[0].slice(1);
+        const pathname = new URL(req.url ?? '/', 'http://vite.local').pathname;
+        const basePath = new URL(base, 'http://vite.local').pathname;
+        const url = (pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname).replace(/^\/+/, '');
+        if (url === searchAsset) {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.end(searchSource);
+        }
         if (url && xml.has(url)) {
           res.setHeader('Content-Type', 'application/xml; charset=utf-8');
           return res.end(xml.get(url));
@@ -242,7 +258,20 @@ export function blog(root: string, extraPaths: string[] = []): Plugin {
     },
     load(id) {
       if (id === '\0virtual:blog-search')
-        return `export default ${JSON.stringify(Object.fromEntries(catalog.search))};`;
+        return `const searchUrl = import.meta.env.BASE_URL + ${JSON.stringify(searchAsset)};
+export async function loadBlogSearch() {
+  const response = await fetch(searchUrl, { cache: 'no-store' });
+  if (!response.ok) throw new Error(\`Blog search index request failed: \${response.status}\`);
+  const data = await response.json();
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    throw new Error('Invalid Blog search index');
+  const index = {};
+  for (const [slug, body] of Object.entries(data)) {
+    if (typeof body !== 'string') throw new Error('Invalid Blog search index entry');
+    index[slug] = body;
+  }
+  return index;
+}`;
       if (id === '\0virtual:blog') {
         const entries = catalog.posts.map(post =>
           `{ ...${JSON.stringify(post)}, load: () => import("virtual:blog/${post.slug}") }`);
