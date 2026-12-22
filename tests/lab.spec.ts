@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import vue from '@vitejs/plugin-vue';
 import { createServer, type Plugin } from 'vite';
@@ -11,12 +10,12 @@ function labFixture(entries: Record<string, LabEntry[]>): Plugin {
   return {
     name: 'lab-fixture',
     enforce: 'pre',
-    resolveId(id, importer) {
-      if (id === './lab' && importer?.replaceAll('\\', '/').endsWith('/src/lab-page.vue')) return moduleId;
+    resolveId(id) {
+      if (id === 'virtual:lab') return moduleId;
     },
     load(id) {
       if (id !== moduleId) return;
-      return `export const lab = ${JSON.stringify(entries)};\nexport { hostOf } from ${JSON.stringify(resolve('src/lab.ts'))};`;
+      return `export const lab = ${JSON.stringify(entries)};`;
     },
   };
 }

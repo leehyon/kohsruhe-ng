@@ -1,12 +1,10 @@
-/** What the Lab page lists, group by group. Add projects here when they are ready; a link is optional. */
+/** What the Lab page lists, group by group. Entries live in content/lab/projects.yaml; a link is optional. */
 export interface LabEntry {
   name: string;
   /** what it is, in one line */
   desc: string;
   link?: string;
 }
-
-export const lab: Record<string, LabEntry[]> = {};
 
 export function hostOf(url: string) {
   try {

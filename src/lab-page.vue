@@ -2,9 +2,10 @@
 // The Lab page: what is being built, counted first and then listed group by group. Layout follows pseudoyuOS
 // ListProjects.vue (a numbers row, then a table with a band per group). See public/pseudoyuOS-LICENSE.txt.
 import { computed } from 'vue';
+import { lab } from 'virtual:lab';
 
 import ChannelHeading from './channel-heading.vue';
-import { hostOf, lab } from './lab';
+import { hostOf } from './lab';
 
 const groups = Object.keys(lab).filter((group) => lab[group].length);
 const all = computed(() => groups.flatMap((group) => lab[group]));

@@ -1,3 +1,11 @@
+declare module 'virtual:lab' {
+  export const lab: Record<string, import('./lab').LabEntry[]>;
+}
+
+declare module 'virtual:media' {
+  export const media: import('./media').MediaLists;
+}
+
 declare module 'virtual:photos' {
   export const albums: import('./photos').Album[];
   export const tags: ReturnType<typeof import('./photos').photoTags>;

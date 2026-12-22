@@ -4,41 +4,56 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import vue from '@vitejs/plugin-vue';
 import { createServer, type Plugin } from 'vite';
-import type { MediaKind } from '../src/media';
+import type { MediaKind, MediaLists } from '../src/media';
 
-type FixtureRecord = {
-  name: string;
-  releaseYear?: string;
-  author?: string;
-  director?: string;
-  studio?: string;
-  season?: number | 'whole' | null;
-  progress?: { status: string; finishedOn?: string };
-  watchedOn?: string;
-};
-
-const fixture: Record<MediaKind, FixtureRecord[]> = {
+const fixture: MediaLists = {
   book: [
-    { name: 'Fixture Book One', author: 'Author A' },
-    { name: 'Fixture Book Two', author: 'Author B', releaseYear: '2024', progress: { status: 'Reading' } },
-    { name: 'Fixture Book Three', author: 'Author C', progress: { status: 'Finished', finishedOn: '2026-01-02' } },
-    { name: 'Fixture Book Four', author: 'Author D', progress: { status: 'Dropped' } },
-    { name: 'Fixture Book Five', author: 'Author E', releaseYear: '2020', progress: { status: 'Finished', finishedOn: '2026-01-03' } },
-    { name: 'Fixture Book Six', author: 'Author F' },
+    { id: 'book-one', title: 'Fixture Book One', author: 'Author A' },
+    { id: 'book-two', title: 'Fixture Book Two', author: 'Author B', releaseYear: 2024, status: 'in_progress', progress: 42 },
+    {
+      id: 'book-three', title: 'Fixture Book Three', author: 'Author C',
+      originalTitle: 'Fixture Book Original', lang: 'en', status: 'completed',
+      startedAt: '2026-01-01', completedAt: '2026-01-02', rating: 5,
+      review: 'First line.\nSecond line.', tags: ['fiction', 'favorite'],
+      cover: 'https://images.kohsruhe.com/media/book.webp',
+      url: 'https://example.org/books/three', translator: 'Translator C',
+      format: 'ebook', progress: 100, isbn: '9780000000000',
+    },
+    { id: 'book-four', title: 'Fixture Book Four', author: 'Author D', status: 'dropped' },
+    { id: 'book-five', title: 'Fixture Book Five', author: 'Author E', releaseYear: 2020, status: 'completed', completedAt: '2026-01-03' },
+    { id: 'book-six', title: 'Fixture Book Six', author: 'Author F', status: 'completed' },
   ],
   movie: [
-    { name: 'Fixture Movie One', director: 'Director A', releaseYear: '2021', watchedOn: '2026-02-03' },
-    { name: 'Fixture Movie Two', director: 'Director B' },
+    {
+      id: 'movie-one', title: 'Fixture Movie One', director: 'Director A', releaseYear: 2021,
+      status: 'completed', completedAt: '2026-02-03', platform: 'Cinema',
+    },
+    { id: 'movie-two', title: 'Fixture Movie Two', director: 'Director B', status: 'wishlist' },
   ],
   series: [
-    { name: 'Fixture Series One', season: 'whole', releaseYear: '2015', watchedOn: '2026-03-04' },
-    { name: 'Fixture Series Two', season: 2, releaseYear: '2016' },
-    { name: 'Fixture Series Three', season: null, releaseYear: '2017' },
+    {
+      id: 'series-one', title: 'Fixture Series One', season: 'whole', releaseYear: 2015,
+      status: 'completed', completedAt: '2026-03-04', episode: 10, totalEpisodes: 10, platform: 'Streaming',
+    },
+    {
+      id: 'series-two', title: 'Fixture Series Two', season: 2, releaseYear: 2016,
+      status: 'in_progress', episode: 3, totalEpisodes: 10, platform: 'Streaming',
+    },
+    { id: 'series-three', title: 'Fixture Series Three', releaseYear: 2017 },
   ],
   game: [
-    { name: 'Fixture Game One', studio: 'Studio A', releaseYear: '2020', progress: { status: 'Playing' } },
-    { name: 'Fixture Game Two', studio: 'Studio B', progress: { status: 'Finished', finishedOn: '2026-04-05' } },
-    { name: 'Fixture Game Three', studio: 'Studio C' },
+    {
+      id: 'game-one', title: 'Fixture Game One', developer: 'Studio A', releaseYear: 2020,
+      status: 'in_progress', platform: 'PC', playtimeHours: 12.5, completion: 'main_story',
+    },
+    {
+      id: 'game-two', title: 'Fixture Game Two', developer: 'Studio B',
+      status: 'completed', completedAt: '2026-04-05', completion: 'all_achievements',
+    },
+    {
+      id: 'game-three', title: 'Fixture Game Three', developer: 'Studio C',
+      status: 'on_hold', platform: 'Console', tags: ['action'], completion: 'personal_goal',
+    },
   ],
 };
 
@@ -56,40 +71,40 @@ const expectedRows = {
     { title: 'Fixture Book Three', detail: 'Author C', status: 'Finished', date: '2026-01-02' },
     { title: 'Fixture Book Four', detail: 'Author D', status: 'Dropped' },
     { title: 'Fixture Book Five (2020)', detail: 'Author E', status: 'Finished', date: '2026-01-03' },
-    { title: 'Fixture Book Six', detail: 'Author F' },
+    { title: 'Fixture Book Six', detail: 'Author F', status: 'Finished' },
   ],
   movie: [
-    { title: 'Fixture Movie One (2021)', detail: 'Director A', date: '2026-02-03' },
-    { title: 'Fixture Movie Two', detail: 'Director B' },
+    { title: 'Fixture Movie One (2021)', detail: 'Director A', status: 'Finished', date: '2026-02-03' },
+    { title: 'Fixture Movie Two', detail: 'Director B', status: 'Wishlist' },
   ],
   series: [
-    { title: 'Fixture Series One (2015)', detail: 'Whole series', date: '2026-03-04' },
-    { title: 'Fixture Series Two (2016)', detail: 'Season 2' },
+    { title: 'Fixture Series One (2015)', detail: 'Whole series', status: 'Finished', date: '2026-03-04' },
+    { title: 'Fixture Series Two (2016)', detail: 'Season 2', status: 'Watching' },
     { title: 'Fixture Series Three (2017)', detail: '—' },
   ],
   game: [
     { title: 'Fixture Game One (2020)', detail: 'Studio A', status: 'Playing' },
     { title: 'Fixture Game Two', detail: 'Studio B', status: 'Finished', date: '2026-04-05' },
-    { title: 'Fixture Game Three', detail: 'Studio C' },
+    { title: 'Fixture Game Three', detail: 'Studio C', status: 'Paused' },
   ],
 } satisfies Record<MediaKind, { title: string; detail: string; status?: string; date?: string }[]>;
 
-function mediaFixture(data: Record<MediaKind, FixtureRecord[]>): Plugin {
+function mediaFixture(data: MediaLists): Plugin {
   const moduleId = '\0media-fixture';
   return {
     name: 'media-fixture',
     enforce: 'pre',
-    resolveId(id, importer) {
-      if (id === './media' && importer?.replaceAll('\\', '/').endsWith('/src/media-page.vue')) return moduleId;
+    resolveId(id) {
+      if (id === 'virtual:media') return moduleId;
     },
     load(id) {
       if (id !== moduleId) return;
-      return `export const MEDIA_KINDS = ['book', 'movie', 'series', 'game'];\nexport const media = ${JSON.stringify(data)};`;
+      return `export const media = ${JSON.stringify(data)};`;
     },
   };
 }
 
-async function startMediaSite(root: string) {
+async function startMediaSite(root: string, data: MediaLists = fixture) {
   const projectRequire = createRequire(join(process.cwd(), 'package.json'));
   const vueEntry = projectRequire.resolve('vue/dist/vue.runtime.esm-bundler.js');
   const routerEntry = projectRequire.resolve('vue-router/dist/vue-router.mjs');
@@ -120,7 +135,7 @@ router.isReady().then(() => app.mount('#app'));
         { find: '@repo', replacement: process.cwd() },
       ],
     },
-    plugins: [mediaFixture(fixture), vue()],
+    plugins: [mediaFixture(data), vue()],
     server: { host: '127.0.0.1', port: 0, hmr: false, fs: { allow: [root, process.cwd()] } },
   });
   await server.listen();
@@ -166,6 +181,8 @@ test('the Media fixture renders four nonempty kinds and switches kinds in place'
     await page.setViewportSize({ width: 1366, height: 280 });
     await page.goto(`${origin}/media`);
     await expectFixtureMedia(page, 'book');
+    await expect(page.locator('.media-page img')).toHaveCount(0);
+    await expect(page.locator('.media-page')).not.toContainText('First line.');
     const geometry = () => page.evaluate(() => {
       const nav = document.querySelector('nav[aria-label="Kinds"]')!;
       const links = Array.from(nav.querySelectorAll('a'), (link) => {
@@ -201,6 +218,34 @@ test('the Media fixture renders four nonempty kinds and switches kinds in place'
       expect(state.cells[2]!.x, kind).toBeGreaterThan(state.cells[1]!.x);
       expect(state.cells.map(cell => ({ x: cell.x, width: cell.width })), kind)
         .toEqual(before.cells.map(cell => ({ x: cell.x, width: cell.width })));
+    }
+  } finally {
+    await server.close();
+  }
+});
+
+test('the Media fixture renders empty states when every kind is empty', async ({ page }, info) => {
+  const root = info.outputPath('browser-media-empty');
+  const empty: MediaLists = { book: [], movie: [], series: [], game: [] };
+  const { server, origin } = await startMediaSite(root, empty);
+  try {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(`${origin}/media`);
+    await expect(page.locator('.channel-heading .count')).toHaveText('0 kept');
+    const nav = page.getByRole('navigation', { name: 'Kinds' });
+    await expect(nav.getByRole('link')).toHaveText(['Book0', 'Movie0', 'Series0', 'Game0']);
+    for (const kind of ['book', 'movie', 'series', 'game'] as const) {
+      if (kind !== 'book') {
+        const link = nav.getByRole('link', { name: new RegExp(kinds[kind].label, 'i') });
+        await link.click();
+        await expect(page).toHaveURL(new RegExp(`/media\\?type=${kind}$`));
+        await expect(link).toHaveAttribute('aria-current', 'page');
+      }
+      await expect(page.locator('.channel-heading .count')).toHaveText('0 kept');
+      const emptyText = { book: 'No books yet.', movie: 'No movies yet.', series: 'No series yet.', game: 'No games yet.' };
+      await expect(page.getByText(emptyText[kind])).toBeVisible();
+      await expect(page.getByRole('table')).toHaveCount(0);
+      await expect(page.locator('.tbl')).toHaveCount(0);
     }
   } finally {
     await server.close();

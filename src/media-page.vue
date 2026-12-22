@@ -4,10 +4,11 @@
 // pseudoyuOS MediaConsumption.vue. See public/pseudoyuOS-LICENSE.txt.
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { media } from 'virtual:media';
 
 import ChannelHeading from './channel-heading.vue';
-import { MEDIA_KINDS, media } from './media';
-import type { MediaKind } from './media';
+import { MEDIA_KINDS } from './media';
+import type { MediaKind, MediaStatus } from './media';
 
 const route = useRoute();
 const type = computed(() => MEDIA_KINDS.find((kind) => kind === route.query.type) ?? 'book');
@@ -17,16 +18,25 @@ const kinds = {
   series: { label: 'Series', detail: 'Season', record: 'Watched', empty: 'No series yet.' },
   game: { label: 'Game', detail: 'Studio', record: 'Status', empty: 'No games yet.' },
 } satisfies Record<MediaKind, { label: string; detail: string; record: string; empty: string }>;
+const statusLabels = {
+  book: { wishlist: 'Wishlist', in_progress: 'Reading', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
+  movie: { wishlist: 'Wishlist', in_progress: 'Watching', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
+  series: { wishlist: 'Wishlist', in_progress: 'Watching', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
+  game: { wishlist: 'Wishlist', in_progress: 'Playing', completed: 'Finished', on_hold: 'Paused', dropped: 'Dropped' },
+} satisfies Record<MediaKind, Record<MediaStatus, string>>;
 const rows = computed(() => media[type.value].map((row) => {
-  const season = 'season' in row ? row.season : null;
+  const season = 'season' in row && row.season !== undefined ? row.season : null;
   const detail = 'author' in row ? row.author
     : 'director' in row ? row.director
-    : 'studio' in row ? row.studio
+    : 'developer' in row ? row.developer
     : season === 'whole' ? 'Whole series'
     : season !== null ? `Season ${season}` : undefined;
-  const progress = 'author' in row || 'studio' in row ? row.progress : undefined;
-  const date = 'author' in row || 'studio' in row ? progress?.finishedOn : row.watchedOn;
-  return { ...row, key: JSON.stringify([type.value, row.name, season]), detail, status: progress?.status, date };
+  return {
+    ...row,
+    detail,
+    status: row.status ? statusLabels[type.value][row.status] : undefined,
+    date: row.completedAt,
+  };
 }));
 </script>
 
@@ -54,9 +64,9 @@ const rows = computed(() => media[type.value].map((row) => {
           <span role="columnheader">{{ kinds[type].detail }}</span>
           <span role="columnheader">{{ kinds[type].record }}</span>
         </div>
-        <div v-for="row in rows" :key="row.key" class="tr" role="row">
+        <div v-for="row in rows" :key="row.id" class="tr" role="row">
           <span class="title" role="cell">
-            <span :lang="row.lang ?? (type === 'game' ? 'en' : 'zh-CN')">{{ row.name }}</span>
+            <span :lang="row.lang ?? (type === 'game' ? 'en' : 'zh-CN')">{{ row.title }}</span>
             <span v-if="row.releaseYear" class="year"> ({{ row.releaseYear }})</span>
           </span>
           <span class="detail" role="cell" :lang="type === 'book' || type === 'movie' ? 'zh-CN' : undefined">

@@ -2,12 +2,16 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { readLab } from '../scripts/lab';
+import { readMedia } from '../scripts/media';
 import { photos } from '../scripts/photos';
 import { BOOKMARKS } from '../src/bookmarks';
-import { hostOf, lab } from '../src/lab';
-import { MEDIA_KINDS, media, type MediaKind } from '../src/media';
+import { hostOf } from '../src/lab';
+import { MEDIA_KINDS, type MediaKind, type MediaStatus } from '../src/media';
 
 const gallery = photos(resolve('content'));
+const lab = readLab(resolve('content'));
+const media = readMedia(resolve('content'));
 const albumPaths = gallery.paths.filter(path => !path.startsWith('/photos/tag/'));
 const albumCount = albumPaths.length;
 const albumCountText = `${albumCount} ${albumCount === 1 ? 'album' : 'albums'}`;
@@ -20,35 +24,41 @@ const mediaConfig = {
   series: { label: 'Series', detail: 'Season', record: 'Watched', empty: 'No series yet.' },
   game: { label: 'Game', detail: 'Studio', record: 'Status', empty: 'No games yet.' },
 } satisfies Record<MediaKind, { label: string; detail: string; record: string; empty: string }>;
+const mediaStatusLabels = {
+  book: { wishlist: 'Wishlist', in_progress: 'Reading', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
+  movie: { wishlist: 'Wishlist', in_progress: 'Watching', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
+  series: { wishlist: 'Wishlist', in_progress: 'Watching', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
+  game: { wishlist: 'Wishlist', in_progress: 'Playing', completed: 'Finished', on_hold: 'Paused', dropped: 'Dropped' },
+} satisfies Record<MediaKind, Record<MediaStatus, string>>;
 const mediaRows = {
   book: media.book.map(row => ({
-    name: row.name,
+    title: row.title,
     releaseYear: row.releaseYear,
     detail: row.author,
-    status: row.progress?.status,
-    date: row.progress?.finishedOn,
+    status: row.status ? mediaStatusLabels.book[row.status] : undefined,
+    date: row.completedAt,
   })),
   movie: media.movie.map(row => ({
-    name: row.name,
+    title: row.title,
     releaseYear: row.releaseYear,
     detail: row.director,
-    status: undefined as string | undefined,
-    date: row.watchedOn,
+    status: row.status ? mediaStatusLabels.movie[row.status] : undefined,
+    date: row.completedAt,
   })),
   series: media.series.map(row => ({
-    name: row.name,
+    title: row.title,
     releaseYear: row.releaseYear,
     detail: row.season === 'whole' ? 'Whole series'
-      : row.season !== null ? `Season ${row.season}` : undefined,
-    status: undefined as string | undefined,
-    date: row.watchedOn,
+      : row.season !== undefined ? `Season ${row.season}` : undefined,
+    status: row.status ? mediaStatusLabels.series[row.status] : undefined,
+    date: row.completedAt,
   })),
   game: media.game.map(row => ({
-    name: row.name,
+    title: row.title,
     releaseYear: row.releaseYear,
-    detail: row.studio,
-    status: row.progress?.status,
-    date: row.progress?.finishedOn,
+    detail: row.developer,
+    status: row.status ? mediaStatusLabels.game[row.status] : undefined,
+    date: row.completedAt,
   })),
 };
 
@@ -97,7 +107,7 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
   await expect(tableRows).toHaveCount(expected.length + 1);
   for (const [index, row] of expected.entries()) {
     const cells = tableRows.nth(index + 1).getByRole('cell');
-    await expect(cells.nth(0)).toHaveText(`${row.name}${row.releaseYear ? ` (${row.releaseYear})` : ''}`);
+    await expect(cells.nth(0)).toHaveText(`${row.title}${row.releaseYear ? ` (${row.releaseYear})` : ''}`);
     await expect(cells.nth(1)).toHaveText(row.detail ?? '—');
     const record = cells.nth(2);
     if (row.status) await expect(record.locator('span')).toHaveText(row.status);
@@ -478,15 +488,23 @@ test.describe('channel pages', () => {
       expect(scrolled.y).toBeGreaterThan(0);
       const nav = page.getByRole('navigation', { name: 'Kinds' });
       const geometry = () => nav.evaluate((element) => {
+        const scrollY = window.scrollY;
         const links = Array.from(element.querySelectorAll('a'), (link) => {
           const { x, y, width, height } = link.getBoundingClientRect();
-          return [x, y, width, height, getComputedStyle(link).fontWeight];
+          return [x, y + scrollY, width, height, getComputedStyle(link).fontWeight];
         });
         const cells = Array.from(document.querySelectorAll('.media-page .head + .tr [role="cell"]'), (cell) => {
           const { x, y, width } = cell.getBoundingClientRect();
-          return { x, y, width };
+          return { x, y: y + scrollY, width };
         });
-        return { links, cells, scrollX: element.scrollLeft, scrollY: window.scrollY, documentWidth: document.documentElement.scrollWidth };
+        return {
+          links,
+          cells,
+          scrollX: element.scrollLeft,
+          scrollY,
+          maxScroll: document.documentElement.scrollHeight - window.innerHeight,
+          documentWidth: document.documentElement.scrollWidth,
+        };
       });
       const checkLayout = (cells: { x: number; y: number; width: number }[]) => {
         if (!cells.length) return;
@@ -505,6 +523,7 @@ test.describe('channel pages', () => {
       expect(before.scrollY).toBe(scrolled.y);
       expect(before.documentWidth).toBe(width);
       checkLayout(before.cells);
+      let previousScroll = before.scrollY;
       for (const kind of ['movie', 'book', 'series', 'book', 'game', 'movie', 'series', 'book'] as const) {
         const link = nav.getByRole('link', { name: new RegExp(mediaConfig[kind].label, 'i') });
         await link.click();
@@ -515,7 +534,10 @@ test.describe('channel pages', () => {
         const state = await geometry();
         expect(state.links, kind).toEqual(before.links);
         expect(state.scrollX, kind).toBe(before.scrollX);
-        expect(state.scrollY, kind).toBe(before.scrollY);
+        // Content height can differ by a pixel between an empty state and a table; a scroll at the bottom is
+        // clamped by the browser, which must not reset the page to the top.
+        expect(state.scrollY, kind).toBe(Math.min(previousScroll, state.maxScroll));
+        previousScroll = state.scrollY;
         expect(state.documentWidth, kind).toBe(before.documentWidth);
         checkLayout(state.cells);
       }

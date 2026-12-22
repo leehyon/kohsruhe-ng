@@ -159,14 +159,19 @@ test('channel switches start at the top and browser history restores scroll', as
   await channels.getByRole('link', { name: 'Photos' }).click();
   await expect(page).toHaveURL(/\/photos$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await page.evaluate(() => window.scrollTo(0, 100));
+  const photoScroll = await page.evaluate(() => {
+    const target = Math.min(100, document.documentElement.scrollHeight - window.innerHeight);
+    window.scrollTo(0, target);
+    return target;
+  });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(photoScroll);
   await page.goBack();
   await expect(page).toHaveURL(/\/memos$/);
   await expect(page.locator('.timeline')).toHaveCount(25);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1000);
   await page.goForward();
   await expect(page).toHaveURL(/\/photos$/);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(100);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(photoScroll);
 });
 
 const SNAPSHOT_KEY = 'moments:published:v1';

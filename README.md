@@ -84,6 +84,57 @@ photos:
 - 每张照片独立填写 `tags`，无标签写 `[]`。无需维护分类清单；例如加入 `人像` 后，构建会自动生成跨主题的人像页，重复标签只计一次。
 - `status` 为相册级别。只有 `public` 进入站点、标签统计和 Sitemap，`draft`、`private` 不输出相册内容。`draft` 和 `private` 只控制站点输出，**不能保护公开 Git 仓库中的源码和历史，也不能保护公开的 R2 地址或外部对象 URL**。不要把私密材料提交到公开仓库，也不要把相册图片放进会被整目录复制的 `public/`。
 
+## 管理 Media 与 Lab
+
+Media 的四种类型分别维护在 `content/media/books.yaml`、`movies.yaml`、`series.yaml` 和 `games.yaml`，每个文件是顶层 YAML 列表；空列表写 `[]`（当前 `books.yaml` 为空）。Lab 项目在 `content/lab/projects.yaml` 按分组维护，顶层是“分组名 → 项目列表”的映射；空分组写 `[]`，完全为空时写 `{}`。文件中的分组、条目和字段顺序就是页面展示顺序。YAML 中只放作者愿意公开的内容。
+
+Media 每条记录至少包含 `id` 与 `title`，最小示例：
+
+```yaml
+# content/media/books.yaml
+- id: example-book
+  title: 书名
+```
+
+更多字段示例：
+
+```yaml
+# content/media/games.yaml
+- id: example-game
+  title: 游戏名
+  originalTitle: Original Game
+  releaseYear: 2024
+  lang: zh-CN
+  status: in_progress
+  startedAt: 2026-01-02
+  rating: 5
+  review: |
+    第一行短评。
+    第二行短评。
+  tags: [rpg, open-world]
+  cover: https://images.kohsruhe.com/media/example.webp
+  url: https://example.org/game
+  developer: 工作室
+  platform: PC
+  playtimeHours: 12.5
+  completion: main_story
+```
+
+```yaml
+# content/lab/projects.yaml
+Tools:
+  - name: 项目名
+    desc: 一句话说明。
+    link: https://example.org/project
+```
+
+- Media 通用字段：`id` 必填，只能使用小写英文、数字和单个连字符，在四个文件之间唯一且发布后不随标题修改；`title` 必填且非空。可选 `originalTitle`、`releaseYear`（四位整数）、`lang`、`status`、`startedAt`、`completedAt`、`rating`（1～5 的整数）、`review`（纯文本，支持 YAML 多行写法）、`tags`（非空且不重复的字符串数组，可为 `[]`）、`cover`（仅 `https://images.kohsruhe.com/` 下的图片 URL）、`url`（HTTP(S) 链接）。构建不请求 `cover` 或 `url`。
+- `status` 统一为 `wishlist` / `in_progress` / `completed` / `on_hold` / `dropped`；省略表示未知，不自动补 `wishlist` 或 `completed`。`startedAt`、`completedAt` 使用真实日历日期 `YYYY-MM-DD`；`completedAt` 只能在 `status: completed` 时填写，且两者都填时不能早于 `startedAt`。已完成但忘记日期时可以只写 `status: completed`。
+- 类型专属字段均可省略：Book 有 `author`、`translator`、`format`（`physical` / `ebook` / `audiobook`）、`progress`（0～100 的整数百分比）、`isbn`（字符串）；Movie 有 `director`、`platform`，不支持 `rewatchCount`；Series 有 `season`（正整数或 `whole`，一条记录对应一季，无分季用 `whole`，未知则省略）、`episode`、`totalEpisodes`（正整数，两者都有时 `episode` 不超 `totalEpisodes`）、`platform`；Game 有 `developer`、`platform`、`playtimeHours`（非负有限数字）、`completion`（`main_story` / `full_completion` / `all_achievements` / `personal_goal`）。`completion` 独立于 `status`，游戏类型使用 `tags` 而不是 `genre`。
+- 未知或缺失的文化生活信息直接省略，页面显示 `—`，不要猜测补齐；`rating`、`review`、`cover` 等字段暂不在列表中展示。
+- Lab 每项必填非空的 `name` 和 `desc`；`link` 可选，填写时必须是 `http(s)` 地址。
+- 构建复用现有 `yaml` 依赖读取上述文件并拒绝未知字段、无效值、非法日期/状态组合和重复 `id`；语法或字段错误会中止构建，并指出文件与条目，重复 `id` 还会指出首次定义位置，例如 `media/movies.yaml: entry 1: duplicate id shared-id (first defined at media/books.yaml: entry 1)`。Media 文件缺失也会报错指出文件。
+
 ## Memos
 
 Memos 由同源 `GET /api/moments` 提供。生产只读 Workers KV 的最新公开快照，不会因访客访问而请求 Memos。本地 `npm run dev` 和 `npm run preview` 仍直读 Memos，复用生产同步的发布规则（见 [ADR-002](docs/decisions/kohsruhe-decision-records.md)）。
@@ -151,9 +202,9 @@ node scripts/memos-fetch.mjs
 - 切入 `02 LIVE` 时浏览器才向 [Mastodon](https://ohai.social/@leehyon) 请求最近 20 条动态，只保留公开原创，排除回复和转发。首屏在本地缓存 6 小时，跨刷新复用；到期后下次切入时更新，失败保留旧内容并可重试。列表隐藏滚动条，可用滚轮、触摸或键盘浏览；内容从屏幕上缘渐隐滑出。时间为 UTC，点击时间打开原文。普通模式只显示图片数量，不请求图片；`FULL` 展开正文和链接、按需加载图片预览，并可加载更早的动态。点击图片在新标签打开原图。有内容警告或敏感标记的动态默认折叠。
 - 栏目顺序：Home、Blog、Memos、Photos、Media、Bookmarks、Lab、About。Weekly、Essays、Notes 是 Blog 的子标签；Memos 是零散笔记。取消 Threads，Now 不作为站点栏目。
 - Photos 页（`/photos`）只展示主题封面、标题、张数与标签。进入主题后查看该相册；点击标签则跨主题展示匹配照片，并链接回各自的相册。照片墙为四列网格（≤1100px 三列、≤720px 单列），Crop / Whole 切换方形裁切与原比例；鼠标悬停或键盘聚焦时该张进入“取景”状态。点击或按 Enter 放大，方向键、‹ › 或触屏滑动在当前结果内切换，Esc 或点击背景关闭并把焦点还给原图。网格、取景与放大查看器改编自 pseudoyuOS 的 PhotoGrid.vue 与 App.vue（同一 MIT 许可）；当前站点暂无已发布相册，`/photos` 显示 `0 albums` / `No albums yet.`。
-- Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime）。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。桌面固定三列：Title／Author／Status、Title／Director／Watched、Title／Season／Watched、Title／Studio／Status；手机左侧显示标题和次要信息，右侧显示状态或日期。发行年份跟随标题，不作为个人完成日期。Book 状态为 Reading、Finished（必须填写读完日期）、Dropped；Game 状态为 Playing、Paused、Finished（日期可选）、Dropped。电影和剧集记录看完日期，剧集每季一行、不分季则按整部记录。未知信息显示 `—`，不从旧备注推断。数据按四种类型维护在 `src/media.ts`（每类为数组），个人日期使用 `YYYY-MM-DD`；当前暂无公开记录，`/media` 显示 `0 kept`，各分类计数为 0，当前分类不显示空表格而分别显示 `No books yet.` / `No movies yet.` / `No series yet.` / `No games yet.`。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
+- Media 页（`/media`）按 Book / Movie / Series / Game 分类（暂不含 Anime）。分类是同一路由上的标签而非独立页面：`?type=book|movie|series|game` 用 `replace` 切换，列表原地更换、页面不回到顶部，后退键直接离开本页；无效或缺失的 `type` 回落到 Book。桌面固定三列：Title／Author／Status、Title／Director／Watched、Title／Season／Watched、Title／Studio／Status；手机左侧显示标题和次要信息，右侧显示状态或日期。标题读取 `title`，行标识使用跨文件唯一的 `id`，发行年份跟随标题，不作为个人完成日期。列表只适配现有三列：状态从顶层 `status` 映射为分类标签（Book 的 `in_progress` 显示 Reading，Movie/Series 显示 Watching，Game 显示 Playing；`completed` 显示 Finished，Game 的 `on_hold` 显示 Paused），日期读取 `completedAt`；`rating`、`review`、`cover`、`url` 等字段暂不展示。未知信息显示 `—`，不从旧备注推断。数据按四种类型维护在 `content/media/books.yaml`、`movies.yaml`、`series.yaml`、`games.yaml`，字段规则见“管理 Media 与 Lab”；当前 Book 为空（`/media` 默认显示 `0 kept` 和 `No books yet.`，不显示空表格），Movie 为《欢迎来到龙餐厅》（`welcome-to-dragon-restaurant`），Series 为《悬案解码》第一季（`dept-q-s01`，`season: 1`），Game 为《无人深空》（`no-mans-sky`，`developer: Hello Games`，`platform: Xbox`，`status: in_progress` 显示 Playing）。各分类计数与空状态由实际 YAML 数据生成。布局改编自 pseudoyuOS 的 MediaConsumption.vue（同一 MIT 许可）。
 - Bookmarks 页（`/bookmarks`）按上游顺序静态展示最近 20 条外部书签，不再按日期分组；每条显示 UTC 收录日期、标题、来源域名和 AI 生成的 TL;DR（有则完整显示）。标题链接到原文，列表末尾的 `Browse older bookmarks` 链接到旧仓库完整归档；访客浏览时不会请求 GitHub 索引。
-- Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），有项目时再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。项目按分组维护在 `src/lab.ts`，每项包含 `name`、`desc` 和可选的 `link`，空分组不显示；当前暂无公开项目，`/lab` 显示 `0 projects` 和 `No projects yet.`，不显示空表格、表头或分组。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。
+- Lab 页（`/lab`）先给一行数字（Projects / Groups / With a link / Local，全部由列表本身统计），有项目时再按分组列出 Name / What it is / Where：有链接的条目是外链，没有的标为 `local`。项目按分组维护在 `content/lab/projects.yaml`，每项包含 `name`、`desc` 和可选的 `link`，空分组不显示；当前 Tools 分组列出「工具收集网站」（`https://tools.kohsruhe.com`），没有公开项目时 `/lab` 显示 `0 projects` 和 `No projects yet.`，不显示空表格、表头或分组。布局改编自 pseudoyuOS 的 ListProjects.vue（同一 MIT 许可）。
 - 同一文档内切换栏目和文章时，[SiteShell](src/site-shell.vue) 常驻：外围地图、状态栏、标题条、频道快捷键、页脚、全局搜索和滚动刻度尺不随页面重新挂载。全局搜索直达文章永久链接，TERM 保留屏内摘要并提供正文链接。
 - Memos 页（`/memos`）按时间倒序列出 `/api/moments` 返回的真实速记，每条显示本地时间与正文；标题栏右侧显示条数（`LOADING` / `UNAVAILABLE` / `N memos`），没有数据时显示对应提示（`Loading memos…` / `No memos yet.` / `Memos unavailable.`），不再显示静态样例，也不在构建产物里放正文。API 响应使用 `no-store`，不在 KV 之外增加 HTTP 缓存。
 - 每次进入 Memos 页都会重新读取公开快照；长链接自动折行，去除发布标签时保留正文的段落和缩进。若快照中有无法解析的条目，整份时间线显示 `Memos unavailable.`，不把无效数据当作空列表。切换到其他页面时从顶部开始，浏览器前进和后退恢复历史滚动位置。

@@ -1,32 +1,58 @@
-/** What the Media page lists, kind by kind. Add entries here as they are confirmed; Anime is not kept here. */
+/** What the Media page lists, kind by kind. Entries live in content/media/*.yaml; Anime is not kept here. */
 export type MediaKind = 'book' | 'movie' | 'series' | 'game';
 
-type MediaTitle = {
-  name: string;
-  releaseYear?: string;
+export type MediaStatus = 'wishlist' | 'in_progress' | 'completed' | 'on_hold' | 'dropped';
+export type BookFormat = 'physical' | 'ebook' | 'audiobook';
+export type GameCompletion = 'main_story' | 'full_completion' | 'all_achievements' | 'personal_goal';
+
+export type MediaBase = {
+  id: string;
+  title: string;
+  originalTitle?: string;
+  releaseYear?: number;
   lang?: string;
+  status?: MediaStatus;
+  startedAt?: string;
+  completedAt?: string;
+  rating?: 1 | 2 | 3 | 4 | 5;
+  review?: string;
+  tags?: string[];
+  cover?: string;
+  url?: string;
 };
 
-type BookProgress =
-  | { status: 'Reading' | 'Dropped'; finishedOn?: never }
-  | { status: 'Finished'; finishedOn: string };
+export type BookEntry = MediaBase & {
+  author?: string;
+  translator?: string;
+  format?: BookFormat;
+  progress?: number;
+  isbn?: string;
+};
 
-type GameProgress =
-  | { status: 'Playing' | 'Paused' | 'Dropped'; finishedOn?: never }
-  | { status: 'Finished'; finishedOn?: string };
+export type MovieEntry = MediaBase & {
+  director?: string;
+  platform?: string;
+};
 
-type MediaLists = {
-  book: (MediaTitle & { author: string; progress?: BookProgress })[];
-  movie: (MediaTitle & { director: string; watchedOn?: string })[];
-  series: (MediaTitle & { season: number | 'whole' | null; watchedOn?: string })[];
-  game: (MediaTitle & { studio: string; progress?: GameProgress })[];
+export type SeriesEntry = MediaBase & {
+  season?: number | 'whole';
+  episode?: number;
+  totalEpisodes?: number;
+  platform?: string;
+};
+
+export type GameEntry = MediaBase & {
+  developer?: string;
+  platform?: string;
+  playtimeHours?: number;
+  completion?: GameCompletion;
+};
+
+export type MediaLists = {
+  book: BookEntry[];
+  movie: MovieEntry[];
+  series: SeriesEntry[];
+  game: GameEntry[];
 };
 
 export const MEDIA_KINDS: MediaKind[] = ['book', 'movie', 'series', 'game'];
-
-export const media: MediaLists = {
-  book: [],
-  movie: [],
-  series: [],
-  game: [],
-};

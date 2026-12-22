@@ -7,6 +7,8 @@ import { createSSRApp, h } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { renderToString } from 'vue/server-renderer';
 import { blog } from '../scripts/blog';
+import { lab } from '../scripts/lab';
+import { media } from '../scripts/media';
 import { photos } from '../scripts/photos';
 
 function photoFixture(root: string) {
@@ -28,6 +30,11 @@ function browserPhotoFixture(root: string) {
   const images = join(folder, 'images');
   mkdirSync(images, { recursive: true });
   mkdirSync(join(root, 'blog'), { recursive: true });
+  mkdirSync(join(root, 'lab'), { recursive: true });
+  mkdirSync(join(root, 'media'), { recursive: true });
+  writeFileSync(join(root, 'lab', 'projects.yaml'), '{}\n');
+  for (const file of ['books', 'movies', 'series', 'games'])
+    writeFileSync(join(root, 'media', `${file}.yaml`), '[]\n');
   const svg = (width: number, height: number, fill: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${fill}"/></svg>`;
   writeFileSync(join(images, 'karlsruhe-afternoon.svg'), svg(1600, 1067, '#c33'));
@@ -64,7 +71,7 @@ async function startPhotoSite(root: string) {
     root: process.cwd(),
     configFile: false,
     logLevel: 'silent',
-    plugins: [vue(), blog(root, gallery.paths), gallery.plugin],
+    plugins: [vue(), blog(root, gallery.paths), gallery.plugin, lab(root), media(root)],
     server: { host: '127.0.0.1', port: 0, hmr: false },
   });
   await server.listen();
