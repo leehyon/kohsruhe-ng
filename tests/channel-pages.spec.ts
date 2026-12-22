@@ -273,6 +273,13 @@ test.describe('channel pages', () => {
   });
 
   test('Photos starts with covers and tags collect only matching prints across albums', async ({ page }) => {
+    const albumPage = await page.request.get('/photos/karlsruhe');
+    expect(albumPage.status()).toBe(200);
+    expect(await albumPage.text()).toContain('卡尔苏厄的午后');
+    const image = await page.request.get('/photos/karlsruhe-afternoon.svg');
+    expect(image.status()).toBe(200);
+    expect(image.headers()['content-type']).toContain('image/svg+xml');
+    expect(await image.text()).toContain('<svg');
     await page.goto('/photos');
     await expect(page.locator('.album-card img')).toHaveCount(2);
     await expect(page.locator('.album-card img').last()).toHaveAttribute('src', '/photos/schlossgarten-morning.svg');

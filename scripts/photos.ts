@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { parseDocument } from 'yaml';
@@ -6,10 +6,29 @@ import { photoTags, type Album, type PhotoEntry } from '../src/photos';
 import { channels } from '../src/site';
 
 export function photos(root: string) {
-  const albums = readAlbums(root);
+  const { albums, images } = readAlbums(root);
   const tags = photoTags(albums);
+  let build = false;
   const plugin: Plugin = {
     name: 'public-photos',
+    configResolved(config) {
+      build = config.command === 'build' && !config.build.ssr;
+    },
+    buildStart() {
+      if (!build) return;
+      for (const [fileName, source] of images)
+        this.emitFile({ type: 'asset', fileName, source });
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = req.url?.split('?')[0].slice(1);
+        const image = url && images.get(url);
+        if (!image) return next();
+        const type = url.split('.').pop()?.toLowerCase().replace(/^jpg$/, 'jpeg');
+        res.setHeader('Content-Type', type === 'svg' ? 'image/svg+xml' : `image/${type}`);
+        res.end(image);
+      });
+    },
     resolveId(id) {
       if (id === 'virtual:photos') return `\0${id}`;
     },
@@ -21,9 +40,11 @@ export function photos(root: string) {
   return { plugin, tags, paths: [...albums, ...tags].map(page => page.path) };
 }
 
-function readAlbums(root: string): Album[] {
+function readAlbums(root: string) {
   const folder = join(root, 'photos');
+  const imageFolder = join(folder, 'images');
   const albums: Album[] = [];
+  const images = new Map<string, Buffer>();
   for (const file of readdirSync(folder).filter(name => name.endsWith('.yaml')).sort()) {
     const slug = file.slice(0, -5);
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error(`${file}: invalid album slug`);
@@ -51,10 +72,18 @@ function readAlbums(root: string): Album[] {
         throw new Error(`${label}: expected a caption`);
       if (!Array.isArray(tags) || !tags.every(t => typeof t === 'string' && t.trim() && t === t.trim()))
         throw new Error(`${label}: expected a list of tags`);
+      if (src.startsWith('/photos/')) {
+        const name = src.slice('/photos/'.length);
+        const imagePath = join(imageFolder, name);
+        if (!lstatSync(imageFolder, { throwIfNoEntry: false })?.isDirectory()
+          || !lstatSync(imagePath, { throwIfNoEntry: false })?.isFile())
+          throw new Error(`${label}: missing image ${imagePath}`);
+        images.set(`photos/${name}`, readFileSync(imagePath));
+      }
       entries.push({ file: src, caption,
         tags: [...new Set<string>(tags)], album: title, albumPath: path });
     }
     albums.push({ path, title, description: description?.trim() || undefined, photos: entries });
   }
-  return albums;
+  return { albums, images };
 }
