@@ -439,7 +439,14 @@ test('renders the Karlsruhe street map in both themes', async ({ page }) => {
     const key = (await coordinates.boundingBox())!;
     expect(width - key.x - key.width).toBeCloseTo(12, 0);
     expect(900 - key.y - key.height).toBeCloseTo(12, 0);
-    await expect(page.locator('footer')).toContainText('© OpenStreetMap contributors');
+    const footer = page.locator('footer');
+    await expect(footer).toContainText('© OpenStreetMap contributors');
+    const osm = footer.getByRole('link', { name: '© OpenStreetMap contributors', exact: true });
+    await expect(osm).toBeVisible();
+    await expect(osm).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+    await expect(osm).toHaveAttribute('target', '_blank');
+    await expect(osm).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(footer).toContainText('ODbL');
     const marker = map.locator('.karlsruhe');
     await expect(marker).toBeInViewport({ ratio: 1 });
     const city = (await marker.boundingBox())!;
@@ -461,6 +468,11 @@ test('renders the Karlsruhe street map in both themes', async ({ page }) => {
     expect(extent.y).toBeLessThanOrEqual(0);
     expect(extent.x + extent.width).toBeGreaterThanOrEqual(width);
     expect(extent.y + extent.height).toBeGreaterThanOrEqual(900);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const rss = footer.getByRole('link', { name: 'KOHSRUHE / RSS' });
+    await rss.focus();
+    await page.keyboard.press('Tab');
+    await expect(osm).toBeFocused();
   }
   expect(resources).toEqual([]);
 });

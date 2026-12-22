@@ -18,7 +18,11 @@ npm run dev
 
 `npm ci` 按 `package-lock.json` 安装依赖。`npx playwright install --with-deps chromium` 从已安装的 Playwright 1.58.2 安装配套 Chromium 及 Linux 系统依赖，不使用系统 Chrome 或 latest 浏览器。中文字体采用 Noble 的 `fonts-noto-cjk=1:20230817+repack1-3`，上面的包版本与 `fc-match` 应实际匹配到 `Noto Sans CJK SC`；需要图形界面的开发预览再运行 `npm run dev`。
 
-使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。普通构建只读取当前工作树中的静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)，不请求书签上游，也不改写源码。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本。此分支没有创建或部署 Cloudflare 资源。
+使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。普通构建只读取当前工作树中的静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)，不请求书签上游，也不改写源码。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本；`not_found_handling` 设为 `404-page`，将无 JS 的 [`public/404.html`](public/404.html) 作为普通静态路由缺失时的 404 响应，不启用 SPA 回退，也不重定向首页。此分支没有创建或部署 Cloudflare 资源。
+
+构建期站点来源统一由 `SITE_URL` 提供：HTML 预渲染的 canonical、`og:title` / `og:url` / `og:image` / `og:description`，以及 `/rss.xml` 和 `/sitemap.xml` 都使用同一份来源与校验。未设置时默认 `http://127.0.0.1:4173`；显式值只能包含协议、主机和可选端口，带路径、查询、锚点、凭据或使用非 HTTP(S) 协议等非法值会使构建失败并指出 `SITE_URL`。发布来源不从浏览器地址或请求 `Host` 推断，也不使用第二个域名环境变量。canonical 与 `og:url` 使用页面公开路径，不带查询或锚点，About 锚点仍归到 `/`；`og:image` 复用同源绝对 `/avatar.webp`。这些元数据在预渲染 HTML 中直接输出，浏览器标题动效中的 `SIGNAL LOST` / `REACQUIRED` 不会进入分享标题。
+
+验证 Cloudflare 静态资源与 Worker 路由的实际状态码和 Content-Type 时，请在本地运行 Wrangler（例如 `npx wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/kohsruhe-wrangler`），不要用 `npm run preview` 的状态码代替 Cloudflare 路由验证；该本地验证不需要真实 KV、Memos 或 Cloudflare 凭据。预期已知静态页返回 `200`，未知页面与不存在的文章返回 `404` + HTML（`404.html`），未知 `/api/*` 返回 `404` + JSON，本地空 KV 的 `/api/moments` 返回 `503` + JSON。
 
 需要更新 Bookmarks 时，维护者显式运行 `npm run bookmarks:refresh`。该命令从 [kohsmemo-summary](https://github.com/leehyon/kohsmemo-summary/blob/main/latest.json) 拉取 `latest.json`，沿用上游顺序并最多选取前 20 条，校验通过后才原子替换 `src/bookmarks-data.ts`；请求失败、HTTP 非成功、响应不是有效 JSON、选中记录校验失败或写入失败时会明确报错并以非零状态退出，不会清空或覆盖上次有效快照。该命令需要网络连接。刷新后应审查 `src/bookmarks-data.ts` 的 diff，确认内容后单独提交书签快照变更，再运行普通构建。
 
@@ -63,7 +67,7 @@ status: draft
   ```
 
 - 旧站 `content/posts` 中 31 篇公开中文文章和周报已迁移，保留原日期和标签；当前正文地址统一为 `/blog/<slug>`，不再沿用旧站路径。旧站草稿和英文版不迁移。Hugo 相册改用 Markdown 图片，Mermaid 源码保留在正文中；旧站开篇音乐不迁移，非本站域名的插图改为链接。
-- `/rss.xml` 提供公开文章摘要订阅，`/sitemap.xml` 列出静态栏目、标签和文章。两者默认使用 `http://127.0.0.1:4173`；对外部署前用 `SITE_URL=https://preview.example.org npm run build` 指定实际站点地址（仅协议、主机和可选端口）。不要直接发布带本地地址的构建产物。
+- `/rss.xml` 提供公开文章摘要订阅，`/sitemap.xml` 列出静态栏目、标签和文章。两者与页面分享元数据共用构建期的 `SITE_URL`，默认 `http://127.0.0.1:4173`；对外部署前用 `SITE_URL=https://preview.example.org npm run build` 指定实际站点来源（仅协议、主机和可选端口）。不要直接发布带本地地址的构建产物。
 
 ## 管理 Photos
 

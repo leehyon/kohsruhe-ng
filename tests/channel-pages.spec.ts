@@ -217,8 +217,10 @@ test.describe('channel pages', () => {
     await page.clock.install();
     await page.goto('/blog/cusdis-to-remark42');
     const icon = page.locator('link[rel="icon"]');
+    const shareTitle = page.locator('meta[property="og:title"]');
     const title = await page.title();
     await expect(icon).toHaveAttribute('href', '/favicon.ico');
+    await expect(shareTitle).toHaveAttribute('content', title);
     const setHidden = (hidden: boolean) => page.evaluate(value => {
       Object.defineProperty(document, 'hidden', { configurable: true, value });
       document.dispatchEvent(new Event('visibilitychange'));
@@ -226,9 +228,11 @@ test.describe('channel pages', () => {
 
     await setHidden(true);
     await expect(page).toHaveTitle('SIGNAL LOST');
+    await expect(shareTitle).toHaveAttribute('content', title);
     await expect(icon).toHaveAttribute('href', '/signal-lost.svg');
     await setHidden(false);
     await expect(page).toHaveTitle('REACQUIRED');
+    await expect(shareTitle).toHaveAttribute('content', title);
     await expect(icon).toHaveAttribute('href', '/favicon.ico');
     await page.clock.fastForward(2100);
     await expect(page).toHaveTitle(title);
@@ -236,8 +240,10 @@ test.describe('channel pages', () => {
     await setHidden(true);
     await setHidden(false);
     await expect(page).toHaveTitle('REACQUIRED');
+    await expect(shareTitle).toHaveAttribute('content', title);
     await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
     await expect(page).toHaveTitle('Blog · Kohsruhe');
+    await expect(shareTitle).toHaveAttribute('content', 'Blog · Kohsruhe');
     await page.clock.fastForward(2100);
     await expect(page).toHaveTitle('Blog · Kohsruhe');
   });

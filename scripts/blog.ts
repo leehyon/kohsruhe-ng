@@ -9,6 +9,7 @@ import type { Plugin } from 'vite';
 import { parseDocument } from 'yaml';
 import { tagPath, type Post, type Story } from '../src/post';
 import { channels } from '../src/site';
+import { resolveSiteOrigin } from './site-origin';
 
 function text(value: unknown): value is string {
   return typeof value === 'string' && !!value.trim() && value === value.trim();
@@ -172,9 +173,7 @@ export function readBlog(root: string) {
 }
 
 function feeds(posts: Post[], extraPaths: string[]) {
-  const origin = new URL(process.env.SITE_URL ?? 'http://127.0.0.1:4173');
-  if (!['https:', 'http:'].includes(origin.protocol) || origin.href !== `${origin.origin}/`)
-    throw new Error('SITE_URL must be an HTTP(S) origin without credentials, path, query or hash');
+  const origin = new URL(`${resolveSiteOrigin()}/`);
   const escape = new MarkdownIt().utils.escapeHtml;
   const url = (path: string) => escape(new URL(path, origin).href);
   const paths = Object.values(channels).map(channel => channel.path).filter(path => !path.includes('#'));

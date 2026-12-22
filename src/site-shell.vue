@@ -6,9 +6,10 @@ import { useRoute } from 'vue-router';
 import ChannelLinks from './channel-links.vue';
 import FollowFrame from './follow-frame.vue';
 import MapSurround from './map-surround.vue';
+import { buildPageHead } from './page-meta';
 import SearchPalette from './search-palette.vue';
 import ScrollRuler from './scroll-ruler.vue';
-import { ABOUT_HASH, channels, night, type ChannelId } from './site';
+import { ABOUT_HASH, channels, night } from './site';
 
 const clock = ref('');
 const palette = ref<InstanceType<typeof SearchPalette>>();
@@ -27,16 +28,6 @@ const sections = computed(() => {
   if (route.meta.channel === 'home') return '.hero, #records .band, #whoami';
   return channel.value === 'photos' ? '.prints figure, .album-card' : '.band';
 });
-const descriptions: Record<ChannelId, string> = {
-  home: "Kohsruhe, my journal from five cities I've called home.",
-  about: 'About Kohsruhe and the places I have visited.',
-  blog: '按年份和标签浏览 Kohsruhe 的公开文章。',
-  memos: 'Kohsruhe 的公开速记，记录日常片段和零散想法。',
-  photos: '按主题浏览生活和旅行相册，或按标签查看不同相册中的照片。',
-  media: '读过的书、看过的电影和剧集，以及玩过的游戏。',
-  bookmarks: '最近收藏的文章、来源与阅读摘要。',
-  lab: '个人实验室，收录开发项目、工具与原型。',
-};
 const signalLost = ref(false);
 const reacquired = ref(false);
 let restoreTimer: number | undefined;
@@ -60,15 +51,20 @@ function updateSignal() {
 watch(() => route.fullPath, restoreTitle);
 useHead(() => {
   const { post, tag, album, photoTag } = route.meta;
-  const gallery = album?.title ?? (photoTag ? `#${photoTag}` : undefined);
-  const pageTitle = post?.title ?? (gallery ? `${gallery} · Photos` : tag ? `#${tag} · Blog` : section.value);
+  const head = buildPageHead({
+    channel: channel.value,
+    path: route.path,
+    post,
+    tag,
+    album,
+    photoTag,
+  }, __SITE_ORIGIN__);
   return {
     title: signalLost.value ? 'SIGNAL LOST'
-      : reacquired.value ? 'REACQUIRED' : `${pageTitle} · Kohsruhe`,
-    meta: [{ name: 'description', content: post?.excerpt ?? album?.description
-      ?? (gallery ? `Kohsruhe 摄影集 · ${gallery}` : tag ? `Kohsruhe 中标记为「${tag}」的文章。` : descriptions[channel.value]) }],
+      : reacquired.value ? 'REACQUIRED' : head.title,
+    meta: head.meta,
     link: [
-      { rel: 'alternate', type: 'application/rss+xml', title: 'Kohsruhe', href: '/rss.xml' },
+      ...head.link,
       { key: 'favicon', rel: 'icon', href: signalLost.value ? '/signal-lost.svg' : '/favicon.ico',
         sizes: signalLost.value ? 'any' : '16x16 32x32 48x48' },
     ],
@@ -130,7 +126,7 @@ onUnmounted(() => {
       <RouterView v-if="route.matched.length" :key="channel === 'photos' ? route.path : undefined" />
       <main v-else><section class="band"><h2>Page not found</h2></section></main>
       <footer>
-        <a class="link" href="/rss.xml">KOHSRUHE / RSS</a><span>Clock shows your local time</span><span>Map data © OpenStreetMap contributors</span>
+        <a class="link" href="/rss.xml">KOHSRUHE / RSS</a><span>Clock shows your local time</span><span>Map data <a class="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · ODbL</span>
       </footer>
     </div>
   </div>

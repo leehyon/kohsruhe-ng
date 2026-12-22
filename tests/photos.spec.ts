@@ -10,6 +10,7 @@ import { blog } from '../scripts/blog';
 import { lab } from '../scripts/lab';
 import { media } from '../scripts/media';
 import { photos } from '../scripts/photos';
+import { resolveSiteOrigin } from '../scripts/site-origin';
 
 function photoFixture(root: string) {
   const folder = join(root, 'photos');
@@ -70,6 +71,7 @@ async function startPhotoSite(root: string) {
   const server = await createServer({
     root: process.cwd(),
     configFile: false,
+    define: { __SITE_ORIGIN__: JSON.stringify(resolveSiteOrigin()) },
     logLevel: 'silent',
     plugins: [vue(), blog(root, gallery.paths), gallery.plugin, lab(root), media(root)],
     server: { host: '127.0.0.1', port: 0, hmr: false },
