@@ -78,6 +78,7 @@ photos:
 - `description` 为可选的主题介绍，显示在相册标题下方，支持多行纯文本。换封面只需将目标照片移到 `photos` 第一项。
 - 每张照片只填 `file`、`caption` 和 `tags`。`file` 自动识别本地路径（`/photos/文件名`，对应 [`content/photos/images/`](content/photos/images)）和 R2 地址（`https://images.kohsruhe.com/`）。浏览器加载图片后自动读取尺寸。
 - 本地图片统一放在 `content/photos/images/`，不按相册分目录；多张照片或不同相册可以引用同一个文件。只有被 `public` 相册引用的本地图片才会发布，并保留 `/photos/文件名` 地址；未被引用的文件不会进入构建产物，缺图会中止构建。R2 图片继续使用原 HTTPS 地址，不下载或代理。
+- 若 `content/photos` 目录不存在或其中没有 YAML，站点视为暂无相册：仍生成 `/photos` 栏目页并显示 `0 albums` / `No albums yet.`，不生成相册页、标签页、图片附件或对应的 Sitemap 条目，但 `/photos` 仍保留在 Sitemap 中；其他目录错误、无效 YAML 或公开相册缺图仍会中止构建。
 - 每张照片独立填写 `tags`，无标签写 `[]`。无需维护分类清单；例如加入 `人像` 后，构建会自动生成跨主题的人像页，重复标签只计一次。
 - `status` 为相册级别。只有 `public` 进入站点、标签统计和 Sitemap，`draft`、`private` 不输出相册内容。`draft` 和 `private` 只控制站点输出，**不能保护公开 Git 仓库中的源码和历史，也不能保护公开的 R2 地址或外部对象 URL**。不要把私密材料提交到公开仓库，也不要把相册图片放进会被整目录复制的 `public/`。
 

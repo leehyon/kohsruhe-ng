@@ -45,7 +45,7 @@ function readAlbums(root: string) {
   const imageFolder = join(folder, 'images');
   const albums: Album[] = [];
   const images = new Map<string, Buffer>();
-  for (const file of readdirSync(folder).filter(name => name.endsWith('.yaml')).sort()) {
+  for (const file of albumFiles(folder).filter(name => name.endsWith('.yaml')).sort()) {
     const slug = file.slice(0, -5);
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error(`${file}: invalid album slug`);
     const doc = parseDocument(readFileSync(join(folder, file), 'utf8'));
@@ -86,4 +86,13 @@ function readAlbums(root: string) {
     albums.push({ path, title, description: description?.trim() || undefined, photos: entries });
   }
   return { albums, images };
+}
+
+function albumFiles(folder: string) {
+  try {
+    return readdirSync(folder);
+  } catch (error) {
+    if ((error as { code?: string }).code === 'ENOENT') return [];
+    throw error;
+  }
 }

@@ -1,7 +1,11 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import vue from '@vitejs/plugin-vue';
 import { build, createServer } from 'vite';
+import { createSSRApp, h } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import { renderToString } from 'vue/server-renderer';
 import { blog } from '../scripts/blog';
 import { photos } from '../scripts/photos';
 
@@ -201,4 +205,103 @@ test('a public album missing a local image fails with the album file and photo e
     '',
   ].join('\n'));
   expect(() => photos(root)).toThrow(/trip\.yaml: photo 2: missing image .*missing\.svg/);
+});
+
+test('only a missing or empty photo directory is treated as no albums', ({}, info) => {
+  const root = info.outputPath('missing-content');
+  mkdirSync(root, { recursive: true });
+  const missing = photos(root);
+  expect(missing.tags).toEqual([]);
+  expect(missing.paths).toEqual([]);
+
+  const folder = join(root, 'photos');
+  mkdirSync(folder);
+  const empty = photos(root);
+  expect(empty.tags).toEqual([]);
+  expect(empty.paths).toEqual([]);
+
+  const notDir = info.outputPath('not-directory-content');
+  mkdirSync(notDir, { recursive: true });
+  writeFileSync(join(notDir, 'photos'), 'not a directory');
+  expect(() => photos(notDir)).toThrow(/ENOTDIR/);
+
+  const invalid = info.outputPath('invalid-yaml-content');
+  mkdirSync(join(invalid, 'photos'), { recursive: true });
+  writeFileSync(join(invalid, 'photos', 'broken.yaml'), 'title: [unterminated');
+  expect(() => photos(invalid)).toThrow(/broken\.yaml/);
+
+  if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+    const locked = info.outputPath('locked-content');
+    const lockedFolder = join(locked, 'photos');
+    mkdirSync(lockedFolder, { recursive: true });
+    chmodSync(lockedFolder, 0o000);
+    try {
+      expect(() => photos(locked)).toThrow(/EACCES|EPERM/);
+    } finally {
+      chmodSync(lockedFolder, 0o755);
+    }
+  }
+});
+
+test('missing photo folder builds empty static output without album routes or assets', async ({}, info) => {
+  const root = info.outputPath('empty-content');
+  mkdirSync(join(root, 'blog'), { recursive: true });
+  writeFileSync(join(root, 'index.html'), '<script type="module" src="/main.js"></script>');
+  writeFileSync(join(root, 'main.js'), "import { albums, tags } from 'virtual:photos'; console.log(albums, tags);");
+  const gallery = photos(root);
+  expect(gallery.tags).toEqual([]);
+  expect(gallery.paths).toEqual([]);
+  const site = blog(root, gallery.paths);
+  const result = await build({
+    root, plugins: [site, gallery.plugin], configFile: false, logLevel: 'error', build: { write: false },
+  });
+  if (Array.isArray(result) || !('output' in result)) throw new Error('Expected a single Vite build');
+  const files = new Map(result.output.map(file => [file.fileName, file]));
+  const sitemap = files.get('sitemap.xml');
+  if (!sitemap || sitemap.type !== 'asset') throw new Error('Missing sitemap.xml');
+  const sitemapText = typeof sitemap.source === 'string' ? sitemap.source : Buffer.from(sitemap.source).toString();
+  expect(sitemapText).toContain('/photos</loc>');
+  expect(sitemapText).not.toMatch(/\/photos\/[^<]+<\/loc>/);
+  expect([...files.keys()].some(name => name.startsWith('photos/'))).toBe(false);
+  const entry = result.output.find(file => file.type === 'chunk' && file.isEntry);
+  if (!entry || entry.type !== 'chunk') throw new Error('Missing entry chunk');
+  expect(entry.code).not.toContain('/photos/');
+
+  mkdirSync(join(root, 'photos'), { recursive: true });
+  const emptyDir = photos(root);
+  expect(emptyDir.tags).toEqual([]);
+  expect(emptyDir.paths).toEqual([]);
+});
+
+test('empty photo catalog still renders the /photos page with 0 albums and no album cards', async ({}, info) => {
+  const root = info.outputPath('empty-site');
+  mkdirSync(root, { recursive: true });
+  const gallery = photos(root);
+  expect(gallery.paths).toEqual([]);
+  const server = await createServer({
+    root: process.cwd(),
+    configFile: false,
+    logLevel: 'silent',
+    appType: 'custom',
+    plugins: [vue(), gallery.plugin],
+    server: { middlewareMode: true, hmr: false },
+  });
+  try {
+    const { default: PhotosPage } = await server.ssrLoadModule('/src/photos-page.vue');
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/photos', component: PhotosPage, meta: { channel: 'photos' } }],
+    });
+    await router.push('/photos');
+    await router.isReady();
+    const app = createSSRApp({ render: () => h(PhotosPage) });
+    app.use(router);
+    const html = await renderToString(app);
+    expect(html).toContain('0 albums');
+    expect(html).toContain('No albums yet.');
+    expect(html).not.toContain('album-card');
+    expect(html).not.toContain('<img');
+  } finally {
+    await server.close();
+  }
 });
