@@ -47,7 +47,7 @@ const numbers = computed(() => [
             :rel="entry.link ? 'noopener' : undefined"
             :data-lock="entry.link ? hostOf(entry.link) : undefined"
           >
-            <span class="title" lang="zh-CN">{{ entry.name }}</span>
+            <span class="title">{{ entry.name }}</span>
             <span class="sec">{{ entry.desc }}</span>
             <span class="mono muted">{{ entry.link ? hostOf(entry.link) : 'local' }}</span>
           </component>

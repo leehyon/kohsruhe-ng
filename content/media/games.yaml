@@ -1,7 +1,27 @@
-- id: no-mans-sky
-  title: 无人深空
-  originalTitle: "No Man's Sky"
-  lang: zh-CN
-  developer: Hello Games
-  platform: Xbox
+- id: zelda-breath-of-the-wild
+  title: 塞尔达传说：旷野之息
+  originalTitle: Breath of the Wild
+  releaseYear: 2017
+  developer: Nintendo
+  platform: NS2
+  genres: [action, adventure, open-world]
   status: in_progress
+  rating: 5
+  review: 终于明白为什么说塞尔达是天了
+- id: zelda-tears-of-the-kingdom
+  title: 塞尔达传说：王国之泪
+  originalTitle: Tears of the Kingdom
+  releaseYear: 2023
+  developer: Nintendo
+  platform: NS2
+  genres: [action, adventure, open-world]
+  review: 刚入手，还没开始玩，网上说旷野之息过来的会有点不习惯
+- id: outer-wilds
+  title: 星际拓荒
+  originalTitle: Outer Wilds
+  releaseYear: 2019
+  developer: Mobius Digital
+  platform: XSX
+  genres: [adventure]
+  status: in_progress
+  review: 刚入坑，有点晕 3D

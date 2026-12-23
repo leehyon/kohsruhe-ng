@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
+import { GAME_PLATFORMS } from '../src/media';
 import type { BookFormat, GameCompletion, MediaKind, MediaLists, MediaStatus } from '../src/media';
 import { readYaml } from './yaml';
 
@@ -11,8 +12,8 @@ const files: Record<MediaKind, string> = {
 };
 
 const common = [
-  'id', 'title', 'originalTitle', 'releaseYear', 'lang', 'status',
-  'startedAt', 'completedAt', 'rating', 'review', 'tags', 'cover', 'url',
+  'id', 'title', 'originalTitle', 'releaseYear', 'status',
+  'startedAt', 'completedAt', 'rating', 'review', 'genres', 'cover', 'url',
 ];
 
 const allowed: Record<MediaKind, string[]> = {
@@ -36,8 +37,14 @@ function record(value: unknown): value is Record<string, unknown> {
 
 function date(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && !value.startsWith('0000-')
     && Number.isFinite(Date.parse(value))
     && new Date(value).toISOString().slice(0, 10) === value;
+}
+
+function completionDate(value: unknown): value is string {
+  return date(value)
+    || (typeof value === 'string' && /^\d{4}-\d{2}$/.test(value) && date(`${value}-01`));
 }
 
 function integerIn(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): boolean {
@@ -55,7 +62,7 @@ function httpUrl(value: unknown): boolean {
 }
 
 function coverUrl(value: unknown): boolean {
-  if (!text(value)) return false;
+  if (!text(value) || !/^https:\/\/images\.kohsruhe\.com\//i.test(value)) return false;
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && url.origin === 'https://images.kohsruhe.com'
@@ -67,8 +74,8 @@ function coverUrl(value: unknown): boolean {
 
 function validateEntry(value: Record<string, unknown>, kind: MediaKind, label: string, ids: Map<string, string>) {
   const {
-    id, title, originalTitle, releaseYear, lang, status, startedAt, completedAt,
-    rating, review, tags, cover, url,
+    id, title, originalTitle, releaseYear, status, startedAt, completedAt,
+    rating, review, genres, cover, url,
   } = value;
 
   if (!text(id)) throw new Error(`${label}: id is required`);
@@ -83,25 +90,24 @@ function validateEntry(value: Record<string, unknown>, kind: MediaKind, label: s
     throw new Error(`${label}: originalTitle must be nonempty text`);
   if (releaseYear !== undefined && !integerIn(releaseYear, 1000, 9999))
     throw new Error(`${label}: releaseYear must be a four-digit integer`);
-  if (lang !== undefined && !text(lang))
-    throw new Error(`${label}: lang must be nonempty text`);
   if (status !== undefined && (typeof status !== 'string' || !statuses.includes(status as MediaStatus)))
     throw new Error(`${label}: status must be wishlist, in_progress, completed, on_hold or dropped`);
   if (startedAt !== undefined && !date(startedAt))
     throw new Error(`${label}: startedAt must be a YYYY-MM-DD date`);
-  if (completedAt !== undefined && !date(completedAt))
-    throw new Error(`${label}: completedAt must be a YYYY-MM-DD date`);
+  if (completedAt !== undefined && !completionDate(completedAt))
+    throw new Error(`${label}: completedAt must be a YYYY-MM or YYYY-MM-DD date`);
   if (completedAt !== undefined && status !== 'completed')
     throw new Error(`${label}: completedAt is only allowed when status is completed`);
-  if (startedAt !== undefined && completedAt !== undefined && completedAt < startedAt)
+  if (startedAt !== undefined && completedAt !== undefined
+    && (completedAt.length === 7 ? completedAt < startedAt.slice(0, 7) : completedAt < startedAt))
     throw new Error(`${label}: completedAt must not be earlier than startedAt`);
   if (rating !== undefined && !integerIn(rating, 1, 5))
     throw new Error(`${label}: rating must be an integer from 1 to 5`);
   if (review !== undefined && (typeof review !== 'string' || !review.trim()))
     throw new Error(`${label}: review must be nonempty text`);
-  if (tags !== undefined) {
-    if (!Array.isArray(tags) || !tags.every(text) || new Set(tags).size !== tags.length)
-      throw new Error(`${label}: tags must be unique nonempty strings`);
+  if (genres !== undefined) {
+    if (!Array.isArray(genres) || !genres.every(text) || new Set(genres).size !== genres.length)
+      throw new Error(`${label}: genres must be unique nonempty strings`);
   }
   if (cover !== undefined && !coverUrl(cover))
     throw new Error(`${label}: cover must be an https://images.kohsruhe.com/ URL`);
@@ -141,8 +147,9 @@ function validateEntry(value: Record<string, unknown>, kind: MediaKind, label: s
   } else {
     if (value.developer !== undefined && !text(value.developer))
       throw new Error(`${label}: developer must be nonempty text`);
-    if (value.platform !== undefined && !text(value.platform))
-      throw new Error(`${label}: platform must be nonempty text`);
+    if (value.platform !== undefined
+      && !GAME_PLATFORMS.some(platform => platform === value.platform))
+      throw new Error(`${label}: platform must be ${GAME_PLATFORMS.slice(0, -1).join(', ')} or ${GAME_PLATFORMS.at(-1)}`);
     if (value.playtimeHours !== undefined
       && (typeof value.playtimeHours !== 'number' || !Number.isFinite(value.playtimeHours) || value.playtimeHours < 0))
       throw new Error(`${label}: playtimeHours must be a non-negative finite number`);

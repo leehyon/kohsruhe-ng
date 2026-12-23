@@ -30,10 +30,10 @@ const labGroups = Object.entries(lab).filter(([, entries]) => entries.length);
 const labEntries = labGroups.flatMap(([group, entries]) => entries.map(entry => ({ group, ...entry })));
 const labCountText = `${labEntries.length} ${labEntries.length === 1 ? 'project' : 'projects'}`;
 const mediaConfig = {
-  book: { label: 'Book', detail: 'Author', record: 'Record', empty: 'No books yet.' },
-  movie: { label: 'Movie', detail: 'Director', record: 'Record', empty: 'No movies yet.' },
-  series: { label: 'Series', detail: 'Season', record: 'Record', empty: 'No series yet.' },
-  game: { label: 'Game', detail: 'Studio', record: 'Record', empty: 'No games yet.' },
+  book: { label: 'Book', detail: 'Author', record: 'Status', empty: 'No books yet.' },
+  movie: { label: 'Movie', detail: 'Director', record: 'Status', empty: 'No movies yet.' },
+  series: { label: 'Series', detail: 'Season', record: 'Status', empty: 'No series yet.' },
+  game: { label: 'Game', detail: 'Studio', record: 'Status', empty: 'No games yet.' },
 } satisfies Record<MediaKind, { label: string; detail: string; record: string; empty: string }>;
 const mediaStatusLabels = {
   book: { wishlist: 'Wishlist', in_progress: 'Reading', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
@@ -53,6 +53,7 @@ const mediaRows = {
   })),
   movie: media.movie.map(row => ({
     title: row.title,
+    originalTitle: row.originalTitle,
     releaseYear: row.releaseYear,
     detail: row.director,
     status: row.status ? mediaStatusLabels.movie[row.status] : undefined,
@@ -62,9 +63,10 @@ const mediaRows = {
   })),
   series: media.series.map(row => ({
     title: row.title,
+    originalTitle: row.originalTitle,
     releaseYear: row.releaseYear,
     detail: row.season === 'whole' ? 'Whole series'
-      : row.season !== undefined ? `Season ${row.season}` : undefined,
+      : row.season !== undefined ? String(row.season) : undefined,
     status: row.status ? mediaStatusLabels.series[row.status] : undefined,
     date: row.completedAt,
     rating: row.rating,
@@ -72,6 +74,7 @@ const mediaRows = {
   })),
   game: media.game.map(row => ({
     title: row.title,
+    originalTitle: row.originalTitle,
     releaseYear: row.releaseYear,
     detail: row.developer,
     status: row.status ? mediaStatusLabels.game[row.status] : undefined,
@@ -109,7 +112,7 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
   await expect(kinds.getByText('Anime')).toHaveCount(0);
   await expect(kinds.getByRole('link', { name: new RegExp(mediaConfig[kind].label) }))
     .toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.media-page img')).toHaveCount(0);
+  await expect(page.locator('.media-page .cover img')).toHaveCount(0);
   await expect(page.locator('.cards')).toHaveCount(0);
   const views = page.getByRole('navigation', { name: 'Views' });
   if (mediaHasCovers) {
@@ -128,25 +131,39 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
   await expect(page.getByText(mediaConfig[kind].empty)).toHaveCount(0);
   const table = page.getByRole('table', { name: mediaConfig[kind].label });
   await expect(table).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveText([
-    'Title', mediaConfig[kind].detail, mediaConfig[kind].record,
-  ]);
+  const compact = await page.evaluate(() => matchMedia('(max-width: 45em)').matches);
+  const headers = kind === 'game' ? ['Title', 'On', 'Status', 'Rating'] : [
+    'Title',
+    ...(kind === 'series' ? [] : [mediaConfig[kind].detail]),
+    mediaConfig[kind].record,
+    'Rating',
+  ];
+  if (!compact) headers.push('Review');
+  await expect(table.getByRole('columnheader')).toHaveText(headers);
   const tableRows = table.getByRole('row');
   await expect(tableRows).toHaveCount(expected.length + 1);
   for (const [index, row] of expected.entries()) {
     const cells = tableRows.nth(index + 1).getByRole('cell');
     await expect(cells.nth(0).locator('.heading'))
       .toHaveText(`${row.title}${row.releaseYear ? ` (${row.releaseYear})` : ''}`);
-    const review = cells.nth(0).locator('.review');
-    if (row.review) {
+    const review = tableRows.nth(index + 1).locator('.review');
+    if (compact) {
+      await expect(review).not.toBeVisible();
+    } else if (row.review) {
+      await expect(cells.last().locator('.review')).toBeVisible();
       expect(await review.evaluate((element) => element.textContent)).toBe(row.review);
       await expect(review).toHaveCSS('white-space', 'pre-wrap');
       expect(await review.evaluate((element) => element.childElementCount)).toBe(0);
     } else {
       await expect(review).toHaveCount(0);
     }
-    await expect(cells.nth(1)).toHaveText(row.detail ?? '—');
-    const record = cells.nth(2);
+    await expect(cells).toHaveCount(headers.length);
+    if (kind === 'game') {
+      if (row.detail) await expect(cells.nth(0)).not.toContainText(row.detail);
+    } else if (kind !== 'series') {
+      await expect(cells.nth(1)).toHaveText(row.detail ?? '—');
+    }
+    const record = cells.nth(headers.indexOf('Status'));
     if (row.status) await expect(record.locator('.record-status')).toHaveText(row.status);
     else await expect(record.locator('.record-status')).toHaveCount(0);
     if (row.date) {
@@ -155,14 +172,15 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
     } else {
       await expect(record.locator('time')).toHaveCount(0);
     }
+    const rating = cells.nth(headers.indexOf('Rating'));
+    await expect(record.locator('.rating')).toHaveCount(0);
     if (row.rating) {
-      const rating = record.locator('.rating');
       await expect(rating.locator('.sr-only')).toHaveText(`Rating: ${row.rating} out of 5`);
       await expect(rating.locator('[aria-hidden="true"]')).toHaveText(`${row.rating}/5`);
     } else {
-      await expect(record.locator('.rating')).toHaveCount(0);
+      await expect(rating).toHaveText('—');
     }
-    if (!row.status && !row.date && !row.rating) await expect(record).toHaveText('—');
+    if (!row.status && !row.date) await expect(record).toHaveText('—');
   }
 }
 
@@ -617,23 +635,34 @@ test.describe('channel pages', () => {
           documentWidth: document.documentElement.scrollWidth,
         };
       });
-      const checkLayout = (cells: { x: number; y: number; width: number }[]) => {
+      const checkLayout = (cells: { x: number; y: number; width: number }[], kind: MediaKind) => {
         if (!cells.length) return;
-        expect(cells).toHaveLength(3);
-        const [title, detail, record] = cells;
-        expect(record.x).toBeGreaterThan(title.x);
+        expect(cells).toHaveLength(kind === 'series' ? 4 : 5);
+        const title = cells[0]!;
+        const record = cells.at(-3)!;
+        const rating = cells.at(-2)!;
+        const review = cells.at(-1)!;
+        expect(rating.x).toBeGreaterThan(record.x);
         if (width <= 720) {
-          expect(detail.x).toBe(title.x);
-          expect(detail.y).toBeGreaterThan(title.y);
+          expect(record.y).toBeGreaterThan(title.y);
+          expect(review.width).toBe(0);
         } else {
-          expect(detail.x).toBeGreaterThan(title.x);
-          expect(record.x).toBeGreaterThan(detail.x);
+          expect(review.x).toBeGreaterThan(rating.x);
+        }
+        for (const cell of cells.slice(1, -3)) {
+          if (width <= 720) {
+            expect(cell.x).toBe(title.x);
+            expect(cell.y).toBe(record.y);
+          } else {
+            expect(cell.x).toBeGreaterThan(title.x);
+            expect(record.x).toBeGreaterThan(cell.x);
+          }
         }
       };
       const before = await geometry();
       expect(before.scrollY).toBe(scrolled.y);
       expect(before.documentWidth).toBe(width);
-      checkLayout(before.cells);
+      checkLayout(before.cells, 'book');
       let previousScroll = before.scrollY;
       for (const kind of ['movie', 'book', 'series', 'book', 'game', 'movie', 'series', 'book'] as const) {
         const link = nav.getByRole('link', { name: new RegExp(mediaConfig[kind].label, 'i') });
@@ -650,7 +679,7 @@ test.describe('channel pages', () => {
         expect(state.scrollY, kind).toBe(Math.min(previousScroll, state.maxScroll));
         previousScroll = state.scrollY;
         expect(state.documentWidth, kind).toBe(before.documentWidth);
-        checkLayout(state.cells);
+        checkLayout(state.cells, kind);
       }
     });
   }

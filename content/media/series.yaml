@@ -1,3 +1,15 @@
+- id: signal-s01
+  title: 信号
+  originalTitle: 시그널
+  releaseYear: 2016
+  season: 1
+  status: completed
+  completedAt: 2026-11
+  rating: 3
+  review: 男女主不是很喜欢，人物设定有时候看的我生气，不过整体的故事推进还算不错。
 - id: dept-q-s01
   title: 悬案解码
+  originalTitle: Dept. Q
+  releaseYear: 2025
   season: 1
+  status: in_progress

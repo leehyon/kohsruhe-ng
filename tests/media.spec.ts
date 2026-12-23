@@ -8,7 +8,7 @@ import type { MediaKind, MediaLists } from '../src/media';
 
 const longReview = [
   '这是一段很长的中文短评，用来检查在窄屏幕上能否自然换行而不会把右侧的记录列挤出页面。',
-  'A long English review keeps wrapping inside the title column without pushing the record column out of view.',
+  'A long English review keeps wrapping without pushing the status or rating out of view.',
   'continuous-string-without-any-spaces-'.repeat(6),
 ].join('\n');
 const okCover = 'https://images.kohsruhe.com/media/book.webp';
@@ -24,10 +24,10 @@ const fixture: MediaLists = {
     },
     {
       id: 'book-three', title: 'Fixture Book Three', author: 'Author C',
-      originalTitle: 'Fixture Book Original', lang: 'en', status: 'completed',
+      originalTitle: 'Fixture Book Original', releaseYear: 2020, status: 'completed',
       startedAt: '2026-01-01', completedAt: '2026-01-02', rating: 5,
       review: 'First line.\nSecond line with <b>plain</b> & <i>text</i>.',
-      tags: ['fiction', 'favorite'],
+      genres: ['fiction', 'favorite'],
       cover: okCover,
       url: 'https://example.org/books/three', translator: 'Translator C',
       format: 'ebook', progress: 100, isbn: '9780000000000',
@@ -39,15 +39,16 @@ const fixture: MediaLists = {
   ],
   movie: [
     {
-      id: 'movie-one', title: 'Fixture Movie One', director: 'Director A', releaseYear: 2021,
+      id: 'movie-one', title: 'Fixture Movie One', originalTitle: 'Movie Original', director: 'Director A', releaseYear: 2021,
       status: 'completed', completedAt: '2026-02-03', rating: 4, review: longReview, platform: 'Cinema',
     },
     { id: 'movie-two', title: 'Fixture Movie Two', director: 'Director B', status: 'wishlist' },
   ],
   series: [
     {
-      id: 'series-one', title: 'Fixture Series One', season: 'whole', releaseYear: 2015,
-      status: 'completed', completedAt: '2026-03-04', episode: 10, totalEpisodes: 10, platform: 'Streaming',
+      id: 'series-one', title: 'Fixture Series One', originalTitle: '시그널',
+      season: 'whole', releaseYear: 2015, status: 'completed', completedAt: '2026-03',
+      episode: 10, totalEpisodes: 10, platform: 'Streaming', review: longReview,
     },
     {
       id: 'series-two', title: 'Fixture Series Two', season: 2, releaseYear: 2016,
@@ -57,30 +58,36 @@ const fixture: MediaLists = {
   ],
   game: [
     {
-      id: 'game-one', title: 'Fixture Game One', developer: 'Studio A', releaseYear: 2020,
-      status: 'in_progress', platform: 'PC', playtimeHours: 12.5, completion: 'main_story',
+      id: 'game-one', title: 'Fixture Game One', originalTitle: 'Game Original', developer: 'Studio A', releaseYear: 2020,
+      status: 'in_progress', platform: 'XSX', review: longReview, playtimeHours: 12.5, completion: 'main_story',
     },
     {
       id: 'game-two', title: 'Fixture Game Two', developer: 'Studio B',
-      status: 'completed', completedAt: '2026-04-05', completion: 'all_achievements',
+      status: 'completed', completedAt: '2026-04-05', platform: 'NS2', completion: 'all_achievements',
     },
     {
       id: 'game-three', title: 'Fixture Game Three', developer: 'Studio C',
-      status: 'on_hold', platform: 'Console', tags: ['action'], completion: 'personal_goal',
+      status: 'on_hold', platform: 'PC', genres: ['action'], completion: 'personal_goal',
+    },
+    {
+      id: 'game-four', title: 'Fixture Game Four', developer: 'Studio D',
+      status: 'in_progress', platform: 'PS5', completion: 'main_story',
     },
   ],
 };
 
 const kinds = {
-  book: { label: 'Book', detail: 'Author', record: 'Record' },
-  movie: { label: 'Movie', detail: 'Director', record: 'Record' },
-  series: { label: 'Series', detail: 'Season', record: 'Record' },
-  game: { label: 'Game', detail: 'Studio', record: 'Record' },
+  book: { label: 'Book', detail: 'Author', record: 'Status' },
+  movie: { label: 'Movie', detail: 'Director', record: 'Status' },
+  series: { label: 'Series', detail: 'Season', record: 'Status' },
+  game: { label: 'Game', detail: 'Studio', record: 'Status' },
 } satisfies Record<MediaKind, { label: string; detail: string; record: string }>;
 
 type ExpectedRow = {
   title: string;
+  originalTitle?: string;
   detail: string;
+  platform?: string;
   status?: string;
   date?: string;
   rating?: number;
@@ -108,7 +115,7 @@ const expectedRows = {
     { title: 'Fixture Book One', detail: '—' },
     { title: 'Fixture Book Two (2024)', detail: 'Author B', status: 'Reading', cover: 'fail' },
     {
-      title: 'Fixture Book Three', detail: 'Author C', status: 'Finished', date: '2026-01-02',
+      title: 'Fixture Book Three (2020)', originalTitle: 'Fixture Book Original', detail: 'Author C', status: 'Finished', date: '2026-01-02',
       rating: 5, review: 'First line.\nSecond line with <b>plain</b> & <i>text</i>.', cover: 'ok',
     },
     { title: 'Fixture Book Four', detail: 'Author D', status: 'Dropped' },
@@ -118,20 +125,28 @@ const expectedRows = {
   ],
   movie: [
     {
-      title: 'Fixture Movie One (2021)', detail: 'Director A', status: 'Finished', date: '2026-02-03',
+      title: 'Fixture Movie One (2021)', originalTitle: 'Movie Original', detail: 'Director A',
+      status: 'Finished', date: '2026-02-03',
       rating: 4, review: longReview,
     },
     { title: 'Fixture Movie Two', detail: 'Director B', status: 'Wishlist' },
   ],
   series: [
-    { title: 'Fixture Series One (2015)', detail: 'Whole series', status: 'Finished', date: '2026-03-04' },
-    { title: 'Fixture Series Two (2016)', detail: 'Season 2', status: 'Watching' },
+    {
+      title: 'Fixture Series One (2015)', originalTitle: '시그널', detail: 'Whole series',
+      status: 'Finished', date: '2026-03', review: longReview,
+    },
+    { title: 'Fixture Series Two (2016)', detail: '2', status: 'Watching' },
     { title: 'Fixture Series Three (2017)', detail: '—' },
   ],
   game: [
-    { title: 'Fixture Game One (2020)', detail: 'Studio A', status: 'Playing' },
-    { title: 'Fixture Game Two', detail: 'Studio B', status: 'Finished', date: '2026-04-05' },
-    { title: 'Fixture Game Three', detail: 'Studio C', status: 'Paused' },
+    {
+      title: 'Fixture Game One (2020)', originalTitle: 'Game Original',
+      detail: 'Studio A', status: 'Playing', review: longReview, platform: 'XSX',
+    },
+    { title: 'Fixture Game Two', detail: 'Studio B', status: 'Finished', date: '2026-04-05', platform: 'NS2' },
+    { title: 'Fixture Game Three', detail: 'Studio C', status: 'Paused', platform: 'PC' },
+    { title: 'Fixture Game Four', detail: 'Studio D', status: 'Playing', platform: 'PS5' },
   ],
 } satisfies Record<MediaKind, ExpectedRow[]>;
 
@@ -201,44 +216,45 @@ async function expectFixtureMedia(page: Page, kind: MediaKind) {
     .toHaveAttribute('aria-current', 'page');
   const table = page.getByRole('table', { name: kinds[kind].label });
   await expect(table).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveText([
-    'Title', kinds[kind].detail, kinds[kind].record,
-  ]);
+  const compact = await page.evaluate(() => matchMedia('(max-width: 45em)').matches);
+  const headers = kind === 'game'
+    ? ['Title', 'On', 'Status', 'Rating']
+    : kind === 'series'
+      ? ['Title', 'Status', 'Rating']
+      : ['Title', kinds[kind].detail, kinds[kind].record, 'Rating'];
+  if (!compact) headers.push('Review');
+  await expect(table.getByRole('columnheader')).toHaveText(headers);
   const rows = table.getByRole('row');
   await expect(rows).toHaveCount(fixture[kind].length + 1);
   for (const [index, expected] of expectedRows[kind].entries()) {
     const cells = rows.nth(index + 1).getByRole('cell');
+    await expect(cells).toHaveCount(headers.length);
     await expect(cells.nth(0).locator('.heading')).toHaveText(expected.title);
-    const review = cells.nth(0).locator('.review');
-    if (expected.review) {
+    if (expected.originalTitle) {
+      await expect(cells.nth(0).locator('.original-title')).toHaveText(expected.originalTitle);
+    } else {
+      await expect(cells.nth(0).locator('.original-title')).toHaveCount(0);
+    }
+    const review = rows.nth(index + 1).locator('.review');
+    if (compact) {
+      await expect(review).not.toBeVisible();
+    } else if (expected.review) {
+      await expect(cells.last().locator('.review')).toBeVisible();
       expect(await review.evaluate((element) => element.textContent)).toBe(expected.review);
       await expect(review).toHaveCSS('white-space', 'pre-wrap');
       expect(await review.evaluate((element) => element.childElementCount)).toBe(0);
     } else {
       await expect(review).toHaveCount(0);
     }
-    await expect(cells.nth(1)).toHaveText(expected.detail);
-    const record = cells.nth(2);
-    if (expected.status) await expect(record.locator('.record-status')).toHaveText(expected.status);
-    else await expect(record.locator('.record-status')).toHaveCount(0);
-    if (expected.date) {
-      await expect(record.locator('time')).toHaveText(expected.date);
-      await expect(record.locator('time')).toHaveAttribute('datetime', expected.date);
-    } else {
-      await expect(record.locator('time')).toHaveCount(0);
+    if (kind === 'book' || kind === 'movie') await expect(cells.nth(1)).toHaveText(expected.detail);
+    if (kind === 'game') {
+      await expect(cells.nth(0)).not.toContainText(expected.detail);
+      await expect(cells.nth(0).locator('.review')).toHaveCount(0);
+      await expect(cells.nth(1)).toHaveText(expected.platform ?? '—');
+      await expect(cells.getByRole('img')).toHaveCount(0);
     }
-    if (expected.rating) {
-      const rating = record.locator('.rating');
-      await expect(rating.locator('.sr-only')).toHaveText(`Rating: ${expected.rating} out of 5`);
-      await expect(rating.locator('[aria-hidden="true"]')).toHaveText(`${expected.rating}/5`);
-    } else {
-      await expect(record.locator('.rating')).toHaveCount(0);
-    }
-    if (!expected.status && !expected.date && !expected.rating) {
-      await expect(record).toHaveText('—');
-    } else {
-      await expect(record).not.toContainText('—');
-    }
+    await expectRecord(cells.nth(headers.indexOf('Status')), { ...expected, rating: undefined });
+    await expectRating(cells.nth(headers.indexOf('Rating')), expected.rating);
   }
 }
 
@@ -258,6 +274,11 @@ async function mockCovers(page: Page) {
 
 async function expectTitle(container: Locator, expected: ExpectedRow) {
   await expect(container.locator('.heading')).toHaveText(expected.title);
+  if (expected.originalTitle) {
+    await expect(container.locator('.original-title')).toHaveText(expected.originalTitle);
+  } else {
+    await expect(container.locator('.original-title')).toHaveCount(0);
+  }
   const review = container.locator('.review');
   if (expected.review) {
     expect(await review.evaluate((element) => element.textContent)).toBe(expected.review);
@@ -278,9 +299,7 @@ async function expectRecord(record: Locator, expected: ExpectedRow) {
     await expect(record.locator('time')).toHaveCount(0);
   }
   if (expected.rating) {
-    const rating = record.locator('.rating');
-    await expect(rating.locator('.sr-only')).toHaveText(`Rating: ${expected.rating} out of 5`);
-    await expect(rating.locator('[aria-hidden="true"]')).toHaveText(`${expected.rating}/5`);
+    await expectRating(record.locator('.rating'), expected.rating);
   } else {
     await expect(record.locator('.rating')).toHaveCount(0);
   }
@@ -288,6 +307,15 @@ async function expectRecord(record: Locator, expected: ExpectedRow) {
     await expect(record).toHaveText('—');
   } else {
     await expect(record).not.toContainText('—');
+  }
+}
+
+async function expectRating(rating: Locator, value?: number) {
+  if (value) {
+    await expect(rating.locator('.sr-only')).toHaveText(`Rating: ${value} out of 5`);
+    await expect(rating.locator('[aria-hidden="true"]')).toHaveText(`${value}/5`);
+  } else {
+    await expect(rating).toHaveText('—');
   }
 }
 
@@ -313,7 +341,7 @@ async function expectFixtureGallery(page: Page, kind: MediaKind, data: MediaList
   for (const [index, expected] of expectedRows[kind].entries()) {
     const card = cards.nth(index);
     await card.scrollIntoViewIfNeeded();
-    await expectTitle(card.locator('.title'), expected);
+    await expectTitle(card, expected);
     await expectRecord(card.locator('.record'), expected);
     const cover = card.locator('.cover');
     const box = await cover.boundingBox();
@@ -351,6 +379,49 @@ async function expectFixtureGallery(page: Page, kind: MediaKind, data: MediaList
   }
 }
 
+test('both Media views show only the title on mobile and full title metadata on desktop', async ({ page }, info) => {
+  const { server, origin } = await startMediaSite(info.outputPath('browser-original-titles'));
+  try {
+    for (const width of [1366, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const kind of ['book', 'movie', 'series', 'game'] as const) {
+        for (const view of ['list', 'gallery'] as const) {
+          await page.goto(`${origin}/media?type=${kind}&view=${view}`);
+          const index = kind === 'book' ? 2 : 0;
+          const entry = fixture[kind][index]!;
+          const item = page.locator(view === 'list' ? '.tr:not(.head)' : '.card').nth(index);
+          const title = item.locator('.title');
+          const heading = title.locator('.heading');
+          const original = title.locator('.original-title');
+          const review = item.locator('.review');
+          await expect(original).toHaveText(entry.originalTitle!);
+          if (kind === 'game') await expect(title).not.toContainText('Studio A');
+          if (width === 320) {
+            await expect(heading).toHaveText(entry.title, { useInnerText: true });
+            await expect(original).not.toBeVisible();
+            await expect(review).not.toBeVisible();
+            continue;
+          }
+          await expect(heading).toHaveText(expectedRows[kind][index]!.title, { useInnerText: true });
+          await expect(review).toBeVisible();
+          const headingBox = await heading.boundingBox();
+          const originalBox = await original.boundingBox();
+          expect(headingBox).not.toBeNull();
+          expect(originalBox).not.toBeNull();
+          expect(originalBox!.y).toBeGreaterThanOrEqual(headingBox!.y + headingBox!.height);
+          const sizes = await title.evaluate(element => ({
+            heading: parseFloat(getComputedStyle(element.querySelector('.heading')!).fontSize),
+            original: parseFloat(getComputedStyle(element.querySelector('.original-title')!).fontSize),
+          }));
+          expect(sizes.original).toBeLessThan(sizes.heading);
+        }
+      }
+    }
+  } finally {
+    await server.close();
+  }
+});
+
 test('the Media fixture renders records, reviews and switches kinds in place', async ({ page }, info) => {
   const root = info.outputPath('browser-media');
   const { server, origin } = await startMediaSite(root);
@@ -362,7 +433,7 @@ test('the Media fixture renders records, reviews and switches kinds in place', a
     const views = page.getByRole('navigation', { name: 'Views' });
     await expect(views).toBeVisible();
     await expect(views.getByRole('link', { name: 'List' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('.media-page img')).toHaveCount(0);
+    await expect(page.locator('.media-page .cover img')).toHaveCount(0);
     await expect(page.locator('.media-page')).not.toContainText('2026-01-01');
     await expect(page.locator('.media-page')).not.toContainText('book.webp');
     await expect(page.locator('.media-page')).not.toContainText('example.org/books/three');
@@ -384,9 +455,11 @@ test('the Media fixture renders records, reviews and switches kinds in place', a
     const before = await geometry();
     expect(before.scrollY).toBe(36);
     expect(before.documentWidth).toBe(1366);
-    expect(before.cells).toHaveLength(3);
+    expect(before.cells).toHaveLength(5);
     expect(before.cells[1]!.x).toBeGreaterThan(before.cells[0]!.x);
     expect(before.cells[2]!.x).toBeGreaterThan(before.cells[1]!.x);
+    expect(before.cells[3]!.x).toBeGreaterThan(before.cells[2]!.x);
+    expect(before.cells[4]!.x).toBeGreaterThan(before.cells[3]!.x);
     const nav = page.getByRole('navigation', { name: 'Kinds' });
     for (const kind of ['movie', 'book', 'series', 'book', 'game', 'movie', 'series', 'book'] as const) {
       await nav.getByRole('link', { name: new RegExp(kinds[kind].label, 'i') }).click();
@@ -397,11 +470,12 @@ test('the Media fixture renders records, reviews and switches kinds in place', a
       expect(state.scrollX, kind).toBe(before.scrollX);
       expect(state.scrollY, kind).toBe(before.scrollY);
       expect(state.documentWidth, kind).toBe(before.documentWidth);
-      expect(state.cells).toHaveLength(3);
-      expect(state.cells[1]!.x, kind).toBeGreaterThan(state.cells[0]!.x);
-      expect(state.cells[2]!.x, kind).toBeGreaterThan(state.cells[1]!.x);
-      expect(state.cells.map(cell => ({ x: cell.x, width: cell.width })), kind)
-        .toEqual(before.cells.map(cell => ({ x: cell.x, width: cell.width })));
+      expect(state.cells).toHaveLength(kind === 'series' ? 4 : 5);
+      for (let index = 1; index < state.cells.length; index++)
+        expect(state.cells[index]!.x, kind).toBeGreaterThan(state.cells[index - 1]!.x);
+      if (kind === 'book')
+        expect(state.cells.map(cell => ({ x: cell.x, width: cell.width })), kind)
+          .toEqual(before.cells.map(cell => ({ x: cell.x, width: cell.width })));
     }
     expect(requests).toEqual([]);
   } finally {
@@ -438,26 +512,45 @@ test('the Media fixture renders empty states when every kind is empty', async ({
   }
 });
 
-test('the Media fixture keeps reviews readable and Record in view at desktop, 390px and 320px', async ({ page }, info) => {
+test('the Media fixture limits review widths and keeps content readable', async ({ page }, info) => {
   const root = info.outputPath('browser-media-responsive');
   const { server, origin } = await startMediaSite(root);
   const requests = await mockCovers(page);
   try {
-    for (const width of [1366, 390, 320]) {
+    for (const [width, rootFontSize] of [[1920, 16], [1366, 16], [721, 16], [390, 16], [320, 16], [320, 24]] as const) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${origin}/media`);
+      await page.addStyleTag({ content: `html { font-size: ${rootFontSize}px; }` });
       await expect(page.getByRole('navigation', { name: 'Kinds' })).toBeVisible();
       await expectFixtureMedia(page, 'book');
       await page.evaluate(() => document.fonts.ready);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       const nav = page.getByRole('navigation', { name: 'Kinds' });
-      let recordWidth: number | null = null;
+      const mobile = width <= 720;
+      if (mobile) {
+        for (const name of ['Kinds', 'Views']) {
+          const menu = page.getByRole('navigation', { name });
+          const box = (await menu.boundingBox())!;
+          for (const link of await menu.getByRole('link').all()) {
+            const linkBox = (await link.boundingBox())!;
+            expect(linkBox.x).toBeGreaterThanOrEqual(box.x - 1);
+            expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(box.x + box.width + 1);
+            expect(linkBox.height).toBeGreaterThanOrEqual(44);
+          }
+        }
+      }
       for (const kind of ['book', 'movie', 'series', 'game'] as const) {
         if (kind !== 'book') {
           await nav.getByRole('link', { name: new RegExp(kinds[kind].label, 'i') }).click();
           await expect(page).toHaveURL(new RegExp(`/media\\?type=${kind}$`));
         }
         await expectFixtureMedia(page, kind);
+        const table = page.getByRole('table', { name: kinds[kind].label });
+        const tableWidth = (await table.boundingBox())!.width;
+        if (!mobile) {
+          const reviewHeader = (await table.getByRole('columnheader', { name: 'Review' }).boundingBox())!;
+          expect(reviewHeader.width).toBeLessThanOrEqual(tableWidth / 3);
+        }
         const layout = await page.evaluate(() => {
           const rows = Array.from(document.querySelectorAll<HTMLElement>('.media-page .tr:not(.head)'));
           return rows.map((row) => {
@@ -488,23 +581,36 @@ test('the Media fixture keeps reviews readable and Record in view at desktop, 39
         });
         expect(layout.length).toBe(fixture[kind].length);
         for (const [index, row] of layout.entries()) {
-          expect(row.cells).toHaveLength(3);
-          const [title, detail, record] = row.cells;
-          expect(record!.x + record!.width).toBeLessThanOrEqual(width);
-          expect(record!.width).toBeGreaterThan(60);
-          expect(record!.scrollWidth).toBeLessThanOrEqual(record!.clientWidth + 1);
-          if (recordWidth === null) recordWidth = record!.width;
-          else expect(record!.width).toBeCloseTo(recordWidth, 0);
-          if (width <= 720) {
-            expect(detail!.x).toBeCloseTo(title!.x, 0);
-            expect(detail!.y).toBeGreaterThan(title!.y);
-            expect(record!.x).toBeGreaterThan(title!.x);
+          expect(row.cells).toHaveLength(kind === 'series' ? 4 : 5);
+          const title = row.cells[0]!;
+          const record = row.cells.at(-3)!;
+          const rating = row.cells.at(-2)!;
+          const reviewCell = row.cells.at(-1)!;
+          expect(rating.x).toBeGreaterThan(record.x);
+          expect(rating.x + rating.width).toBeLessThanOrEqual(width);
+          expect(rating.scrollWidth).toBeLessThanOrEqual(rating.clientWidth + 1);
+          if (mobile) {
+            expect(title.width).toBeGreaterThan(tableWidth * 0.85);
+            expect(record.y).toBeGreaterThanOrEqual(title.y + title.height);
+            expect(rating.y).toBe(record.y);
+            expect(reviewCell.width).toBe(0);
+            const detail = row.cells.slice(1, -3)[0];
+            if (detail) {
+              expect(detail.x).toBeCloseTo(title.x, 0);
+              expect(detail.y).toBe(record.y);
+              expect(detail.x + detail.width).toBeLessThan(record.x);
+            }
           } else {
-            expect(detail!.x).toBeGreaterThan(title!.x);
-            expect(record!.x).toBeGreaterThan(detail!.x);
+            expect(reviewCell.width).toBeLessThanOrEqual(tableWidth / 3);
+            expect(reviewCell.x).toBeGreaterThan(rating.x);
+            for (let column = 1; column < row.cells.length; column++)
+              expect(row.cells[column]!.x).toBeGreaterThan(row.cells[column - 1]!.x);
           }
+          expect(record.x + record.width).toBeLessThanOrEqual(width);
+          expect(record.width).toBeGreaterThan(60);
+          expect(record.scrollWidth).toBeLessThanOrEqual(record.clientWidth + 1);
           const expected = expectedRows[kind][index]!;
-          if (expected.review) {
+          if (expected.review && !mobile) {
             expect(row.review).not.toBeNull();
             const review = row.review!;
             expect(review.text).toBe(expected.review);
@@ -515,11 +621,11 @@ test('the Media fixture keeps reviews readable and Record in view at desktop, 39
             expect(review.x).toBeGreaterThanOrEqual(0);
             expect(review.x + review.width).toBeLessThanOrEqual(width);
             expect(review.scrollWidth).toBeLessThanOrEqual(review.clientWidth + 1);
-          } else {
+          } else if (!expected.review) {
             expect(row.review).toBeNull();
           }
         }
-        if (width <= 720) {
+        if (mobile) {
           const head = await page.locator('.media-page .tr.head').evaluate((element) => {
             const style = getComputedStyle(element);
             const box = element.getBoundingClientRect();
@@ -560,7 +666,7 @@ test('Media records do not render as opaque blocks', async ({ page }, info) => {
   }
 });
 
-test('the Media gallery shows every record, covers and placeholders while List stays image-free', async ({ page }, info) => {
+test('the Media gallery shows every record, covers and placeholders while List stays cover-free', async ({ page }, info) => {
   const root = info.outputPath('browser-media-gallery');
   const { server, origin } = await startMediaSite(root);
   const requests = await mockCovers(page);
@@ -585,14 +691,14 @@ test('the Media gallery shows every record, covers and placeholders while List s
     await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'List' }).click();
     await expect(page).toHaveURL(/\/media\?type=game$/);
     await expectFixtureMedia(page, 'game');
-    await expect(page.locator('.media-page img')).toHaveCount(0);
+    await expect(page.locator('.media-page .cover img')).toHaveCount(0);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     expect(requests).toHaveLength(2);
 
     await kindsNav.getByRole('link', { name: /Book/ }).click();
     await expect(page).toHaveURL(/\/media\?type=book$/);
     await expectFixtureMedia(page, 'book');
-    await expect(page.locator('.media-page img')).toHaveCount(0);
+    await expect(page.locator('.media-page .cover img')).toHaveCount(0);
     expect(requests).toHaveLength(2);
   } finally {
     await server.close();
@@ -667,7 +773,7 @@ test('the Media view switch is hidden and gallery URLs fall back to List when no
       await expectFixtureMedia(page, kind);
       await expect(page.getByRole('navigation', { name: 'Views' })).toHaveCount(0);
       await expect(page.locator('.cards')).toHaveCount(0);
-      await expect(page.locator('.media-page img')).toHaveCount(0);
+      await expect(page.locator('.media-page .cover img')).toHaveCount(0);
     }
     await page.goto(`${origin}/media?view=gallery`);
     await expectFixtureMedia(page, 'book');
@@ -698,7 +804,7 @@ test('the Media gallery keeps the empty state and the view switch when a kind is
     await expect(page.locator('.tbl')).toHaveCount(0);
     await expect(page.locator('.cards')).toHaveCount(0);
     await expect(page.locator('.card')).toHaveCount(0);
-    await expect(page.locator('.media-page img')).toHaveCount(0);
+    await expect(page.locator('.media-page .cover img')).toHaveCount(0);
     expect(requests).toEqual([]);
 
     await views.getByRole('link', { name: 'List' }).click();
@@ -719,12 +825,12 @@ test('the Media gallery keeps the empty state and the view switch when a kind is
   }
 });
 
-test('the Media gallery keeps covers, records and long reviews readable at desktop, 390px and 320px', async ({ page }, info) => {
+test('the Media gallery keeps covers, records and long reviews readable across screen sizes', async ({ page }, info) => {
   const root = info.outputPath('browser-media-gallery-responsive');
   const { server, origin } = await startMediaSite(root);
   await mockCovers(page);
   try {
-    for (const width of [1366, 390, 320]) {
+    for (const width of [1366, 600, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${origin}/media?type=book&view=gallery`);
       await page.evaluate(() => document.fonts.ready);
@@ -782,6 +888,8 @@ test('the Media gallery keeps covers, records and long reviews readable at deskt
           });
         });
         expect(layout.length).toBe(fixture[kind].length);
+        if (width === 600) expect(layout[1]!.x).toBeGreaterThan(layout[0]!.x);
+        if (width <= 390) expect(layout[1]!.x).toBe(layout[0]!.x);
         for (const [index, card] of layout.entries()) {
           expect(card.x).toBeGreaterThanOrEqual(0);
           expect(card.x + card.width).toBeLessThanOrEqual(width + 0.5);
@@ -793,7 +901,7 @@ test('the Media gallery keeps covers, records and long reviews readable at deskt
           expect(card.record.x + card.record.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
           expect(card.record.scrollWidth).toBeLessThanOrEqual(card.record.clientWidth + 1);
           const expected = expectedRows[kind][index]!;
-          if (expected.review) {
+          if (expected.review && width > 720) {
             expect(card.review).not.toBeNull();
             const review = card.review!;
             expect(review.text).toBe(expected.review);
@@ -804,6 +912,8 @@ test('the Media gallery keeps covers, records and long reviews readable at deskt
             expect(review.x + review.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
             expect(review.scrollWidth).toBeLessThanOrEqual(review.clientWidth + 1);
             if (expected.review === longReview) expect(review.height).toBeGreaterThan(review.lineHeight * 1.5);
+          } else if (expected.review) {
+            expect(card.review?.width).toBe(0);
           } else {
             expect(card.review).toBeNull();
           }

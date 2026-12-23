@@ -7,7 +7,9 @@ import { useRoute } from 'vue-router';
 import { media } from 'virtual:media';
 
 import ChannelHeading from './channel-heading.vue';
+import MediaRating from './media-rating.vue';
 import MediaRecord from './media-record.vue';
+import MediaTitle from './media-title.vue';
 import { MEDIA_KINDS } from './media';
 import type { MediaKind, MediaStatus } from './media';
 
@@ -31,11 +33,11 @@ function failCover(id: string) {
   failedCovers.add(id);
 }
 const kinds = {
-  book: { label: 'Book', detail: 'Author', record: 'Record', empty: 'No books yet.' },
-  movie: { label: 'Movie', detail: 'Director', record: 'Record', empty: 'No movies yet.' },
-  series: { label: 'Series', detail: 'Season', record: 'Record', empty: 'No series yet.' },
-  game: { label: 'Game', detail: 'Studio', record: 'Record', empty: 'No games yet.' },
-} satisfies Record<MediaKind, { label: string; detail: string; record: string; empty: string }>;
+  book: { label: 'Book', detail: 'Author', empty: 'No books yet.' },
+  movie: { label: 'Movie', detail: 'Director', empty: 'No movies yet.' },
+  series: { label: 'Series', detail: undefined, empty: 'No series yet.' },
+  game: { label: 'Game', detail: undefined, empty: 'No games yet.' },
+} satisfies Record<MediaKind, { label: string; detail?: string; empty: string }>;
 const statusLabels = {
   book: { wishlist: 'Wishlist', in_progress: 'Reading', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
   movie: { wishlist: 'Wishlist', in_progress: 'Watching', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
@@ -43,15 +45,14 @@ const statusLabels = {
   game: { wishlist: 'Wishlist', in_progress: 'Playing', completed: 'Finished', on_hold: 'Paused', dropped: 'Dropped' },
 } satisfies Record<MediaKind, Record<MediaStatus, string>>;
 const rows = computed(() => media[type.value].map((row) => {
-  const season = 'season' in row && row.season !== undefined ? row.season : null;
   const detail = 'author' in row ? row.author
     : 'director' in row ? row.director
-    : 'developer' in row ? row.developer
-    : season === 'whole' ? 'Whole series'
-    : season !== null ? `Season ${season}` : undefined;
+    : undefined;
+  const platform = type.value === 'game' && 'platform' in row ? row.platform : undefined;
   return {
     ...row,
     detail,
+    platform,
     status: row.status ? statusLabels[type.value][row.status] : undefined,
     date: row.completedAt,
   };
@@ -62,7 +63,7 @@ const rows = computed(() => media[type.value].map((row) => {
   <main class="media-page">
     <section class="band">
       <ChannelHeading channel="media">{{ rows.length }} kept</ChannelHeading>
-      <div class="controls">
+      <div class="media-controls">
         <nav class="seg kinds" aria-label="Kinds">
           <RouterLink
             v-for="kind in MEDIA_KINDS"
@@ -98,29 +99,42 @@ const rows = computed(() => media[type.value].map((row) => {
         </nav>
       </div>
       <p v-if="!rows.length">{{ kinds[type].empty }}</p>
-      <div v-else-if="view === 'list'" class="tbl" role="table" :aria-label="kinds[type].label">
+      <div
+        v-else-if="view === 'list'"
+        class="tbl"
+        :class="type"
+        role="table"
+        :aria-label="kinds[type].label"
+      >
         <div class="tr head" role="row">
           <span role="columnheader">Title</span>
-          <span role="columnheader">{{ kinds[type].detail }}</span>
-          <span role="columnheader">{{ kinds[type].record }}</span>
+          <span v-if="kinds[type].detail" role="columnheader">{{ kinds[type].detail }}</span>
+          <span v-if="type === 'game'" role="columnheader">On</span>
+          <span role="columnheader">Status</span>
+          <span role="columnheader">Rating</span>
+          <span class="review-cell" role="columnheader">Review</span>
         </div>
         <div v-for="row in rows" :key="row.id" class="tr" role="row">
-          <span class="title" role="cell">
-            <span class="heading">
-              <span :lang="row.lang ?? (type === 'game' ? 'en' : 'zh-CN')">{{ row.title }}</span>
-              <span v-if="row.releaseYear" class="year"> ({{ row.releaseYear }})</span>
-            </span>
-            <span v-if="row.review" class="review">{{ row.review }}</span>
-          </span>
-          <span class="detail" role="cell" :lang="type === 'book' || type === 'movie' ? 'zh-CN' : undefined">
+          <MediaTitle :entry="row" role="cell" />
+          <span
+            v-if="kinds[type].detail"
+            class="detail"
+            role="cell"
+          >
             {{ row.detail ?? '—' }}
+          </span>
+          <span v-if="type === 'game'" class="platform-cell" role="cell">
+            {{ row.platform ?? '—' }}
           </span>
           <MediaRecord
             :status="row.status"
             :date="row.date"
-            :rating="row.rating"
             role="cell"
           />
+          <MediaRating :rating="row.rating" role="cell" />
+          <span class="review-cell" role="cell">
+            <span v-if="row.review" class="review">{{ row.review }}</span>
+          </span>
         </div>
       </div>
       <div v-else class="cards" role="list" :aria-label="`${kinds[type].label} gallery`">
@@ -137,13 +151,8 @@ const rows = computed(() => media[type.value].map((row) => {
             <span v-else class="cover-placeholder" aria-hidden="true">—</span>
           </div>
           <div class="card-body">
-            <div class="title">
-              <span class="heading">
-                <span :lang="row.lang ?? (type === 'game' ? 'en' : 'zh-CN')">{{ row.title }}</span>
-                <span v-if="row.releaseYear" class="year"> ({{ row.releaseYear }})</span>
-              </span>
-              <span v-if="row.review" class="review">{{ row.review }}</span>
-            </div>
+            <MediaTitle :entry="row" />
+            <span v-if="row.review" class="review">{{ row.review }}</span>
             <MediaRecord :status="row.status" :date="row.date" :rating="row.rating" />
           </div>
         </article>
@@ -153,7 +162,7 @@ const rows = computed(() => media[type.value].map((row) => {
 </template>
 
 <style scoped>
-.controls {
+.media-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -217,12 +226,21 @@ const rows = computed(() => media[type.value].map((row) => {
 }
 .tr {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 9rem;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) 7rem 3.5rem minmax(0, 33.333%);
   gap: 12px;
   align-items: center;
   min-height: 30px;
   padding: 5px 12px;
   border-bottom: 1px solid var(--line);
+}
+.tbl.series .tr {
+  grid-template-columns: minmax(0, 1fr) 7rem 3.5rem minmax(0, 33.333%);
+}
+.tbl.game .tr {
+  grid-template-columns: minmax(0, 1fr) 3.5rem 7rem 3.5rem minmax(0, 33.333%);
+}
+.tr:not(.head) {
+  align-items: start;
 }
 .tr:last-child {
   border-bottom: 0;
@@ -235,20 +253,19 @@ const rows = computed(() => media[type.value].map((row) => {
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
-.title {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.title,
 .detail {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .detail,
-.year,
+.platform-cell,
 .review {
   color: var(--muted);
+}
+.platform-cell {
+  min-width: 0;
+  font: 12px/18px var(--text-font);
+  overflow-wrap: anywhere;
 }
 .review {
   display: block;
@@ -256,14 +273,6 @@ const rows = computed(() => media[type.value].map((row) => {
   line-height: 19px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.detail {
-  min-width: 0;
-}
-.year {
-  font: 400 12px/16px var(--mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 /* gallery: every record of the current kind, with covers only rendered here */
 .cards {
@@ -322,59 +331,55 @@ const rows = computed(() => media[type.value].map((row) => {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (max-width: 720px) {
-  /* one row across the page, all four kinds in sight: their counts stay off (the head counts the open one); on a
-     screen too narrow even so it scrolls sideways, the page's edges as its ends */
-  .controls {
-    flex-wrap: nowrap;
-    gap: 6px;
-    margin: 0 calc(-1 * var(--content-inset)) 16px;
-    padding: 0 var(--content-inset);
-  }
-  .seg {
-    display: flex;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .seg::-webkit-scrollbar {
-    display: none;
-  }
+@media (max-width: 45em) {
   .seg.kinds {
-    flex: 1 1 auto;
-  }
-  .seg.views {
-    flex: none;
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .seg > * {
-    flex: 1 0 auto;
     height: 44px;
-    padding: 0 10px;
+    justify-content: center;
   }
-  .seg.views > * {
-    flex: 0 0 auto;
+  .seg.kinds > * {
+    padding: 0 4px;
   }
   .seg i {
     display: none;
   }
   .cards {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tr:not(.head) {
-    grid-template-columns: minmax(0, 1fr) 6rem;
-    gap: 0 12px;
-    padding-top: 6px;
-    padding-bottom: 6px;
+  .tbl .tr:not(.head) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    column-gap: 12px;
+    padding-block: 8px;
   }
-  .detail {
+  .tr > .title {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+  .detail,
+  .platform-cell {
     grid-column: 1;
     grid-row: 2;
     font-size: 12px;
   }
-  .tr:not(.head) .record {
+  .tr > .record {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 2;
+  }
+  .tbl.series .tr > .record {
+    grid-column: 1 / span 2;
+  }
+  .tr > .rating {
+    grid-column: 3;
+    grid-row: 2;
     text-align: right;
+  }
+  .review-cell,
+  .card .review {
+    display: none;
   }
   .tr.head {
     position: absolute;
@@ -384,6 +389,11 @@ const rows = computed(() => media[type.value].map((row) => {
     padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+@media (max-width: 480px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
