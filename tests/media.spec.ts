@@ -47,7 +47,7 @@ const fixture: MediaLists = {
   series: [
     {
       id: 'series-one', title: 'Fixture Series One', originalTitle: '시그널',
-      season: 'whole', releaseYear: 2015, status: 'completed', completedAt: '2026-03',
+      language: 'Korean', season: 'whole', releaseYear: 2015, status: 'completed', completedAt: '2026-03',
       episode: 10, totalEpisodes: 10, platform: 'Streaming', review: longReview,
     },
     {
@@ -58,7 +58,7 @@ const fixture: MediaLists = {
   ],
   game: [
     {
-      id: 'game-one', title: 'Fixture Game One', originalTitle: 'Game Original', developer: 'Studio A', releaseYear: 2020,
+      id: 'game-one', title: '测试游戏：十个字标题', originalTitle: 'Game Original', developer: 'Studio A', releaseYear: 2020,
       status: 'in_progress', platform: 'XSX', review: longReview, playtimeHours: 12.5, completion: 'main_story',
     },
     {
@@ -77,17 +77,16 @@ const fixture: MediaLists = {
 };
 
 const kinds = {
-  book: { label: 'Book', detail: 'Author', record: 'Status' },
-  movie: { label: 'Movie', detail: 'Director', record: 'Status' },
-  series: { label: 'Series', detail: 'Season', record: 'Status' },
-  game: { label: 'Game', detail: 'Studio', record: 'Status' },
-} satisfies Record<MediaKind, { label: string; detail: string; record: string }>;
+  book: { label: 'Book', detail: 'Author' },
+  movie: { label: 'Movie', detail: 'Director' },
+  series: { label: 'Series', detail: undefined },
+  game: { label: 'Game', detail: 'On' },
+} satisfies Record<MediaKind, { label: string; detail?: string }>;
 
 type ExpectedRow = {
   title: string;
   originalTitle?: string;
-  detail: string;
-  platform?: string;
+  detail?: string;
   status?: string;
   date?: string;
   rating?: number;
@@ -133,20 +132,20 @@ const expectedRows = {
   ],
   series: [
     {
-      title: 'Fixture Series One (2015)', originalTitle: '시그널', detail: 'Whole series',
+      title: 'Fixture Series One (2015)', originalTitle: '시그널',
       status: 'Finished', date: '2026-03', review: longReview,
     },
-    { title: 'Fixture Series Two (2016)', detail: '2', status: 'Watching' },
-    { title: 'Fixture Series Three (2017)', detail: '—' },
+    { title: 'Fixture Series Two (2016)', status: 'Watching' },
+    { title: 'Fixture Series Three (2017)' },
   ],
   game: [
     {
-      title: 'Fixture Game One (2020)', originalTitle: 'Game Original',
-      detail: 'Studio A', status: 'Playing', review: longReview, platform: 'XSX',
+      title: '测试游戏：十个字标题 (2020)', originalTitle: 'Game Original',
+      detail: 'XSX', status: 'Playing', review: longReview,
     },
-    { title: 'Fixture Game Two', detail: 'Studio B', status: 'Finished', date: '2026-04-05', platform: 'NS2' },
-    { title: 'Fixture Game Three', detail: 'Studio C', status: 'Paused', platform: 'PC' },
-    { title: 'Fixture Game Four', detail: 'Studio D', status: 'Playing', platform: 'PS5' },
+    { title: 'Fixture Game Two', detail: 'NS2', status: 'Finished', date: '2026-04-05' },
+    { title: 'Fixture Game Three', detail: 'PC', status: 'Paused' },
+    { title: 'Fixture Game Four', detail: 'PS5', status: 'Playing' },
   ],
 } satisfies Record<MediaKind, ExpectedRow[]>;
 
@@ -217,13 +216,14 @@ async function expectFixtureMedia(page: Page, kind: MediaKind) {
   const table = page.getByRole('table', { name: kinds[kind].label });
   await expect(table).toBeVisible();
   const compact = await page.evaluate(() => matchMedia('(max-width: 45em)').matches);
-  const headers = kind === 'game'
-    ? ['Title', 'On', 'Status', 'Rating']
-    : kind === 'series'
-      ? ['Title', 'Status', 'Rating']
-      : ['Title', kinds[kind].detail, kinds[kind].record, 'Rating'];
+  const headers = ['Title'];
+  const detail = kinds[kind].detail;
+  if (!compact && detail) headers.push(detail);
+  headers.push('Status', 'Rating');
   if (!compact) headers.push('Review');
   await expect(table.getByRole('columnheader')).toHaveText(headers);
+  if (kind === 'series') await expect(table).not.toContainText('Korean');
+  if (kind === 'game') await expect(table).not.toContainText('Studio');
   const rows = table.getByRole('row');
   await expect(rows).toHaveCount(fixture[kind].length + 1);
   for (const [index, expected] of expectedRows[kind].entries()) {
@@ -246,13 +246,8 @@ async function expectFixtureMedia(page: Page, kind: MediaKind) {
     } else {
       await expect(review).toHaveCount(0);
     }
-    if (kind === 'book' || kind === 'movie') await expect(cells.nth(1)).toHaveText(expected.detail);
-    if (kind === 'game') {
-      await expect(cells.nth(0)).not.toContainText(expected.detail);
-      await expect(cells.nth(0).locator('.review')).toHaveCount(0);
-      await expect(cells.nth(1)).toHaveText(expected.platform ?? '—');
-      await expect(cells.getByRole('img')).toHaveCount(0);
-    }
+    if (compact) await expect(cells.first()).toHaveText(fixture[kind][index]!.title, { useInnerText: true });
+    else if (detail) await expect(cells.nth(1)).toHaveText(expected.detail ?? '—');
     await expectRecord(cells.nth(headers.indexOf('Status')), { ...expected, rating: undefined });
     await expectRating(cells.nth(headers.indexOf('Rating')), expected.rating);
   }
@@ -334,6 +329,7 @@ async function expectFixtureGallery(page: Page, kind: MediaKind, data: MediaList
   await expect(views.getByRole('link', { name: 'List' })).not.toHaveAttribute('aria-current', 'page');
   const gallery = page.getByRole('list', { name: `${kinds[kind].label} gallery` });
   await expect(gallery).toBeVisible();
+  if (kind === 'series') await expect(gallery).not.toContainText('Korean');
   await expect(page.locator('.tbl')).toHaveCount(0);
   const cards = gallery.getByRole('listitem');
   await expect(cards).toHaveCount(data[kind].length);
@@ -590,15 +586,17 @@ test('the Media fixture limits review widths and keeps content readable', async 
           expect(rating.x + rating.width).toBeLessThanOrEqual(width);
           expect(rating.scrollWidth).toBeLessThanOrEqual(rating.clientWidth + 1);
           if (mobile) {
-            expect(title.width).toBeGreaterThan(tableWidth * 0.85);
-            expect(record.y).toBeGreaterThanOrEqual(title.y + title.height);
+            expect(title.width).toBeGreaterThan(90);
+            if (kind === 'game' && index === 0) expect(title.height).toBe(record.height);
+            expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+            expect(title.x + title.width).toBeLessThanOrEqual(record.x);
+            expect(record.x + record.width).toBeLessThanOrEqual(rating.x);
+            expect(record.y).toBe(title.y);
             expect(rating.y).toBe(record.y);
             expect(reviewCell.width).toBe(0);
             const detail = row.cells.slice(1, -3)[0];
             if (detail) {
-              expect(detail.x).toBeCloseTo(title.x, 0);
-              expect(detail.y).toBe(record.y);
-              expect(detail.x + detail.width).toBeLessThan(record.x);
+              expect(detail.width).toBe(0);
             }
           } else {
             expect(reviewCell.width).toBeLessThanOrEqual(tableWidth / 3);

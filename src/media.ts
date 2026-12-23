@@ -36,6 +36,7 @@ export type MovieEntry = MediaBase & {
 };
 
 export type SeriesEntry = MediaBase & {
+  language?: string;
   season?: number | 'whole';
   episode?: number;
   totalEpisodes?: number;

@@ -30,11 +30,11 @@ const labGroups = Object.entries(lab).filter(([, entries]) => entries.length);
 const labEntries = labGroups.flatMap(([group, entries]) => entries.map(entry => ({ group, ...entry })));
 const labCountText = `${labEntries.length} ${labEntries.length === 1 ? 'project' : 'projects'}`;
 const mediaConfig = {
-  book: { label: 'Book', detail: 'Author', record: 'Status', empty: 'No books yet.' },
-  movie: { label: 'Movie', detail: 'Director', record: 'Status', empty: 'No movies yet.' },
-  series: { label: 'Series', detail: 'Season', record: 'Status', empty: 'No series yet.' },
-  game: { label: 'Game', detail: 'Studio', record: 'Status', empty: 'No games yet.' },
-} satisfies Record<MediaKind, { label: string; detail: string; record: string; empty: string }>;
+  book: { label: 'Book', detail: 'Author', empty: 'No books yet.' },
+  movie: { label: 'Movie', detail: 'Director', empty: 'No movies yet.' },
+  series: { label: 'Series', detail: undefined, empty: 'No series yet.' },
+  game: { label: 'Game', detail: 'On', empty: 'No games yet.' },
+} satisfies Record<MediaKind, { label: string; detail?: string; empty: string }>;
 const mediaStatusLabels = {
   book: { wishlist: 'Wishlist', in_progress: 'Reading', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
   movie: { wishlist: 'Wishlist', in_progress: 'Watching', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
@@ -65,8 +65,7 @@ const mediaRows = {
     title: row.title,
     originalTitle: row.originalTitle,
     releaseYear: row.releaseYear,
-    detail: row.season === 'whole' ? 'Whole series'
-      : row.season !== undefined ? String(row.season) : undefined,
+    detail: undefined,
     status: row.status ? mediaStatusLabels.series[row.status] : undefined,
     date: row.completedAt,
     rating: row.rating,
@@ -76,7 +75,7 @@ const mediaRows = {
     title: row.title,
     originalTitle: row.originalTitle,
     releaseYear: row.releaseYear,
-    detail: row.developer,
+    detail: row.platform,
     status: row.status ? mediaStatusLabels.game[row.status] : undefined,
     date: row.completedAt,
     rating: row.rating,
@@ -132,12 +131,10 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
   const table = page.getByRole('table', { name: mediaConfig[kind].label });
   await expect(table).toBeVisible();
   const compact = await page.evaluate(() => matchMedia('(max-width: 45em)').matches);
-  const headers = kind === 'game' ? ['Title', 'On', 'Status', 'Rating'] : [
-    'Title',
-    ...(kind === 'series' ? [] : [mediaConfig[kind].detail]),
-    mediaConfig[kind].record,
-    'Rating',
-  ];
+  const headers = ['Title'];
+  const detail = mediaConfig[kind].detail;
+  if (!compact && detail) headers.push(detail);
+  headers.push('Status', 'Rating');
   if (!compact) headers.push('Review');
   await expect(table.getByRole('columnheader')).toHaveText(headers);
   const tableRows = table.getByRole('row');
@@ -158,9 +155,7 @@ async function expectMediaIndex(page: Page, kind: MediaKind = 'book') {
       await expect(review).toHaveCount(0);
     }
     await expect(cells).toHaveCount(headers.length);
-    if (kind === 'game') {
-      if (row.detail) await expect(cells.nth(0)).not.toContainText(row.detail);
-    } else if (kind !== 'series') {
+    if (!compact && detail) {
       await expect(cells.nth(1)).toHaveText(row.detail ?? '—');
     }
     const record = cells.nth(headers.indexOf('Status'));
@@ -644,15 +639,15 @@ test.describe('channel pages', () => {
         const review = cells.at(-1)!;
         expect(rating.x).toBeGreaterThan(record.x);
         if (width <= 720) {
-          expect(record.y).toBeGreaterThan(title.y);
+          expect(record.y).toBe(title.y);
+          expect(title.x + title.width).toBeLessThanOrEqual(record.x);
           expect(review.width).toBe(0);
         } else {
           expect(review.x).toBeGreaterThan(rating.x);
         }
         for (const cell of cells.slice(1, -3)) {
           if (width <= 720) {
-            expect(cell.x).toBe(title.x);
-            expect(cell.y).toBe(record.y);
+            expect(cell.width).toBe(0);
           } else {
             expect(cell.x).toBeGreaterThan(title.x);
             expect(record.x).toBeGreaterThan(cell.x);

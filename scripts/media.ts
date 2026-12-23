@@ -19,7 +19,7 @@ const common = [
 const allowed: Record<MediaKind, string[]> = {
   book: [...common, 'author', 'translator', 'format', 'progress', 'isbn'],
   movie: [...common, 'director', 'platform'],
-  series: [...common, 'season', 'episode', 'totalEpisodes', 'platform'],
+  series: [...common, 'language', 'season', 'episode', 'totalEpisodes', 'platform'],
   game: [...common, 'developer', 'platform', 'playtimeHours', 'completion'],
 };
 
@@ -132,6 +132,8 @@ function validateEntry(value: Record<string, unknown>, kind: MediaKind, label: s
     if (value.platform !== undefined && !text(value.platform))
       throw new Error(`${label}: platform must be nonempty text`);
   } else if (kind === 'series') {
+    if (value.language !== undefined && !text(value.language))
+      throw new Error(`${label}: language must be nonempty text`);
     if (value.season !== undefined
       && !(value.season === 'whole' || integerIn(value.season, 1)))
       throw new Error(`${label}: season must be a positive integer or whole`);

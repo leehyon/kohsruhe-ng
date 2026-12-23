@@ -138,6 +138,7 @@ test('reads minimal Media entries, list order, multiline reviews and valid optio
       'media/series.yaml': [
         '- id: whole-series',
         '  title: Whole Series',
+        '  language: Korean',
         '  season: whole',
         '  status: completed',
         '  startedAt: 2026-02-18',
@@ -217,6 +218,7 @@ test('reads minimal Media entries, list order, multiline reviews and valid optio
         {
           id: 'whole-series',
           title: 'Whole Series',
+          language: 'Korean',
           season: 'whole',
           status: 'completed',
           startedAt: '2026-02-18',
@@ -397,6 +399,10 @@ test('rejects invalid Media YAML, values and status combinations with the file a
         'media/movies.yaml: entry 1: director must be nonempty text'],
       ['media/series.yaml', '- id: series\n  title: Series\n  season: null\n',
         'media/series.yaml: entry 1: season must be a positive integer or whole'],
+      ['media/series.yaml', '- id: series\n  title: Series\n  language: " "\n',
+        'media/series.yaml: entry 1: language must be nonempty text'],
+      ['media/series.yaml', '- id: series\n  title: Series\n  language: 42\n',
+        'media/series.yaml: entry 1: language must be nonempty text'],
       ['media/series.yaml', '- id: series\n  title: Series\n  season: 0\n',
         'media/series.yaml: entry 1: season must be a positive integer or whole'],
       ['media/series.yaml', '- id: series\n  title: Series\n  episode: 0\n',

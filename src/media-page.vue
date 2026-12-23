@@ -36,7 +36,7 @@ const kinds = {
   book: { label: 'Book', detail: 'Author', empty: 'No books yet.' },
   movie: { label: 'Movie', detail: 'Director', empty: 'No movies yet.' },
   series: { label: 'Series', detail: undefined, empty: 'No series yet.' },
-  game: { label: 'Game', detail: undefined, empty: 'No games yet.' },
+  game: { label: 'Game', detail: 'On', empty: 'No games yet.' },
 } satisfies Record<MediaKind, { label: string; detail?: string; empty: string }>;
 const statusLabels = {
   book: { wishlist: 'Wishlist', in_progress: 'Reading', completed: 'Finished', on_hold: 'On hold', dropped: 'Dropped' },
@@ -47,12 +47,11 @@ const statusLabels = {
 const rows = computed(() => media[type.value].map((row) => {
   const detail = 'author' in row ? row.author
     : 'director' in row ? row.director
+    : type.value === 'game' && 'platform' in row ? row.platform
     : undefined;
-  const platform = type.value === 'game' && 'platform' in row ? row.platform : undefined;
   return {
     ...row,
     detail,
-    platform,
     status: row.status ? statusLabels[type.value][row.status] : undefined,
     date: row.completedAt,
   };
@@ -108,23 +107,15 @@ const rows = computed(() => media[type.value].map((row) => {
       >
         <div class="tr head" role="row">
           <span role="columnheader">Title</span>
-          <span v-if="kinds[type].detail" role="columnheader">{{ kinds[type].detail }}</span>
-          <span v-if="type === 'game'" role="columnheader">On</span>
+          <span v-if="kinds[type].detail" class="detail" role="columnheader">{{ kinds[type].detail }}</span>
           <span role="columnheader">Status</span>
           <span role="columnheader">Rating</span>
           <span class="review-cell" role="columnheader">Review</span>
         </div>
         <div v-for="row in rows" :key="row.id" class="tr" role="row">
           <MediaTitle :entry="row" role="cell" />
-          <span
-            v-if="kinds[type].detail"
-            class="detail"
-            role="cell"
-          >
+          <span v-if="kinds[type].detail" class="detail" role="cell">
             {{ row.detail ?? '—' }}
-          </span>
-          <span v-if="type === 'game'" class="platform-cell" role="cell">
-            {{ row.platform ?? '—' }}
           </span>
           <MediaRecord
             :status="row.status"
@@ -258,14 +249,11 @@ const rows = computed(() => media[type.value].map((row) => {
   overflow-wrap: anywhere;
 }
 .detail,
-.platform-cell,
 .review {
   color: var(--muted);
 }
-.platform-cell {
-  min-width: 0;
+.game .tr:not(.head) .detail {
   font: 12px/18px var(--text-font);
-  overflow-wrap: anywhere;
 }
 .review {
   display: block;
@@ -351,32 +339,14 @@ const rows = computed(() => media[type.value].map((row) => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .tbl .tr:not(.head) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    column-gap: 12px;
-    padding-block: 8px;
-  }
-  .tr > .title {
-    grid-column: 1 / -1;
-    margin-bottom: 4px;
-  }
-  .detail,
-  .platform-cell {
-    grid-column: 1;
-    grid-row: 2;
-    font-size: 12px;
-  }
-  .tr > .record {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .tbl.series .tr > .record {
-    grid-column: 1 / span 2;
+    grid-template-columns: minmax(0, 1fr) 6em 2em;
+    gap: 0 8px;
+    padding: 8px;
   }
   .tr > .rating {
-    grid-column: 3;
-    grid-row: 2;
     text-align: right;
   }
+  .detail,
   .review-cell,
   .card .review {
     display: none;

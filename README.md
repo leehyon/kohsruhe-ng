@@ -104,14 +104,14 @@ Media 每条记录至少包含 `id` 与 `title`，最小示例：
 ```yaml
 # content/media/books.yaml
 - id: example-book
-  title: 书名
+  title: Example Book
 ```
 
 更多字段示例：
 
 ```yaml
 # content/media/games.yaml
-- id: example-game
+- id: original-game
   title: 游戏名
   originalTitle: Original Game
   releaseYear: 2024
@@ -138,10 +138,11 @@ Tools:
     link: https://example.org/project
 ```
 
-- Media 通用字段：`id` 必填，只能使用小写英文、数字和单个连字符，在四个文件之间唯一且发布后不随标题修改；`title` 必填且非空。可选 `originalTitle`、`releaseYear`（四位整数）、`status`、`startedAt`、`completedAt`、`rating`（1～5 的整数）、`review`（纯文本，支持 YAML 多行写法）、`genres`（元素非空且不重复的字符串数组，可为 `[]`）、`cover`（仅 `https://images.kohsruhe.com/` 下的完整图片 URL）、`url`（HTTP(S) 链接）。`cover` 只在 Gallery 视图中懒加载，List 视图和构建过程都不请求封面；`url` 不展示，也不请求。
+- `id` 必填，按 `originalTitle` 写成 kebab-case；无原名时使用 `title`，非拉丁文字使用英文标题或罗马字转写。按季记录时加 `-s01`、`-s02` 等后缀（如 `signal-s01`）。ID 只允许小写英文字母、数字和单个连字符，需在四个文件之间唯一，发布后不随标题修改。
+- Media 通用字段：`title` 必填且非空。可选 `originalTitle`、`releaseYear`（四位整数）、`status`、`startedAt`、`completedAt`、`rating`（1～5 的整数）、`review`（纯文本，支持 YAML 多行写法）、`genres`（元素非空且不重复的字符串数组，可为 `[]`）、`cover`（仅 `https://images.kohsruhe.com/` 下的完整图片 URL）、`url`（HTTP(S) 链接）。`cover` 只在 Gallery 视图中懒加载，List 视图和构建过程都不请求封面；`url` 不展示，也不请求。
 - `status` 统一为 `wishlist` / `in_progress` / `completed` / `on_hold` / `dropped`；省略表示未知，不自动补状态。`startedAt` 使用 `YYYY-MM-DD`，`completedAt` 支持 `YYYY-MM` 或 `YYYY-MM-DD`，且只能在 `status: completed` 时填写。两者都填写时，完成日期不能早于开始日期；仅填写完成月份时按月份比较。已完成但忘记日期时可以只写 `status: completed`。
-- 类型专属字段均可省略：Book 有 `author`、`translator`、`format`（`physical` / `ebook` / `audiobook`）、`progress`（0～100 的整数百分比）、`isbn`（字符串）；Movie 有 `director`、`platform`，不支持 `rewatchCount`；Series 有 `season`（正整数或 `whole`，一条记录对应一季，无分季用 `whole`，未知则省略）、`episode`、`totalEpisodes`（正整数，两者都有时 `episode` 不超 `totalEpisodes`）、`platform`；Game 有 `developer`、`platform`（仅 `XSX` / `NS2` / `PS5` / `PC`）、`playtimeHours`（非负有限数字）、`completion`（`main_story` / `full_completion` / `all_achievements` / `personal_goal`）。`completion` 独立于 `status`。
-- 列表中 Status 展示状态和完成日期，日期使用 `<time datetime>`，不做时区转换；Rating 独立展示为 `4/5`，并提供读屏文本。桌面的 Review 位于最后一列，宽度不超过表格的三分之一；画廊短评位于标题下方。短评保留纯文本换行，不解析 Markdown 或 HTML，也不截断。窄屏的列表和画廊只使用 `title` 作为标题，不显示发行年份、原名或短评，状态和评分等信息仍保留。`startedAt`、`genres`、`url` 不展示。
+- 类型专属字段均可省略：Book 有 `author`、`translator`、`format`（`physical` / `ebook` / `audiobook`）、`progress`（0～100 的整数百分比）、`isbn`（字符串）；Movie 有 `director`、`platform`，不支持 `rewatchCount`；Series 有 `language`（非空文本，记录但不展示）、`season`（正整数或 `whole`，一条记录对应一季，无分季用 `whole`，未知则省略）、`episode`、`totalEpisodes`（正整数，两者都有时 `episode` 不超 `totalEpisodes`）、`platform`；Game 有 `developer`、`platform`（仅 `XSX` / `NS2` / `PS5` / `PC`）、`playtimeHours`（非负有限数字）、`completion`（`main_story` / `full_completion` / `all_achievements` / `personal_goal`）。`completion` 独立于 `status`。
+- 列表中 Status 展示状态和完成日期，日期使用 `<time datetime>`，不做时区转换；Rating 独立展示为 `4/5`，并提供读屏文本。桌面的 Review 位于最后一列，宽度不超过表格的三分之一；画廊短评位于标题下方。短评保留纯文本换行，不解析 Markdown 或 HTML，也不截断。窄屏的列表和画廊只使用 `title` 作为标题，不显示发行年份、原名或短评；列表也不显示作者、导演、语言或游戏平台，标题、状态和评分并排显示。`startedAt`、`genres`、`url` 不展示。
 - Media 默认以 List 表格展示；只要四类中任一记录配置了 `cover`，分类导航旁就显示 List / Gallery 切换，并在四类中都保留。`?view=gallery` 打开画廊，List 省略 `view`，缺失或无效的 `view` 按 List 渲染。切换分类保留当前视图，切换视图保留当前 `type`；两种切换都在同页用 `replace`，不主动回到页顶。四类都没有封面时不显示切换，带 `view=gallery` 的地址回落为列表。桌面的原名（`originalTitle`）以小字显示在标题下方。
 - Game 桌面列表依次为 Title／On／Status／Rating／Review。开发商（`developer`）不展示；完成日期放在 Status 列。On 列只接受 `XSX`、`NS2`、`PS5`、`PC`，并按填写值显示。
 - Gallery 用响应式网格列出当前分类的全部记录（不只列有封面的记录），每张卡沿用列表的标题、状态、完成日期、评分和纯文本短评规则。封面只在 Gallery 中渲染，懒加载并统一预留 2:3 区域、以 `contain` 完整显示、`alt` 为空；未配置或加载失败时在同一尺寸内显示占位，不显示破图，也不反复重试。填写 `cover` 前请先确认图片已获公开发布许可并已上传到 `https://images.kohsruhe.com/` 指定域名，再把完整 HTTPS 地址写入 YAML；构建只校验地址，不下载、不代传、不自动找图，也不要热链其他站点。当前公开的 Media YAML 尚未填写 `cover`，因此站点目前不显示 List / Gallery 切换，`/media?view=gallery` 按 List 显示。
