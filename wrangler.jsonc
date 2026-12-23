@@ -1,20 +1,32 @@
 {
-  // Cloudflare Workers + Static Assets (ADR-001). dist/ is served directly by the platform; only
-  // /api/* reaches the Worker script (ADR-002).
-  "name": "kohsruhe-ng",
-  "compatibility_date": "2026-12-19",
-  "compatibility_flags": ["nodejs_compat"],
-  "main": "worker/index.js",
-  "assets": {
-    "directory": "./dist",
-    "run_worker_first": ["/api/*"],
-    "not_found_handling": "404-page"
-  },
-  "triggers": {
-    // UTC 19:00 is 03:00 the following day in Asia/Shanghai.
-    "crons": ["0 19 * * *"]
-  },
-  "kv_namespaces": [
-    { "binding": "MOMENTS_KV" }
-  ]
+	// Cloudflare Workers + Static Assets (ADR-001). dist/ is served directly by the platform; only
+	// /api/* reaches the Worker script (ADR-002).
+	"name": "kohsruhe",
+	"compatibility_date": "2026-12-19",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"main": "worker/index.js",
+	"assets": {
+		"directory": "./dist",
+		"run_worker_first": [
+			"/api/*"
+		],
+		"not_found_handling": "404-page"
+	},
+	"triggers": {
+		// UTC 19:00 is 03:00 the following day in Asia/Shanghai.
+		"crons": [
+			"0 19 * * *"
+		]
+	},
+	"vars": {
+		"MEMOS_PUBLISH_TAG": "post"
+	},
+	"kv_namespaces": [
+		{
+			"binding": "MOMENTS_KV",
+			"id": "6cd928ebae5b47f2a54f94441e605b79"
+		}
+	]
 }

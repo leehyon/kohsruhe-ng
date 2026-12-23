@@ -153,7 +153,7 @@ Tools:
 
 Memos 由同源 `GET /api/moments` 提供。生产只读 Workers KV 的最新公开快照，不会因访客访问而请求 Memos。本地 `npm run dev` 和 `npm run preview` 仍直读 Memos，复用生产同步的发布规则（见 [ADR-002](docs/decisions/kohsruhe-decision-records.md)）。
 
-发布条件：顶层速记、`visibility == "PUBLIC"`、带发布标签（默认 `kohsruhe`）。回复和非公开速记即使带标签也不会返回；返回文本会去掉发布标签本身。
+发布条件：顶层速记、`visibility == "PUBLIC"`、带发布标签（本项目在 `wrangler.jsonc` 的 `vars.MEMOS_PUBLISH_TAG` 配置为 `post`，未配置时代码默认 `kohsruhe`）。回复和非公开速记即使带标签也不会返回；返回文本会去掉发布标签本身。
 
 本地读取 Memos 需要把配置写到仓库外，`node scripts/memos-fetch.mjs` 和 vite 中间件都会读它：
 
@@ -164,7 +164,7 @@ chmod 600 ~/.config/kohsruhe/memos.env
 node scripts/memos-fetch.mjs
 ```
 
-`MEMOS_BASE_URL`（默认实例地址）、`MEMOS_PUBLISH_TAG`（默认 `kohsruhe`）、`MEMOS_PAGE_SIZE`（默认 50）可选；`MEMOS_ENV_FILE` 可指向其他文件；环境变量优先于文件。没有 token 时以匿名方式访问，是否可读由 Memos 实例决定。
+`MEMOS_BASE_URL`（默认实例地址）、`MEMOS_PUBLISH_TAG`（未配置时默认 `kohsruhe`，本项目 `wrangler.jsonc` 已设为 `post`）、`MEMOS_PAGE_SIZE`（默认 50）可选；`MEMOS_ENV_FILE` 可指向其他文件；环境变量优先于文件。没有 token 时以匿名方式访问，是否可读由 Memos 实例决定。
 
 脚本、dev 中间件和 Worker 用同一份规则；`scripts/memos-fetch.mjs` 打印命中的记录和诊断信息（公开但没标签、带标签但不公开）。
 

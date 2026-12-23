@@ -1022,7 +1022,6 @@ h2 {
 }
 .timeline p {
   margin: 4px 0;
-  max-width: 65ch;
 }
 .feed {
   border: 1px solid var(--rule);
