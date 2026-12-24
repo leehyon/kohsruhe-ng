@@ -5,7 +5,7 @@ import { places } from 'virtual:footprints';
 import { loadAMap, type TravelMap } from './amap';
 
 const props = defineProps<{ night: boolean }>();
-const style = computed(() => `amap://styles/${props.night ? 'dark' : 'grey'}`);
+const style = computed(() => `amap://styles/${props.night ? 'dark' : 'light'}`);
 const thisYear = new Date().getFullYear();
 const years = ['All', String(thisYear), String(thisYear - 1), String(thisYear - 2), 'Earlier'];
 const year = ref('All');
@@ -329,6 +329,26 @@ onBeforeUnmount(() => {
   inset: 0;
   z-index: 0;
 }
+.canvas :deep(.amap-logo),
+.canvas :deep(.amap-copyright) {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  line-height: 20px;
+  bottom: 2px;
+  opacity: .2;
+  filter: grayscale(1);
+  transition: opacity .2s ease;
+}
+.canvas :deep(.amap-copyright) {
+  left: auto;
+  right: 4px;
+  padding: 0;
+}
+.canvas :deep(.amap-logo:hover),
+.canvas :deep(.amap-copyright:hover) {
+  opacity: .6;
+}
 .tools, .visit, [role="status"] {
   position: absolute;
   border: 1px solid var(--ink);
@@ -369,10 +389,10 @@ button:hover, button:focus-visible {
   content: '';
   width: 8px;
   height: 8px;
-  border: 2px solid var(--well);
-  outline: 1px solid var(--ink);
+  border: 2px solid #19191d;
+  outline: 1px solid #fff;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--yellow);
 }
 .canvas :deep(.pin.chosen::before), .canvas :deep(.pin:hover::before) {
   background: var(--yellow);

@@ -282,7 +282,7 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     const canvas = map.locator('.canvas');
     await expect(canvas).toHaveAttribute('data-service', `${origin}_AMapService`);
     await expect(canvas).toHaveAttribute('data-view', '4');
-    await expect(canvas).toHaveAttribute('data-style', 'amap://styles/grey');
+    await expect(canvas).toHaveAttribute('data-style', 'amap://styles/light');
     await expect(map.getByRole('button', { name: 'Fit all' })).toBeVisible();
     await expect(map.getByRole('dialog')).toHaveCount(0);
     const pin = canvas.getByRole('button', { name: 'Fixture North', exact: true });
