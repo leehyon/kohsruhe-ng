@@ -1192,11 +1192,31 @@ footer {
     min-height: 44px;
   }
   .controls {
-    gap: 5px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
     padding-inline: 5px;
   }
   .knobs {
-    flex-basis: 100%;
+    grid-column: span 2;
+    justify-content: flex-start;
+    gap: 4px;
+    margin-right: 0;
+  }
+  .knob {
+    width: 40px;
+  }
+  .presets {
+    grid-column: span 2;
+    gap: 4px;
+    min-width: 0;
+  }
+  .controls .key {
+    width: auto;
+    min-width: 0;
+  }
+  .presets .key {
+    flex: 1 1 0;
   }
   .table-head {
     display: none;
