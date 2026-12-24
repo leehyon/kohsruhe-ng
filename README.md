@@ -18,7 +18,7 @@ npm run dev
 
 `npm ci` 按 `package-lock.json` 安装依赖。`npx playwright install --with-deps chromium` 从已安装的 Playwright 1.58.2 安装配套 Chromium 及 Linux 系统依赖，不使用系统 Chrome 或 latest 浏览器。中文字体采用 Noble 的 `fonts-noto-cjk=1:20230817+repack1-3`，上面的包版本与 `fc-match` 应实际匹配到 `Noto Sans CJK SC`；需要图形界面的开发预览再运行 `npm run dev`。
 
-使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。普通构建只读取当前工作树中的静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)，不请求书签上游，也不改写源码。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 交给 Worker 脚本，静态资源不经脚本；`not_found_handling` 设为 `404-page`，将无 JS 的 [`public/404.html`](public/404.html) 作为普通静态路由缺失时的 404 响应，不启用 SPA 回退，也不重定向首页。此分支没有创建或部署 Cloudflare 资源。
+使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。普通构建只读取当前工作树中的静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)，不请求书签上游，也不改写源码。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 和 `/_AMapService/*` 交给 Worker 脚本，静态资源不经脚本；`not_found_handling` 设为 `404-page`，将无 JS 的 [`public/404.html`](public/404.html) 作为普通静态路由缺失时的 404 响应，不启用 SPA 回退，也不重定向首页。此分支没有创建或部署 Cloudflare 资源。
 
 构建期站点来源统一由 `SITE_URL` 提供：HTML 预渲染的 canonical、`og:title` / `og:url` / `og:image` / `og:description`，以及 `/rss.xml` 和 `/sitemap.xml` 都使用同一份来源与校验。未设置时默认 `http://127.0.0.1:4173`；显式值只能包含协议、主机和可选端口，带路径、查询、锚点、凭据或使用非 HTTP(S) 协议等非法值会使构建失败并指出 `SITE_URL`。发布来源不从浏览器地址或请求 `Host` 推断，也不使用第二个域名环境变量。canonical 与 `og:url` 使用页面公开路径，不带查询或锚点，About 锚点仍归到 `/`；`og:image` 复用同源绝对 `/avatar.webp`。这些元数据在预渲染 HTML 中直接输出，浏览器标题动效中的 `SIGNAL LOST` / `REACQUIRED` 不会进入分享标题。
 
@@ -171,7 +171,7 @@ node scripts/memos-fetch.mjs
 ### 生产部署与手动同步
 
 1. 登录目标 Cloudflare 账户后，运行 `npm run build` 和 `npx wrangler deploy`。首次部署时 Wrangler 可以为 `MOMENTS_KV` 创建命名空间并回填 ID；如已有专用于 Memos 的命名空间，可在 `wrangler.jsonc` 的对应绑定中填写它的 `id`。
-2. 如果 Memos 不允许匿名读取公开记录，用 `npx wrangler secret put MEMOS_TOKEN` 设置上游令牌。用 `npx wrangler secret put MOMENTS_SYNC_TOKEN` 设置独立的随机手动同步密钥（如用 `openssl rand -hex 32` 生成）。未设置时，手动入口关闭；两个密钥都不要写入仓库。
+2. 如果 Memos 不允许匿名读取公开记录，用 `npx wrangler secret put MEMOS_TOKEN` 设置上游令牌。用 `npx wrangler secret put MOMENTS_SYNC_TOKEN` 设置独立的随机手动同步密钥（如用 `openssl rand -hex 32` 生成）。未设置时，手动入口关闭；两个密钥都不要写入仓库。启用 Footprints 时，另用 `npx wrangler secret put AMAP_SECURITY_JSCODE` 设置高德安全密钥，并在构建时设置公开的 `VITE_AMAP_KEY`（见“About 与 Footprints”）。
 3. 首次部署后手动同步一次，不必等到北京时间次日 `03:00`。在 Bash 中运行以下命令，将 `WORKER_URL` 设为实际部署地址（不带结尾 `/`）：
 
    ```bash
@@ -238,7 +238,7 @@ Footprints 是 About 的可选地图区块：配置 `VITE_AMAP_KEY` 时在首页
 启用 Footprints 地图需要同时准备以下两项：
 
 1. 在高德控制台申请 **Web 端（JS API）** Key，限制允许的站点域名。将公开的 Web JS API Key 设为构建环境变量 `VITE_AMAP_KEY`，或在未跟踪的 `.env.local` 中设置，重启开发服务器或重新构建。该值会出现在浏览器中；缺失、空字符串或仅含空白字符都视为未配置，此时不挂载 Footprints、不请求 SDK，也不影响 About 的 WHOAMI 身份卡、自述、经历、NOW 与联系方式。
-2. 按[高德安全代理文档](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)配置同源 `/_AMapService`：优先将 `/v4/map/styles` 转至 `webapi.amap.com`，其余代理路径转至 `restapi.amap.com`，去掉固定前缀并由服务端追加 `jscode`。安全密钥只存于代理服务端，**不要**放进 `VITE_*`、客户端文件或版本库。静态构建本身不提供高德安全代理，同源 `/_AMapService` 仍需另行正确配置；本地联调也需通过已配置代理的同源入口访问。
+2. 按[高德安全代理文档](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)把与该 Key 配套的安全密钥（`jscode`）设为 Worker secret：`npx wrangler secret put AMAP_SECURITY_JSCODE`。同源 `/_AMapService` 由 [worker/amap-proxy.mjs](worker/amap-proxy.mjs) 提供：`/v4/map/styles` 转至 `webapi.amap.com`，其余 `/v3/*`、`/v4/*` 转至 `restapi.amap.com`，去掉固定前缀并由服务端追加 `jscode`；`wrangler.jsonc` 的 `run_worker_first` 已把 `/_AMapService/*` 交给 Worker。安全密钥只存于服务端，**不要**放进 `VITE_*`、客户端文件或版本库。本地 `npm run dev` / `npm run preview` 由同一模块提供代理，安全密钥从环境变量或未跟踪的 `.dev.vars`（`AMAP_SECURITY_JSCODE=...`）读取；未配置时返回 503。
 
 配置存在时，地图进入视口后才请求 SDK 并初始化。客户端只能判断构建时是否存在非空的公开 Key，无法预先确认 Key 或代理是否可用。SDK 下载失败、超时、地图初始化抛错、地图触发 `error` 事件或迟迟没有 `complete` 事件时，保留标题、年份筛选和地点计数，在地图区域显示 `Map failed to load.` 与 `Retry`，可手动就地重试而不刷新页面，并保留当前选择的年份；不显示替代地点列表，也不自动无限重试。
 

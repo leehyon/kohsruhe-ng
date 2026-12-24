@@ -1,6 +1,7 @@
 {
 	// Cloudflare Workers + Static Assets (ADR-001). dist/ is served directly by the platform; only
-	// /api/* reaches the Worker script (ADR-002).
+	// /api/* and /_AMapService/* reach the Worker script.
+	// kohsruhe.com / www.kohsruhe.com are attached to the "kohsruhe" Worker.
 	"name": "kohsruhe",
 	"compatibility_date": "2026-12-19",
 	"compatibility_flags": [
@@ -10,7 +11,8 @@
 	"assets": {
 		"directory": "./dist",
 		"run_worker_first": [
-			"/api/*"
+			"/api/*",
+			"/_AMapService/*"
 		],
 		"not_found_handling": "404-page"
 	},

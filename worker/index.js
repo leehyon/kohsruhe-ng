@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
+import { proxyAmap } from './amap-proxy.mjs';
 import { DEFAULT_BASE_URL, DEFAULT_PUBLISH_TAG, fetchPublishedMoments } from './moments.mjs';
 
 /** @typedef {{ version: number, syncedAt: string, moments: import('./moments.mjs').PublicMoment[] }} Snapshot */
@@ -8,7 +9,7 @@ import { DEFAULT_BASE_URL, DEFAULT_PUBLISH_TAG, fetchPublishedMoments } from './
  *   put(key: string, value: string, options: { expirationTtl: number }): Promise<void>
  * }} MomentsKV */
 /** @typedef {{
- *   MOMENTS_KV: MomentsKV, MOMENTS_SYNC_TOKEN?: string,
+ *   MOMENTS_KV: MomentsKV, MOMENTS_SYNC_TOKEN?: string, AMAP_SECURITY_JSCODE?: string,
  *   MEMOS_BASE_URL?: string, MEMOS_TOKEN?: string, MEMOS_PUBLISH_TAG?: string
  * }} Env */
 
@@ -95,7 +96,10 @@ async function readMoments(request, env) {
 export default {
   /** @param {Request} request @param {Env} env */
   fetch(request, env) {
-    switch (new URL(request.url).pathname) {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/_AMapService' || pathname.startsWith('/_AMapService/'))
+      return proxyAmap(request, env.AMAP_SECURITY_JSCODE);
+    switch (pathname) {
       case '/api/moments': return readMoments(request, env);
       case '/api/moments/sync': return manualSync(request, env);
       default: return json(request, { error: 'not found' }, 404);
