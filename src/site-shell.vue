@@ -110,7 +110,7 @@ onUnmounted(() => {
       >
         <span class="hint" aria-hidden="true">CTRL K</span> &gt;#
       </button>
-      <span class="cell"><span class="clock-label">LOCAL </span><time v-if="clock">{{ clock }}</time><span v-else>--:--:--</span></span>
+      <span class="cell clock"><span class="clock-label">LOCAL </span><time v-if="clock">{{ clock }}</time><span v-else>--:--:--</span></span>
       <button
         class="cell theme-toggle" type="button"
         :aria-label="night ? 'Switch to day mode' : 'Switch to night mode'"

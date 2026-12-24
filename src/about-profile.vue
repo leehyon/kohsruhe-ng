@@ -263,8 +263,34 @@ mark {
   .profile {
     grid-template-columns: minmax(0, 1fr);
   }
+  .identity {
+    display: grid;
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    gap: 12px;
+    align-items: start;
+  }
   .badge {
-    aspect-ratio: 16 / 10;
+    aspect-ratio: 1;
+    padding: 8px;
+  }
+  .badge-meta {
+    gap: 2px;
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+  .badge-meta span {
+    padding: 1px 2px;
+  }
+  .identity-fields {
+    margin-top: 0;
+    column-gap: 8px;
+    font-size: 11px;
+  }
+  .identity-fields :is(dt, dd) {
+    padding: 6px 0;
+  }
+  .redacted {
+    inline-size: 10ch;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

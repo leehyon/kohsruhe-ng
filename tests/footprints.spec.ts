@@ -169,9 +169,12 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
     await page.clock.setFixedTime(now);
     await page.goto(origin);
     expect(amap.requests).toBe(0);
-    await page.locator('summary[aria-label="More channels"]').tap();
-    await page.getByRole('navigation', { name: 'More channels' })
-      .getByRole('link', { name: 'About' }).tap();
+    await expect(page.locator('summary[aria-label="More channels"]')).toBeHidden();
+    await page.getByRole('button', { name: 'Search channels and posts' }).tap();
+    const search = page.getByRole('dialog', { name: 'Search channels and posts' })
+      .getByRole('combobox', { name: 'Search' });
+    await search.fill('About');
+    await search.press('Enter');
     const records = page.getByRole('region', { name: 'About' });
     const archive = records.getByRole('region', { name: 'Travel archive' });
     const map = archive.getByRole('region', { name: 'Travel map' });
@@ -335,8 +338,7 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await expect(page).toHaveURL(/\/$/);
     await expect(canvas).toBeAttached();
     await expect(page.locator('body')).not.toHaveAttribute('data-destroyed', 'yes');
-    await page.locator('summary[aria-label="More channels"]').click();
-    await page.getByRole('navigation', { name: 'More channels' }).getByRole('link', { name: 'Blog' }).click();
+    await page.locator('.lead').getByRole('link', { name: 'blog' }).click();
     await expect(page).toHaveURL(/\/blog$/);
     await expect(page.locator('body')).toHaveAttribute('data-destroyed', 'yes');
     await page.clock.setFixedTime(new Date('2028-06-15T12:00:00Z'));

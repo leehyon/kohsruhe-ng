@@ -1135,11 +1135,16 @@ footer {
     gap: 5px;
     padding: 0 8px;
   }
+  .more-channels,
+  .status .clock {
+    display: none;
+  }
   .status button.cell {
     min-height: 34px;
   }
   .status .cell {
     padding-inline: 5px;
+    border: 0;
   }
   .hero {
     padding: 22px var(--content-inset) 24px;
@@ -1209,6 +1214,49 @@ footer {
   }
   .entry .meta {
     grid-row: 2;
+  }
+}
+@media (max-width: 620px) {
+  #desktop {
+    display: flex;
+  }
+  #desktop a:nth-child(-n + 2) {
+    display: grid;
+  }
+  #desktop a:nth-child(n + 3) {
+    display: none;
+  }
+}
+@media (min-width: 390px) and (max-width: 620px) {
+  #desktop a:nth-child(-n + 3) {
+    display: grid;
+  }
+  #desktop a:nth-child(n + 4) {
+    display: none;
+  }
+}
+@media (min-width: 460px) and (max-width: 620px) {
+  #desktop a:nth-child(-n + 4) {
+    display: grid;
+  }
+  #desktop a:nth-child(n + 5) {
+    display: none;
+  }
+}
+@media (min-width: 540px) and (max-width: 620px) {
+  #desktop a:nth-child(-n + 5) {
+    display: grid;
+  }
+  #desktop a:nth-child(n + 6) {
+    display: none;
+  }
+}
+@media (min-width: 580px) and (max-width: 620px) {
+  #desktop a:nth-child(-n + 6) {
+    display: grid;
+  }
+  #desktop a:nth-child(n + 7) {
+    display: none;
   }
 }
 @media (max-width: 360px) {

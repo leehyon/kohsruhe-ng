@@ -1327,27 +1327,40 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   const about = page.getByRole('region', { name: 'About' });
   const title = about.getByRole('heading', { name: 'About', exact: true });
   const more = page.locator('summary[aria-label="More channels"]');
-  await more.click();
-  const link = page.getByRole('navigation', { name: 'More channels' }).getByRole('link', { name: 'About' });
+  await expect(more).toBeHidden();
+  const aboutLink = page.locator('#desktop a[href="/#whoami"]');
   const heading = about.locator('.channel-heading');
+  async function jumpToAbout() {
+    await page.getByRole('button', { name: 'Search channels and posts' }).click();
+    const search = page.getByRole('dialog', { name: 'Search channels and posts' })
+      .getByRole('combobox', { name: 'Search' });
+    await search.fill('About');
+    await search.press('Enter');
+  }
   await expect(title).toBeAttached();
   await expect(title).not.toBeInViewport();
-  await expect(link).not.toHaveAttribute('aria-current', 'location');
-  await link.press('Enter');
+  await expect(aboutLink).not.toHaveAttribute('aria-current', 'location');
+  await jumpToAbout();
   await expect(page).toHaveURL(/\/#whoami$/);
   await expect(about).toBeFocused();
   await expect(title).toBeInViewport();
-  await expect(page.locator('.more-channels a[aria-current="location"]')).toHaveText('About');
+  await expect(aboutLink).toHaveAttribute('aria-current', 'location');
   await expect(heading.locator('.number, .scale')).toHaveCount(0);
   await expect(about.locator('.profile-label[aria-hidden="true"]')).toHaveText('Personal statement');
   await expect(about.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
   await expect(about.locator('.identity-fields')).toBeVisible();
+  await expect(page.locator('.status .clock')).toBeHidden();
+  const badgeBox = (await about.locator('.badge').boundingBox())!;
+  const fieldsBox = (await about.locator('.identity-fields').boundingBox())!;
+  expect(fieldsBox.x).toBeGreaterThan(badgeBox.x + badgeBox.width - 1);
+  const identityWidth = fieldsBox.x + fieldsBox.width - badgeBox.x;
+  expect(badgeBox.width / identityWidth).toBeGreaterThan(0.4);
+  expect(badgeBox.width / identityWidth).toBeLessThan(0.5);
   expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(title).not.toBeInViewport();
-  await more.click();
-  await link.press('Enter');
+  await jumpToAbout();
   await expect(title).toBeInViewport();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
@@ -1362,12 +1375,17 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
 
 test('keeps channel navigation in the top bar and progressively moves links into More', async ({ page }) => {
   const channels = ['Blog', 'Memos', 'Photos', 'Media', 'Bookmarks', 'Lab', 'About'];
-  for (const [width, links] of [[320, 0], [480, 1], [700, 2], [768, 3], [900, 4], [975, 5], [1050, 6], [1051, 7]]) {
+  for (const [width, links] of [
+    [320, 2], [380, 2], [390, 3], [450, 3], [460, 4], [539, 4], [540, 5], [579, 5],
+    [580, 6], [620, 6], [700, 2], [768, 3], [900, 4], [975, 5], [1050, 6], [1051, 7],
+  ]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page.locator('header #desktop a:visible')).toHaveText(channels.slice(0, links));
     const more = page.locator('summary[aria-label="More channels"]');
-    if (links < channels.length) {
+    if (width <= 620) {
+      await expect(more).toBeHidden();
+    } else if (links < channels.length) {
       await more.click();
       await expect.soft(page.getByRole('navigation', { name: 'More channels' }).getByRole('link'))
         .toHaveText(channels.slice(links), { timeout: 500 });
@@ -1409,12 +1427,18 @@ test('keeps channel navigation in the top bar and progressively moves links into
   }));
   await page.goto('/');
   await expect(page.locator('.timeline')).toHaveCount(0);
-  await page.locator('summary[aria-label="More channels"]').press('Enter');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('navigation', { name: 'More channels' })).toBeHidden();
-  await page.locator('summary[aria-label="More channels"]').click();
-  await page.getByRole('navigation', { name: 'More channels' })
-    .getByRole('link', { name: 'Memos' }).click();
+  await expect(page.locator('summary[aria-label="More channels"]')).toBeHidden();
+  await expect(page.locator('.status .clock')).toBeHidden();
+  const cellBorders = await page.locator('.status .cell').evaluateAll((cells) =>
+    cells.filter((cell) => (cell as HTMLElement).offsetParent)
+      .map((cell) => getComputedStyle(cell).borderTopWidth));
+  expect(cellBorders.length).toBeGreaterThan(0);
+  expect(cellBorders.every((border) => border === '0px')).toBe(true);
+  await page.getByRole('button', { name: 'Search channels and posts' }).click();
+  const search = page.getByRole('dialog', { name: 'Search channels and posts' })
+    .getByRole('combobox', { name: 'Search' });
+  await search.fill('Memos');
+  await search.press('Enter');
   await expect(page).toHaveURL(/\/memos$/);
   await expect(page.locator('.timeline')).toHaveCount(3);
   await expect(page.locator('.timeline p').first()).toHaveText('先记在这里。');
