@@ -233,7 +233,7 @@ test('Footprints stays unmounted when VITE_AMAP_KEY is missing, empty or whitesp
       await expect(page).toHaveURL(/\/#whoami$/);
       await expect(about).toBeFocused();
       await expect(about.getByRole('heading', { name: 'About', exact: true })).toBeInViewport();
-      await expect(about.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+      await expect(about.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeVisible();
       await expect(about.locator('.identity-fields')).toBeVisible();
       await about.scrollIntoViewIfNeeded();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

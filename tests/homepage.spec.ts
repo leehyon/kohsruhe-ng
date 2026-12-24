@@ -98,16 +98,22 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
     await expect(page.locator('.map-label')).toContainText('LAST STOP SHA');
     await expect(page.locator('#recent .entry')).toHaveCount(recentCount);
     const about = page.getByRole('region', { name: 'About' });
-    await expect(about.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+    await expect(about.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeVisible();
     const fields = about.locator('.identity-fields');
     await expect(fields.locator('dt')).toHaveText(['True name', 'Location', 'Mail']);
     await expect(fields.getByRole('button', { name: 'Check access to true name' })).toBeDisabled();
     await expect(fields.getByRole('link', { name: 'leehyon@live.com' })).toHaveAttribute('href', 'mailto:leehyon@live.com');
-    await expect(about.getByRole('link', { name: 'take photos' })).toHaveAttribute('href', '/photos');
+    await expect(about.locator('.bio')).toContainText('Kohsruhe is my personal space for thoughts on tech');
     await expect(about.getByRole('heading', { name: 'Background' })).toBeVisible();
     await expect(about.getByRole('listitem')).toContainText([
       'KIT · Mechanical Engineering',
-      'Automotive Embedded Software',
+      'Automotive Engineering',
+    ]);
+    await expect(about.locator('.path .branch')).toHaveText([
+      '├─ Thesis · Composite Materials',
+      '└─ Internship · Fraunhofer ICT',
+      '├─ Chassis Development Engineer',
+      '└─ Embedded Software Engineer · Present',
     ]);
     await expect(page.getByText('Clock shows your local time')).toBeVisible();
     await page.setViewportSize({ width: 1050, height: 900 });
@@ -352,7 +358,7 @@ test('one follow frame tracks hover, presses, keyboard focus and changing labels
 test('latest posts use the lock frame without a row fill in either theme', async ({ page }) => {
   await page.goto('/');
   const recent = page.locator('#recent');
-  const row = recent.getByRole('link').first();
+  const row = recent.locator('.entry').first();
   const frame = page.locator('.lockf.on');
 
   for (const theme of ['day', 'night']) {
@@ -365,6 +371,8 @@ test('latest posts use the lock frame without a row fill in either theme', async
 
     await page.mouse.move(2, 2);
     await recent.focus();
+    await page.keyboard.press('Tab');
+    await expect(recent.locator('.all-posts')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(row).toBeFocused();
     await expect(frame).toHaveText(/Post 01/);
@@ -383,7 +391,7 @@ test('changes the page channel, CRT power and theme after hydration', async ({ p
     }
   });
   await page.goto('/');
-  await expect(page.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(page.locator('.status .clock time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
   await page.getByRole('navigation', { name: 'Channels', exact: true })
     .getByRole('link', { name: 'Blog' }).click();
   await expect(page).toHaveURL(/\/blog$/);
@@ -542,7 +550,7 @@ test('CRT boots as a point then a line, collapses, and reboots after rapid toggl
     });
   });
   await page.goto('/');
-  await expect(page.locator('time')).toBeVisible();
+  await expect(page.locator('.status .clock time')).toBeVisible();
   const screen = page.locator('#screen');
   const caseBounds = await page.locator('.machine').boundingBox();
   await expect(screen).toHaveAttribute('data-boot-frames', /0\.01.*0\.008.*0\.94.*0\.008.*scale\(1\)/);
@@ -1287,7 +1295,7 @@ test('About plays decorative motion on entry and keeps the profile readable with
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(scan).toHaveCSS('animation-name', 'none');
-  await expect(profile.getByRole('heading', { name: /You can call me Koh/ })).toBeInViewport();
+  await expect(profile.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeInViewport();
 });
 
 test('holding the redacted name reports access denied; releasing early cancels the check', async ({ page }) => {
@@ -1347,7 +1355,7 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await expect(aboutLink).toHaveAttribute('aria-current', 'location');
   await expect(heading.locator('.number, .scale')).toHaveCount(0);
   await expect(about.locator('.profile-label[aria-hidden="true"]')).toHaveText('Personal statement');
-  await expect(about.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+  await expect(about.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeVisible();
   await expect(about.locator('.identity-fields')).toBeVisible();
   await expect(page.locator('.status .clock')).toBeHidden();
   const badgeBox = (await about.locator('.badge').boundingBox())!;

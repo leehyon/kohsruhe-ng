@@ -2,13 +2,13 @@
 import { NO_RESULTS } from './archive';
 import type { ArchivePost } from './archive';
 
-defineProps<{ posts: ArchivePost[]; dated?: boolean }>();
+defineProps<{ posts: ArchivePost[]; numbered?: boolean }>();
 </script>
 
 <template>
-  <div v-if="posts.length" class="feed">
+  <div v-if="posts.length" class="feed" :class="{ numbered }">
     <div class="table-head" aria-hidden="true">
-      <span>{{ dated ? 'Date' : 'No.' }}</span><span>Title</span>
+      <span v-if="numbered">No.</span><span>Date</span><span>Title</span>
     </div>
     <RouterLink
       v-for="post in posts"
@@ -18,8 +18,8 @@ defineProps<{ posts: ArchivePost[]; dated?: boolean }>();
       :data-post="post.slug"
       :data-lock="`Post ${post.number}`"
     >
-      <time v-if="dated" class="meta" :datetime="post.date">{{ post.date.slice(5) }}</time>
-      <span v-else class="meta">{{ post.number }}</span>
+      <span v-if="numbered" class="meta">{{ post.number }}</span>
+      <time class="meta" :datetime="post.date">{{ post.date.slice(5) }}</time>
       <span class="title" lang="zh-CN">{{ post.title }}</span>
       <span class="arrow" aria-hidden="true">→</span>
     </RouterLink>

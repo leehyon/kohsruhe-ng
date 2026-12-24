@@ -1028,6 +1028,10 @@ h2 {
   background: var(--well);
   box-shadow: inset 1px 1px var(--line);
 }
+.feed.numbered .entry,
+.feed.numbered .table-head {
+  grid-template-columns: 46px 46px minmax(0, 1fr) 40px;
+}
 .entry,
 .table-head {
   display: grid;
@@ -1043,6 +1047,10 @@ h2 {
   color: var(--muted);
   background: var(--paper);
   font: 11px/1.4 var(--mono);
+}
+.all-posts {
+  font: 12px/1.4 var(--mono);
+  text-decoration: none;
 }
 .entry {
   color: inherit;
@@ -1221,7 +1229,8 @@ footer {
   .table-head {
     display: none;
   }
-  .entry {
+  .entry,
+  .feed.numbered .entry {
     grid-template-columns: auto minmax(0, 1fr) 20px;
     gap: 0 9px;
     padding-block: 9px;

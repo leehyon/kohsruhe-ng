@@ -17,7 +17,6 @@ const blogPosts = blogCatalog.posts;
 const recentPosts = blogPosts.slice(0, Math.min(8, blogPosts.length));
 const blogHrefs = blogPosts.map(post => `/blog/${post.slug}`);
 const recentHrefs = recentPosts.map(post => `/blog/${post.slug}`);
-const recentMeta = String(recentPosts.length).padStart(2, '0');
 const postCountText = (count: number) => `${count} ${count === 1 ? 'post' : 'posts'}`;
 const blogCountText = postCountText(blogPosts.length);
 const lab = readLab(resolve('content'));
@@ -377,7 +376,7 @@ test.describe('channel pages', () => {
     const section = page.getByRole('region', { name: 'About' });
     await expect(section).toBeFocused();
     await expect(section.getByRole('heading', { name: 'About' })).toBeInViewport();
-    await expect(section.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+    await expect(section.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeVisible();
     await expect(section.locator('.identity-fields')).toBeVisible();
     await expect(page.locator('#recent .entry')).toHaveCount(recentPosts.length);
   });
@@ -390,7 +389,8 @@ test.describe('channel pages', () => {
     await expect(page.locator('.caption')).toContainText('Home');
     await expect(page.locator('.caption')).not.toContainText('PREVIEW');
     await expect(page.locator('#recent .section-head h2')).toHaveText('Latest posts');
-    await expect(page.locator('#recent .section-head .meta')).toHaveText(recentMeta);
+    await expect(page.locator('#recent .section-head').getByRole('link', { name: 'All posts' }))
+      .toHaveAttribute('href', '/blog');
     const previewLinks = await recent.evaluateAll(rows => rows.map(row => row.getAttribute('href')));
     expect(previewLinks).toEqual(recentHrefs);
     await expect(recent.first()).toContainText(recentPosts[0]!.title);
@@ -443,12 +443,13 @@ test.describe('channel pages', () => {
       await page.goto('/');
       await page.evaluate(() => document.fonts.ready);
       const recent = page.locator('#recent');
-      await expect(recent.locator('.table-head > span')).toHaveText(['No.', 'Title']);
+      await expect(recent.locator('.table-head > span')).toHaveText(['No.', 'Date', 'Title']);
       await expect(recent.locator('.entry')).toHaveCount(Math.min(8, blogPosts.length));
       const recentRow = recent.locator('.entry').first();
-      await expect(recentRow.locator(':scope > *')).toHaveCount(3);
-      await expect(recentRow.locator('.meta')).toHaveCount(1);
-      expect(await recentRow.evaluate(row => getComputedStyle(row).gridTemplateColumns.trim().split(/\s+/).length)).toBe(3);
+      await expect(recentRow.locator(':scope > *')).toHaveCount(4);
+      await expect(recentRow.locator('.meta')).toHaveCount(2);
+      await expect(recentRow.locator('time')).toHaveAttribute('datetime', recentPosts[0]!.date);
+      expect(await recentRow.evaluate(row => getComputedStyle(row).gridTemplateColumns.trim().split(/\s+/).length)).toBe(width > 620 ? 4 : 3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
       await page.goto('/blog');
@@ -879,7 +880,7 @@ test.describe('channel pages', () => {
       await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
       await expect(page).toHaveURL(/\/#whoami$/);
       await expect(page.getByRole('heading', { name: 'About' })).toBeInViewport();
-      await expect(page.getByRole('heading', { name: /You can call me Koh/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeVisible();
       await expect(page.locator('.identity-fields')).toBeVisible();
       await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.ico');
       await expect(page.locator('#recent .entry')).toHaveCount(recentPosts.length);

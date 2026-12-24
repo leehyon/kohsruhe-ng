@@ -10,7 +10,7 @@ import ArchiveFeed from './archive-feed.vue';
 import ChannelHeading from './channel-heading.vue';
 import CityTrace from './city-trace.vue';
 import CrtMonitor from './crt-monitor.vue';
-import { ABOUT_ID, channelNumber, channels, formatNumber, night } from './site';
+import { ABOUT_ID, channelNumber, channels, night } from './site';
 
 const Footprints = defineAsyncComponent(() => import('./footprints.vue'));
 const route = useRoute();
@@ -49,9 +49,12 @@ async function showLatest() {
     <div id="records">
       <section id="recent" ref="recent" class="band" tabindex="-1">
         <div class="section-head">
-          <h2>Latest posts</h2><span class="meta">{{ formatNumber(latestPosts.length) }}</span>
+          <h2>Latest posts</h2>
+          <RouterLink class="meta all-posts" :to="channels.blog.path" aria-label="All posts" data-lock="All posts">
+            All →
+          </RouterLink>
         </div>
-        <ArchiveFeed :posts="latestPosts" />
+        <ArchiveFeed :posts="latestPosts" numbered />
       </section>
     </div>
     <section :id="ABOUT_ID" class="band" tabindex="-1" aria-label="About">

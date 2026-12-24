@@ -218,7 +218,7 @@ onMounted(() => { screenReady.value = true; });
                     ref="screenBack" class="term-hit" type="button" data-lock="Back to results"
                     @click="closeScreenPost"
                   >Back to results</button>
-                  <article class="term-preview" lang="zh-CN">
+                  <article class="term-preview">
                     <h2>{{ screenStory.title }}</h2>
                     <p>{{ screenStory.excerpt }}</p>
                     <RouterLink class="link" :to="screenStory.path">Read post →</RouterLink>
@@ -231,7 +231,6 @@ onMounted(() => { screenReady.value = true; });
                     class="term-hit"
                     :data-post="post.slug"
                     :data-lock="`Post ${post.number}`"
-                    lang="zh-CN"
                     type="button"
                     @click="openScreenPost(post)"
                   >{{ post.title }}</button>

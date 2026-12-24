@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 
-import { channels } from './site';
-
 const HOLD_MS = 800;
 const profile = ref<HTMLElement>();
 const scanned = ref(false);
@@ -84,20 +82,31 @@ onUnmounted(() => {
     <div class="profile-content">
       <div class="profile-label" aria-hidden="true">Personal statement</div>
       <div class="bio">
-        <h3>Hi, I’m Leehyon. You can call me Koh.</h3>
-        <p>I studied for a master’s degree in mechanical engineering at KIT in Karlsruhe,
-          Germany. These days I write embedded software for cars in Shanghai. Away from the
-          keyboard, I like to get outside, <RouterLink class="link" :to="channels.photos.path">take photos</RouterLink>,
-          and read.</p>
-        <p>I started <strong>Kohsruhe</strong> to <RouterLink class="link" :to="channels.blog.path">get back into writing</RouterLink>.
-          I could tell you it’s <em>Koh</em> plus <em lang="de">Ruhe</em>, German for “peace and quiet.”
-          Honestly, I borrowed the name from Karlsruhe and came up with the explanation later.</p>
-        <p class="now"><mark>Now</mark> I’m renovating my home and tinkering with AI.</p>
+        <h3>Hey, I am Leehyon, a mechanical engineer turned software engineer.</h3>
+        <p>Originally trained in mechanical engineering at KIT in Germany, I somehow ended up writing C/C++ for cars in Shanghai.
+          I enjoy technology, the outdoors, and figuring out how things work (or why they don't).</p>
+        <p>Kohsruhe is my personal space for thoughts on tech, life, and everything in between. 
+          The name is a mix of Koh and Ruhe (German for peace), with a not-so-subtle reference to Karlsruhe, where I spent my student years.</p>
+        <p>Mostly random thoughts, occasionally useful stuff. Welcome aboard!</p>
       </div>
       <h3 class="profile-label path-label">Background</h3>
       <ol class="path" role="list">
-        <li><span>Karlsruhe, Germany</span><strong>KIT · Mechanical Engineering</strong></li>
-        <li><span>Shanghai, China</span><strong>Automotive Embedded Software</strong></li>
+        <li>
+          <span>Karlsruhe, Germany</span>
+          <div class="path-tree">
+            <strong>KIT · Mechanical Engineering</strong>
+            <span class="branch">├─ Thesis · Composite Materials</span>
+            <span class="branch">└─ Internship · Fraunhofer ICT</span>
+          </div>
+        </li>
+        <li>
+          <span>Shanghai, China</span>
+          <div class="path-tree">
+            <strong>Automotive Engineering</strong>
+            <span class="branch">├─ Chassis Development Engineer</span>
+            <span class="branch">└─ Embedded Software Engineer · Present</span>
+          </div>
+        </li>
       </ol>
     </div>
   </div>
@@ -163,7 +172,7 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--rule);
 }
 .identity-fields dt,
-.path li span {
+.path li > span {
   color: var(--muted);
   text-transform: uppercase;
 }
@@ -217,16 +226,6 @@ onUnmounted(() => {
 .bio p {
   margin: 12px 0 0;
 }
-.now {
-  color: var(--muted);
-}
-mark {
-  padding: 1px 5px;
-  background: var(--yellow);
-  color: #19191d;
-  font: 600 11px/1.4 var(--mono);
-  text-transform: uppercase;
-}
 .path-label {
   margin-top: 24px;
 }
@@ -244,6 +243,12 @@ mark {
   grid-template-rows: auto 1fr;
   gap: 5px;
 }
+.path-tree {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
 .path li + li strong::before {
   content: '';
   position: absolute;
@@ -254,10 +259,16 @@ mark {
 }
 .path strong {
   position: relative;
+  display: block;
   padding: 6px 8px;
   background: #172238;
   color: #eeeae0;
   font-weight: 500;
+}
+.branch {
+  color: var(--muted);
+  padding-inline-start: 4px;
+  white-space: pre-wrap;
 }
 @media (max-width: 720px) {
   .profile {
