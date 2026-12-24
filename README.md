@@ -18,7 +18,9 @@ npm run dev
 
 `npm ci` 按 `package-lock.json` 安装依赖。`npx playwright install --with-deps chromium` 从已安装的 Playwright 1.58.2 安装配套 Chromium 及 Linux 系统依赖，不使用系统 Chrome 或 latest 浏览器。中文字体采用 Noble 的 `fonts-noto-cjk=1:20230817+repack1-3`，上面的包版本与 `fc-match` 应实际匹配到 `Noto Sans CJK SC`；需要图形界面的开发预览再运行 `npm run dev`。
 
-使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。普通构建只读取当前工作树中的静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)，不请求书签上游，也不改写源码。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 和 `/_AMapService/*` 交给 Worker 脚本，静态资源不经脚本；`not_found_handling` 设为 `404-page`，将无 JS 的 [`public/404.html`](public/404.html) 作为普通静态路由缺失时的 404 响应，不启用 SPA 回退，也不重定向首页。此分支没有创建或部署 Cloudflare 资源。
+使用 `npm run build` 执行类型检查并预渲染首页、栏目和公开文章。普通构建只读取当前工作树中的静态书签快照 [`src/bookmarks-data.ts`](src/bookmarks-data.ts)，不请求书签上游，也不改写源码。运行 `npm run preview` 可在本机查看 `dist` 里的构建产物；`dist` 可直接用作 Cloudflare Workers + Static Assets 的静态资产目录。`wrangler.jsonc` 只把 `/api/*` 和 `/_AMapService/*` 交给 Worker 脚本，静态资源不经脚本；`not_found_handling` 设为 `404-page`，将无 JS 的 [`public/404.html`](public/404.html) 作为普通静态路由缺失时的 404 响应，不启用 SPA 回退，也不重定向首页。
+
+**Cloudflare 资源现状（2026-12-24 实测）：** Worker `kohsruhe` 已部署，`kohsruhe.com` 与 `www.kohsruhe.com` 已绑定到该 Worker；`MOMENTS_KV`（id `6cd928ebae5b47f2a54f94441e605b79`）已绑定，`/api/moments` 返回快照；`not_found_handling: "404-page"` 生效，未知页面与未知 `/api/*` 返回 404。构建已提供 `VITE_AMAP_KEY`，`AMAP_SECURITY_JSCODE` 已作为 Worker secret 配置（`/_AMapService` 未返回 503）。未验证：Cron `0 19 * * *` 是否实际触发、`MEMOS_TOKEN` 与 `MOMENTS_SYNC_TOKEN` 是否已设置、线上地图实际渲染、KV 快照年龄。旧站 URL 不做映射，直接 404（见 [DR-006](docs/decisions/kohsruhe-decision-records.md#dr-006--切换到正式域名不做旧站-url-映射)）。
 
 构建期站点来源统一由 `SITE_URL` 提供：HTML 预渲染的 canonical、`og:title` / `og:url` / `og:image` / `og:description`，以及 `/rss.xml` 和 `/sitemap.xml` 都使用同一份来源与校验。未设置时默认 `http://127.0.0.1:4173`；显式值只能包含协议、主机和可选端口，带路径、查询、锚点、凭据或使用非 HTTP(S) 协议等非法值会使构建失败并指出 `SITE_URL`。发布来源不从浏览器地址或请求 `Host` 推断，也不使用第二个域名环境变量。canonical 与 `og:url` 使用页面公开路径，不带查询或锚点，About 锚点仍归到 `/`；`og:image` 复用同源绝对 `/avatar.webp`。这些元数据在预渲染 HTML 中直接输出，浏览器标题动效中的 `SIGNAL LOST` / `REACQUIRED` 不会进入分享标题。
 
@@ -153,7 +155,7 @@ Tools:
 
 Memos 由同源 `GET /api/moments` 提供。生产只读 Workers KV 的最新公开快照，不会因访客访问而请求 Memos。本地 `npm run dev` 和 `npm run preview` 仍直读 Memos，复用生产同步的发布规则（见 [ADR-002](docs/decisions/kohsruhe-decision-records.md)）。
 
-发布条件：顶层速记、`visibility == "PUBLIC"`、带发布标签（本项目在 `wrangler.jsonc` 的 `vars.MEMOS_PUBLISH_TAG` 配置为 `post`，未配置时代码默认 `kohsruhe`）。回复和非公开速记即使带标签也不会返回；返回文本会去掉发布标签本身。
+发布条件：顶层速记、`visibility == "PUBLIC"`、带发布标签 `post`（在 `wrangler.jsonc` 的 `vars.MEMOS_PUBLISH_TAG` 配置）。回复和非公开速记即使带标签也不会返回；返回文本会去掉发布标签本身。
 
 本地读取 Memos 需要把配置写到仓库外，`node scripts/memos-fetch.mjs` 和 vite 中间件都会读它：
 
@@ -164,7 +166,7 @@ chmod 600 ~/.config/kohsruhe/memos.env
 node scripts/memos-fetch.mjs
 ```
 
-`MEMOS_BASE_URL`（默认实例地址）、`MEMOS_PUBLISH_TAG`（未配置时默认 `kohsruhe`，本项目 `wrangler.jsonc` 已设为 `post`）、`MEMOS_PAGE_SIZE`（默认 50）可选；`MEMOS_ENV_FILE` 可指向其他文件；环境变量优先于文件。没有 token 时以匿名方式访问，是否可读由 Memos 实例决定。
+`MEMOS_BASE_URL`（默认实例地址）、`MEMOS_PUBLISH_TAG`（发布标签，本项目固定为 `post`）、`MEMOS_PAGE_SIZE`（默认 50）可选；`MEMOS_ENV_FILE` 可指向其他文件；环境变量优先于文件。没有 token 时以匿名方式访问，是否可读由 Memos 实例决定。
 
 脚本、dev 中间件和 Worker 用同一份规则；`scripts/memos-fetch.mjs` 打印命中的记录和诊断信息（公开但没标签、带标签但不公开）。
 
@@ -191,7 +193,7 @@ node scripts/memos-fetch.mjs
 使用一条专门用于演练的测试记录，并保留另一条对照记录；不要拿真实公开速记做删除或改私密试验。
 
 1. 在 Memos 准备顶层、`PUBLIC`、带发布标签的测试记录，先执行上面的手动同步命令。确认返回成功，并预留 KV 传播时间（通常最多约 60 秒，包括此前读到空键的位置）后，用 `GET /api/moments` 按 ID 确认测试记录和对照记录都已发布。
-2. 回到 Memos 对测试记录执行一种撤回操作：删除、改为 `PRIVATE`，或移除发布标签（默认 `kohsruhe`，或 `MEMOS_PUBLISH_TAG` 配置的标签）。取消发布标签只影响本站是否选中该记录，**不会**把上游的 `PUBLIC` 记录改成私密；要限制上游可见性，需在 Memos 中改为 `PRIVATE` 或删除。
+2. 回到 Memos 对测试记录执行一种撤回操作：删除、改为 `PRIVATE`，或移除发布标签 `post`（即 `MEMOS_PUBLISH_TAG` 配置的标签）。取消发布标签只影响本站是否选中该记录，**不会**把上游的 `PUBLIC` 记录改成私密；要限制上游可见性，需在 Memos 中改为 `PRIVATE` 或删除。
 3. 再次执行同一手动同步命令。返回成功只表示 Worker 已写入新快照，不代表全球已撤回；等待 KV 传播后，再用 `GET /api/moments` 按 ID 复查：测试记录应消失，对照记录及其他公开记录仍在。刷新 `/memos` 复核页面展示，响应使用 `no-store`。
 4. 若上游不可用或需要立即暂停整个 Memos 频道，沿用现有紧急流程：在 Cloudflare 控制台删除 `MOMENTS_KV` 中的 `moments:published:v1`，等待 KV 传播后复查 `GET /api/moments` 返回 `503`；不新增接口或旁路机制。
 
@@ -242,7 +244,7 @@ Footprints 是 About 的可选地图区块：配置 `VITE_AMAP_KEY` 时在首页
 
 配置存在时，地图进入视口后才请求 SDK 并初始化。客户端只能判断构建时是否存在非空的公开 Key，无法预先确认 Key 或代理是否可用。SDK 下载失败、超时、地图初始化抛错、地图触发 `error` 事件或迟迟没有 `complete` 事件时，保留标题、年份筛选和地点计数，在地图区域显示 `Map failed to load.` 与 `Retry`，可手动就地重试而不刷新页面，并保留当前选择的年份；不显示替代地点列表，也不自动无限重试。
 
-地图采用高德 JS API 2.0 [官方灰色和暗色底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)，不修改高德 Logo 或版权。首页外围地图和 TRACE 不依赖高德。隐藏地图只是界面行为，不等于保护足迹数据隐私。
+地图采用高德 JS API 2.0 的[官方底图](https://lbs.amap.com/api/javascript-api-v2/guide/map/map-style)：日间用 `light`，夜间用 `dark`。高德 Logo 与版权标识保留在地图内，以 20% 不透明度灰度显示，悬停或聚焦时提升到 60%。首页外围地图和 TRACE 不依赖高德。隐藏地图只是界面行为，不等于保护足迹数据隐私。
 
 ## 外层地图
 
