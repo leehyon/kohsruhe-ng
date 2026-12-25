@@ -1,5 +1,41 @@
 export const BOOKMARK_DATA = [
   {
+    "title": "An Ode to Header Files",
+    "url": "https://blog.reverberate.org/2025/01/27/an-ode-to-header-files.html",
+    "date": "2026-12-25",
+    "tldr": "头文件的技术使命已终结，但其接口 / 实现分离的工程价值仍值得现代语言继承：作者设想由编译器自动生成只含公共 API 与 ABI 的模块化文件，让 API 契约可见、可 diff、可版本化。"
+  },
+  {
+    "title": "The internet didn't get worse, you just got old",
+    "url": "https://www.seangoedecke.com/the-internet-didnt-get-worse-you-just-got-old/",
+    "date": "2026-12-25",
+    "tldr": "互联网没有变差，只是你老了；人们怀念的多是青少年时期初次上网的新鲜感、社群归属与圈内梗。旧网络也有厌女和排他文化，小众社群如今仍在，关键在于是否愿意投入。"
+  },
+  {
+    "title": "The Joy of Missing Out",
+    "url": "https://luminousmen.com/post/the-joy-of-missing-out/",
+    "date": "2026-12-25",
+    "tldr": "别再追信息流：内容越多、信噪比越低。等几周再判断是否值得读，只保留少数会暴露配置与失败经验的来源，并把信任建立在自己能廉价验证的事情上。"
+  },
+  {
+    "title": "We are entering the software singularity",
+    "url": "https://borischerny.com/ai/2026/12/21/software-singularity.html",
+    "date": "2026-12-24",
+    "tldr": "软件正从手写代码转向提示 AI：摩擦骤降、产出加速，瓶颈变为定义问题与组织协调。作者称，当构建软件快于规划下一步，我们已进入“软件奇点”。"
+  },
+  {
+    "title": "语言与存在",
+    "url": "https://dreams.plus/blog/2026/0022-language-and-being",
+    "date": "2026-12-23",
+    "tldr": "语言的意义不止于词典定义，而源于身体经验与生活索引；母语鲜活、外语灰白取决于习得路径。词要真正属于你，须让它与生活再次相遇。"
+  },
+  {
+    "title": "NPU 编译器为什么偏爱 NHWC 布局",
+    "url": "https://forcheetah.github.io/2026/12/22/aicompile09/",
+    "date": "2026-12-23",
+    "tldr": "NPU 编译器偏爱 NHWC，是因为物理内存一维线性：通道连续可喂饱矩阵内积与 SRAM 突发带宽，并让空间分块、切片和原地拼接近零拷贝；布局需按图传播与最小割权衡，并非一律适用。"
+  },
+  {
     "title": "为什么 AI 看得懂照片，却认不准一张户型图？",
     "url": "https://www.tortorse.com/archives/how-ai-sees-a-floor-plan/",
     "date": "2026-12-22",
@@ -82,41 +118,5 @@ export const BOOKMARK_DATA = [
     "url": "https://www.bestblogs.dev/en/article/3e715b5136",
     "date": "2026-12-10",
     "tldr": "AI 写十万行代码不腐化的关键，不是更强模型或更长提示词，而是用仓库级确定性闭环防腐：精简 AGENTS.md、双层 pre-push 门禁、异步 ocr 审查、As-Built 活体 Wiki 加单测守门。"
-  },
-  {
-    "title": "The Cryptographic Crisis in the Age of AI",
-    "url": "https://www.bestblogs.dev/en/article/c1766282e2",
-    "date": "2026-12-10",
-    "tldr": "AI 加速数学发现，叠加量子计算与后量子迁移压力，正把密码学推向系统性危机：攻击能力可能快过人类升级安全基础设施的速度。"
-  },
-  {
-    "title": "Charlie Tyson: \"The New Autodidacts\"",
-    "url": "https://yalereview.org/article/charlie-tyson-new-autodidacts",
-    "date": "2026-12-10",
-    "tldr": "文章从作者向俄国钢琴教师学琴的经历出发，考察终身学习市场与 MasterClass 式平台：大学危机催生自学热潮，但教育被商品化、技能化与 AI 化，真正的师生关系不可替代。"
-  },
-  {
-    "title": "State of AI 2026",
-    "url": "https://openrouter.ai/state-of-ai/2026",
-    "date": "2026-12-09",
-    "tldr": "OpenRouter 2026 年 AI 用量爆炸，agent 贡献 79% tokens；开源权重占多数 tokens 但闭源仍拿约四分之三支出；单价大降、模型更替极快，基准排名与实际采用明显脱节。"
-  },
-  {
-    "title": "Using Kindle Paperwhite 1st gen (5th gen) in 2026",
-    "url": "https://issei.space/blog/kindle-paperwhite-5th-gen-2026/",
-    "date": "2026-12-07",
-    "tldr": "作者 20 美元购入二手初代 Kindle Paperwhite，记录越狱、安装 KOReader/KUAL/kterm 的过程与体验，认为只读书不必越狱，但折腾后仍值得。"
-  },
-  {
-    "title": "当三台 Mac mini 跑起大模型之后：从部署踩坑理解 Model Infra",
-    "url": "https://luenci.com/en/posts/%E4%B8%89%E5%8F%B0-mac-mini-model-infra/",
-    "date": "2026-12-04",
-    "tldr": "三台 Mac mini 跑本地大模型：耗时须拆成冷启动、TTFT、TPOT 分别归因；KV Cache 有容量、位置、一致性三类失效，重启只清暂态；Model Infra 是状态系统，调度突破不了长上下文并发的硬件边界。"
-  },
-  {
-    "title": "C++ Needs to Catch Up, and Fast",
-    "url": "https://www.vinniefalco.com/p/c-needs-to-catch-up-and-fast",
-    "date": "2026-12-03",
-    "tldr": "C++ 的问题不只是内存安全，而是缺少 Cargo 式包生态、可组合库与渐进标准机制；AI 不能补缺，C++ 正从通用语言退为底层 kernel/ABI。"
   }
 ] as const;
