@@ -1,5 +1,7 @@
 # Kohsruhe 设计决策记录
 
+**2026-12-25 更新：** 新增 DR-009（评论系统：复用 NAS 上经 Cloudflare Tunnel 的 Remark42，仅 Blog 正文）；ADR-001 的边界说明同步补充。
+
 **2026-12-24 更新：** 域名切换与旧站 URL 处理（DR-006）、移动端顶栏抽屉与 CRT 语言标注（DR-001）、Memos 发布标签固定为 `post`（DR-003、ADR-002）、RSS 范围（ADR-004）与发布构建（ADR-006）已按本次决策更新；尚未实现的条目在[开发计划](../development-plan.md)中列为待办。
 
 ## DR-001 · 视觉与浏览方式
@@ -40,7 +42,7 @@
 - **需求与约束：** 静态内容优先，无需维护 VPS，基础托管从免费额度起步，同时为手机发布、私密记录和后续动态能力留出空间。
 - **选定方案：** 使用 Cloudflare Workers + Static Assets，从 Workers Free 起步。静态页面和资源直接提供，不经过 Worker 脚本；仅确实需要动态处理的请求走 Worker。
 - **替代与取舍：** Pages + Functions 也能满足基础需求。选择 Workers + Static Assets 是为了统一部署静态与动态部分，并保留未来接入定时任务和其他 Workers 能力的空间。静态生成仍然保留，不因此引入全站 SSR。
-- **影响与退出：** 动态接口不可用时，文章等静态内容应仍可访问。保持静态构建产物与 API 的边界，未来可将静态部分迁到其他托管服务。此决定不包含 D1、R2、鉴权方案或 AI 服务；这些待单独讨论，相关费用也不包含在 Workers Free 承诺内。前端框架见 ADR-003。
+- **影响与退出：** 动态接口不可用时，文章等静态内容应仍可访问。保持静态构建产物与 API 的边界，未来可将静态部分迁到其他托管服务。此决定不包含 D1、R2、站内鉴权方案或 AI 服务；评论系统的登录与数据由 NAS 上自托管的 Remark42 承担，不在 Workers 上实现鉴权（见 DR-009），这些待单独讨论，相关费用也不包含在 Workers Free 承诺内。前端框架见 ADR-003。
 
 ## ADR-002 · 每日同步 Memos 公开快照到 Workers KV
 
@@ -142,3 +144,15 @@ Bookmarks 从 `leehyon/kohsmemo-summary` 的公开 `latest.json` 取最近 20 �
 - **背景：** canonical、`og:url`、`og:image`、RSS 与 sitemap 共用构建期 `SITE_URL`；未设置时默认 `http://127.0.0.1:4173`。正式域名已上线，一次忘记设置来源的部署会把全站分享与订阅地址指向本机，而构建不会失败。
 - **决策：** 普通构建（`npm run build`，本地与 CI）保留本机默认值；发布构建（`npm run build:release`）必须显式提供 `SITE_URL`，缺失或非法时立即失败并说明原因，不回退到默认值。发布产物中不得残留本机或预览域名。
 - **边界：** 不引入第二个域名环境变量，不从浏览器地址或请求 `Host` 推断来源；CI 仍不部署。
+
+## DR-009 · 评论系统复用 NAS 上的 Remark42
+
+**状态：已决定 · 2026-12-25**
+
+- **选型：** 采用方案 A，复用自托管在 NAS、经 Cloudflare Tunnel 暴露的 Remark42（`REMARK_URL=https://comments.kohsruhe.com`，`SITE=kohsruhe`）。选择理由：与 Memos 一致的 NAS 自托管运维、评论数据自有，并可沿用现有 OAuth/邮箱/匿名与 Slack 通知配置；不采用 giscus / utterances（读者需 GitHub 登录，数据在 GitHub），也不在 Workers + D1 上自建鉴权。实例在 2026-12-24 返回 502，截至 2026-12-25 仍未恢复；恢复、上线验证与数据备份由作者在 NAS 完成，站点侧按约定常量和不可达降级实现。
+- **旧评论归属：** 不迁移旧站 31 篇文章的评论，新站评论从零开始。评论线程由正文页显式 `data-remark-id="blog/<slug>"` 绑定，并以 `https://kohsruhe.com/blog/<slug>` 作为 Remark42 的线程 `url`，不跟随浏览器当前地址、查询参数或锚点。
+- **认证：** 沿用旧配置：GitHub OAuth + 邮箱登录 + 允许匿名（`AUTH_ANON=true`）。站点不持有或传递 OAuth/SMTP 凭证，登录与身份由 Remark42 实例负责。
+- **审核与通知：** 作者人工审核（删除、封禁、置顶、验证等）；管理员通知沿用 Slack，不新增通知渠道。站点不内置评论审核后台。
+- **保留与删除：** 评论数据无限期保留在 NAS 的 Remark42 bolt 数据中，不设自动过期清理；删除请求与违规评论由作者人工删除或封禁处理。
+- **页面范围：** 仅 Blog 正文页（`/blog/:slug`）显示评论区并加载 Remark42；Blog 列表、标签归档、首页及 Memos、Photos、Media、Bookmarks、Lab 等页面不加载评论脚本。无 JavaScript 时正文保持可读，评论区显示一句说明与评论子域/文章永久链接；打印样式隐藏评论区。
+- **索引与订阅边界：** 评论由外部实例在浏览器运行时加载，不进入构建产物、站内搜索索引（`blog-search-*.json`）、全局搜索、TERM、RSS 与 sitemap。评论脚本仅在正文页客户端按需注入，不进入首屏包，也不写入 SSG 预渲染 HTML。

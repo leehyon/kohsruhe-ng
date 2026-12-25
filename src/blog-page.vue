@@ -5,6 +5,7 @@ import { BLOG_POSTS, TAGS, filterArchive, type ArchivePost } from './archive';
 import { tagPath, type Story } from './post';
 import ArchiveFeed from './archive-feed.vue';
 import ChannelHeading from './channel-heading.vue';
+import CommentSection from './comment-section.vue';
 import { channels } from './site';
 
 const props = defineProps<{ story?: Story & { post: ArchivePost } }>();
@@ -156,6 +157,7 @@ async function copyCode(event: MouseEvent) {
             <RouterLink v-if="newer" class="link" :to="newer.path">← {{ newer.title }}</RouterLink>
             <RouterLink v-if="older" class="link" :to="older.path">{{ older.title }} →</RouterLink>
           </nav>
+          <CommentSection :key="story.post.slug" :slug="story.post.slug" :title="story.post.title" />
         </article>
       </template>
       <template v-else>
@@ -196,7 +198,7 @@ async function copyCode(event: MouseEvent) {
 .reading {
   --reading-top: 64px;
   display: grid;
-  grid-template: 'header header' auto 'prose rail' auto 'adjacent rail' auto / minmax(0, 54rem) 12rem;
+  grid-template: 'header header' auto 'prose rail' auto 'adjacent rail' auto 'comments rail' auto / minmax(0, 54rem) 12rem;
   justify-content: center;
   column-gap: 1.5rem;
   min-width: 0;
@@ -510,7 +512,7 @@ progress::-moz-progress-bar {
 }
 @container (width < 58rem) {
   .reading {
-    grid-template: 'header' auto 'rail' auto 'prose' auto 'adjacent' auto / minmax(0, 1fr);
+    grid-template: 'header' auto 'rail' auto 'prose' auto 'adjacent' auto 'comments' auto / minmax(0, 1fr);
   }
   .article-header {
     margin-bottom: 0;
