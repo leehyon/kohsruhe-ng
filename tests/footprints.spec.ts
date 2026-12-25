@@ -14,6 +14,16 @@ declare global {
 
 const recentPostCount = Math.min(8, readBlog(resolve('content')).posts.length);
 
+async function clickChannel(page: Page, name: string) {
+  const inline = page.locator('#desktop').getByRole('link', { name, exact: true });
+  if (await inline.isVisible()) {
+    await inline.click();
+    return;
+  }
+  await page.locator('.channel-drawer summary').click();
+  await page.locator('.channel-drawer nav').getByRole('link', { name, exact: true }).click();
+}
+
 function placeCount(places: FootprintPlace[], year: string, thisYear: number) {
   return places.filter(place => place.visits.some(({ date }) => {
     const visited = Number(date.slice(0, 4));
@@ -169,7 +179,7 @@ test('Footprints year controls work without the SDK on narrow screens', async ({
     await page.clock.setFixedTime(now);
     await page.goto(origin);
     expect(amap.requests).toBe(0);
-    await expect(page.locator('summary[aria-label="More channels"]')).toBeHidden();
+    await expect(page.locator('.more-channels')).toHaveCount(0);
     await page.getByRole('button', { name: 'Search channels and posts' }).tap();
     const search = page.getByRole('dialog', { name: 'Search channels and posts' })
       .getByRole('combobox', { name: 'Search' });
@@ -229,7 +239,7 @@ test('Footprints stays unmounted when VITE_AMAP_KEY is missing, empty or whitesp
       const about = page.getByRole('region', { name: 'About' });
       await expect(page.locator('#recent .entry')).toHaveCount(recentPostCount);
       await expect(about.getByRole('heading', { name: 'About', exact: true })).toBeAttached();
-      await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+      await clickChannel(page, 'About');
       await expect(page).toHaveURL(/\/#whoami$/);
       await expect(about).toBeFocused();
       await expect(about.getByRole('heading', { name: 'About', exact: true })).toBeInViewport();
@@ -366,7 +376,7 @@ test('Retry after a failed load keeps the selected year and restores its pins', 
     });
     await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto(origin);
-    await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+    await clickChannel(page, 'About');
     const archive = page.getByRole('region', { name: 'Travel archive' });
     const map = archive.getByRole('region', { name: 'Travel map' });
     await map.scrollIntoViewIfNeeded();
@@ -405,7 +415,7 @@ test('Map instance errors fail over to Retry and stale events cannot poison the 
       route.fulfill({ contentType: 'text/javascript', body: manualSdk() }));
     await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto(origin);
-    await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+    await clickChannel(page, 'About');
     const map = page.getByRole('region', { name: 'Travel map' });
     await map.scrollIntoViewIfNeeded();
     await expect.poll(() => page.evaluate(() => window.__maps?.length ?? 0)).toBe(1);
@@ -444,7 +454,7 @@ test('a map constructor failure can be retried without leaving duplicate instanc
     await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto(origin);
     await page.evaluate(() => { window.__throwNextMap = true; });
-    await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+    await clickChannel(page, 'About');
     const map = page.getByRole('region', { name: 'Travel map' });
     await map.scrollIntoViewIfNeeded();
     const status = map.getByRole('status');
@@ -472,7 +482,7 @@ test('a map that never completes times out to a retryable failure', async ({ pag
     await page.route('https://webapi.amap.com/**', (route) =>
       route.fulfill({ contentType: 'text/javascript', body: manualSdk() }));
     await page.goto(origin);
-    await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+    await clickChannel(page, 'About');
     const map = page.getByRole('region', { name: 'Travel map' });
     await map.scrollIntoViewIfNeeded();
     await expect.poll(() => page.evaluate(() => window.__maps?.length ?? 0)).toBe(1);
@@ -503,19 +513,19 @@ test('leaving the homepage while the SDK is loading creates no map for the unmou
     });
     await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto(origin);
-    await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+    await clickChannel(page, 'About');
     const map = page.getByRole('region', { name: 'Travel map' });
     await map.scrollIntoViewIfNeeded();
     await expect.poll(() => requests).toBe(1);
     await expect(map.getByRole('status')).toHaveText('Loading AMap…');
-    await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
+    await clickChannel(page, 'Blog');
     await expect(page).toHaveURL(/\/blog$/);
     await expect(map).toHaveCount(0);
     release();
     await expect.poll(() => page.evaluate(() => typeof window.AMap)).toBe('object');
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     expect(await page.evaluate(() => window.__maps?.length ?? 0)).toBe(0);
-    await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+    await clickChannel(page, 'About');
     await expect(page).toHaveURL(/\/#whoami$/);
     const returnedMap = page.getByRole('region', { name: 'Travel map' });
     await returnedMap.scrollIntoViewIfNeeded();

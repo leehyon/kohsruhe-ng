@@ -14,11 +14,13 @@ import { ABOUT_HASH, channels, night } from './site';
 const clock = ref('');
 const palette = ref<InstanceType<typeof SearchPalette>>();
 const searchButton = ref<HTMLButtonElement>();
-const moreChannels = ref<HTMLDetailsElement>();
-function closeChannels(restoreFocus = false) {
-  if (!moreChannels.value?.open) return;
-  moreChannels.value.open = false;
-  if (restoreFocus) moreChannels.value.querySelector('summary')?.focus();
+const channelDrawer = ref<HTMLDetailsElement>();
+function closeDrawer(restoreFocus = false) {
+  const drawer = channelDrawer.value;
+  if (!drawer?.open) return;
+  const hadFocus = drawer.contains(document.activeElement);
+  drawer.open = false;
+  if (restoreFocus || hadFocus) drawer.querySelector('summary')?.focus();
 }
 const route = useRoute();
 const channel = computed(() => route.meta.channel === 'home' && route.hash === ABOUT_HASH
@@ -48,7 +50,10 @@ function updateSignal() {
   }
 }
 
-watch(() => route.fullPath, restoreTitle);
+watch(() => route.fullPath, () => {
+  restoreTitle();
+  closeDrawer();
+});
 useHead(() => {
   const { post, tag, album, photoTag } = route.meta;
   const head = buildPageHead({
@@ -98,12 +103,6 @@ onUnmounted(() => {
       <nav id="desktop" aria-label="Channels">
         <ChannelLinks :current="channel" />
       </nav>
-      <details ref="moreChannels" class="more-channels" @keydown.esc.stop="closeChannels(true)">
-        <summary class="cell" aria-label="More channels">More</summary>
-        <nav aria-label="More channels" @click="closeChannels()">
-          <ChannelLinks :current="channel" />
-        </nav>
-      </details>
       <button
         ref="searchButton" class="cell search push" type="button" aria-label="Search channels and posts" aria-haspopup="dialog"
         @click="palette?.open(searchButton)"
@@ -120,13 +119,23 @@ onUnmounted(() => {
         <span aria-hidden="true" :class="{ inactive: night }">☀ DAY</span>
         <span aria-hidden="true" :class="{ inactive: !night }">☾ NIGHT</span>
       </button>
+      <details ref="channelDrawer" class="channel-drawer" @keydown.esc.stop="closeDrawer(true)">
+        <summary class="cell" aria-label="Channels">
+          <svg class="drawer-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            <path d="M2 4h12M2 8h12M2 12h12" />
+          </svg>
+        </summary>
+        <nav aria-label="Channels" @click="closeDrawer()">
+          <ChannelLinks :current="channel" />
+        </nav>
+      </details>
     </header>
     <div class="win">
       <div class="caption"><span>{{ section }}</span></div>
       <RouterView v-if="route.matched.length" :key="channel === 'photos' ? route.path : undefined" />
       <main v-else><section class="band"><h2>Page not found</h2></section></main>
       <footer>
-        <a class="link" href="/rss.xml">KOHSRUHE / RSS</a><span>Clock shows your local time</span><span>Map data <a class="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · ODbL</span>
+        <a class="link" href="/rss.xml">KOHSRUHE / RSS</a><span>Local time comes from your device</span><span>Map data <a class="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · ODbL</span>
       </footer>
     </div>
   </div>

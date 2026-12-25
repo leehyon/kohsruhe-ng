@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { expect, test, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { readBlog } from '../scripts/blog';
 import { BOOKMARKS } from '../src/bookmarks';
 
@@ -8,6 +8,16 @@ const blogPosts = blogCatalog.posts;
 const blogCount = blogPosts.length;
 const recentCount = Math.min(8, blogCount);
 const newsletterCount = blogPosts.filter(post => post.tags.includes('newsletter')).length;
+
+async function clickChannel(page: Page, name: string) {
+  const inline = page.locator('#desktop').getByRole('link', { name, exact: true });
+  if (await inline.isVisible()) {
+    await inline.click();
+    return;
+  }
+  await page.locator('.channel-drawer summary').click();
+  await page.locator('.channel-drawer nav').getByRole('link', { name, exact: true }).click();
+}
 const weeklyTitleCount = blogPosts.filter(post => post.title.includes('周报')).length;
 const smartHomeTitles = blogPosts
   .filter(post => [post.title, post.excerpt, ...post.tags]
@@ -115,11 +125,10 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
       '├─ Chassis Development Engineer',
       '└─ Embedded Software Engineer · Present',
     ]);
-    await expect(page.getByText('Clock shows your local time')).toBeVisible();
+    await expect(page.getByText('Local time comes from your device')).toBeVisible();
     await page.setViewportSize({ width: 1050, height: 900 });
-    await page.locator('summary[aria-label="More channels"]').press('Enter');
-    await expect(page.getByRole('navigation', { name: 'More channels' }).getByRole('link'))
-      .toHaveText(['About']);
+    await page.locator('.channel-drawer summary').press('Enter');
+    await expect(page.locator('.channel-drawer nav a:visible')).toHaveText(['About']);
   } finally {
     await page.close();
   }
@@ -392,12 +401,10 @@ test('changes the page channel, CRT power and theme after hydration', async ({ p
   });
   await page.goto('/');
   await expect(page.locator('.status .clock time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
-  await page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('link', { name: 'Blog' }).click();
+  await clickChannel(page, 'Blog');
   await expect(page).toHaveURL(/\/blog$/);
   await expect(page.locator('.channel-heading h2')).toHaveText('Blog');
-  await expect(page.getByRole('navigation', { name: 'Channels', exact: true })
-    .getByRole('link', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#desktop a[href="/blog"]')).toHaveAttribute('aria-current', 'page');
   await page.getByRole('link', { name: 'Kohsruhe home' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText('CH 01 · TERM')).toBeVisible();
@@ -769,7 +776,7 @@ test('CRT mounts only on the homepage and survives hash navigation without dupli
   await expect(page.getByRole('region', { name: 'Archive', exact: true })).toBeVisible();
 
   // Same-route hash navigation keeps the mounted CRT and its TERM state.
-  await page.locator('#desktop').getByRole('link', { name: 'About' }).click();
+  await clickChannel(page, 'About');
   await expect(page).toHaveURL(/\/#whoami$/);
   expect(await machine!.evaluate(element => element.isConnected)).toBe(true);
   await expect(page.locator('.machine')).toHaveCount(1);
@@ -782,7 +789,7 @@ test('CRT mounts only on the homepage and survives hash navigation without dupli
   await expect(page.locator('html')).toHaveAttribute('data-crt-boots', '1');
 
   // Leaving the homepage unmounts CRT; returning starts a fresh TERM instance.
-  await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
+  await clickChannel(page, 'Blog');
   await expect(page).toHaveURL(/\/blog$/);
   expect(await machine!.evaluate(element => element.isConnected)).toBe(false);
   await expect(page.locator('.machine')).toHaveCount(0);
@@ -797,7 +804,7 @@ test('CRT mounts only on the homepage and survives hash navigation without dupli
 
   // Repeated round trips leave one CRT and no extra requests.
   for (const [link, path] of [['Photos', /\/photos$/], ['Media', /\/media$/]] as const) {
-    await page.locator('#desktop').getByRole('link', { name: link }).click();
+    await clickChannel(page, link);
     await expect(page).toHaveURL(path);
     await expect(page.locator('.machine')).toHaveCount(0);
     await page.getByRole('link', { name: 'Kohsruhe home' }).click();
@@ -864,7 +871,7 @@ for (const exit of ['leaving the homepage', 'switching to TERM'] as const) {
     await expect.poll(() => requests).toBe(1);
 
     if (exit === 'leaving the homepage') {
-      await page.locator('#desktop').getByRole('link', { name: 'Blog' }).click();
+      await clickChannel(page, 'Blog');
       await expect(page).toHaveURL(/\/blog$/);
       await expect(page.locator('.machine')).toHaveCount(0);
     } else {
@@ -898,7 +905,7 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
   await page.goto('/');
-  const nav = page.getByRole('navigation', { name: 'Channels', exact: true });
+  const nav = page.locator('#desktop');
   await expect(nav.getByRole('button', { name: /^(Now|Threads|LIVE)$/ })).toHaveCount(0);
   const about = nav.getByRole('link', { name: 'About' });
   await about.click();
@@ -1334,9 +1341,8 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await page.goto('/');
   const about = page.getByRole('region', { name: 'About' });
   const title = about.getByRole('heading', { name: 'About', exact: true });
-  const more = page.locator('summary[aria-label="More channels"]');
-  await expect(more).toBeHidden();
-  const aboutLink = page.locator('#desktop a[href="/#whoami"]');
+  await expect(page.locator('.more-channels')).toHaveCount(0);
+  const aboutLink = page.locator('.channel-drawer nav a[href="/#whoami"]');
   const heading = about.locator('.channel-heading');
   async function jumpToAbout() {
     await page.getByRole('button', { name: 'Search channels and posts' }).click();
@@ -1381,25 +1387,36 @@ test('About stays on the homepage and supports mobile jumps, deep links and brow
   await expect(page.locator('#recent .entry')).toHaveCount(recentCount);
 });
 
-test('keeps channel navigation in the top bar and progressively moves links into More', async ({ page }) => {
+test('keeps inline channels on wide screens and moves overflow into one right icon drawer', async ({ page }) => {
   const channels = ['Blog', 'Memos', 'Photos', 'Media', 'Bookmarks', 'Lab', 'About'];
-  for (const [width, links] of [
-    [320, 2], [380, 2], [390, 3], [450, 3], [460, 4], [539, 4], [540, 5], [579, 5],
-    [580, 6], [620, 6], [700, 2], [768, 3], [900, 4], [975, 5], [1050, 6], [1051, 7],
-  ]) {
+  for (const width of [320, 380, 390, 450, 460, 539, 540, 579, 580, 620, 700, 768, 900, 975, 1050, 1051, 1366]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    await expect(page.locator('header #desktop a:visible')).toHaveText(channels.slice(0, links));
-    const more = page.locator('summary[aria-label="More channels"]');
-    if (width <= 620) {
-      await expect(more).toBeHidden();
-    } else if (links < channels.length) {
-      await more.click();
-      await expect.soft(page.getByRole('navigation', { name: 'More channels' }).getByRole('link'))
-        .toHaveText(channels.slice(links), { timeout: 500 });
-      await more.click();
+    const inlineCount = width > 1050 ? 7 : width > 975 ? 6 : width > 900 ? 5
+      : width > 800 ? 4 : width > 715 ? 3 : width > 620 ? 2 : 0;
+    await expect(page.locator('#desktop a:visible')).toHaveText(channels.slice(0, inlineCount));
+    await expect(page.locator('.more-channels')).toHaveCount(0);
+    await expect(page.locator('summary[aria-label="More channels"]')).toHaveCount(0);
+    const drawer = page.locator('.channel-drawer');
+    const summary = drawer.locator('summary');
+    if (inlineCount === channels.length) {
+      await expect(summary).toBeHidden();
     } else {
-      await expect(more).toBeHidden();
+      await expect(summary).toBeVisible();
+      await expect(summary).toHaveAccessibleName('Channels');
+      await expect(summary.locator('svg.drawer-icon')).toBeVisible();
+      const themeBox = (await page.getByRole('button', { name: /^Switch to (night|day) mode$/ }).boundingBox())!;
+      const summaryBox = (await summary.boundingBox())!;
+      expect(summaryBox.x).toBeGreaterThan(themeBox.x + themeBox.width - 1);
+      expect(summaryBox.x + summaryBox.width).toBeLessThanOrEqual(width);
+      await summary.click();
+      await expect(drawer).toHaveAttribute('open', '');
+      const links = drawer.locator('nav a:visible');
+      await expect(links).toHaveText(channels.slice(inlineCount));
+      for (const link of await links.all()) await expect(link).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await summary.click();
+      await expect(drawer).not.toHaveAttribute('open', '');
     }
     await expect(page.locator('.win > nav')).toHaveCount(0);
     await expect(page.locator('.status')).toHaveCSS('height', '40px');
@@ -1435,7 +1452,7 @@ test('keeps channel navigation in the top bar and progressively moves links into
   }));
   await page.goto('/');
   await expect(page.locator('.timeline')).toHaveCount(0);
-  await expect(page.locator('summary[aria-label="More channels"]')).toBeHidden();
+  await expect(page.locator('.more-channels')).toHaveCount(0);
   await expect(page.locator('.status .clock')).toBeHidden();
   const cellBorders = await page.locator('.status .cell').evaluateAll((cells) =>
     cells.filter((cell) => (cell as HTMLElement).offsetParent)

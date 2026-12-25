@@ -146,70 +146,89 @@ footer {
   color: #16150f;
   background: var(--yellow);
 }
-.more-channels {
+.channel-drawer {
   display: none;
   position: relative;
 }
-.more-channels summary {
+.channel-drawer summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   list-style: none;
   cursor: pointer;
 }
-.more-channels summary::-webkit-details-marker {
+.channel-drawer summary::-webkit-details-marker {
   display: none;
 }
-.more-channels nav {
+.channel-drawer[open] summary {
+  color: var(--yellow);
+  border-color: var(--yellow);
+}
+.drawer-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: square;
+}
+.channel-drawer nav {
   position: absolute;
   top: calc(100% + 7px);
-  left: 0;
+  right: 0;
   min-width: 8rem;
+  max-width: calc(100vw - 16px);
   max-height: calc(100dvh - var(--status-height));
   overflow: auto;
   background: #070707;
   border: 1px solid #41403b;
 }
-.more-channels nav a {
+.channel-drawer nav a {
   display: none;
   align-items: center;
   min-height: 44px;
   padding-inline: 12px;
   color: inherit;
   text-decoration: none;
+  white-space: nowrap;
 }
-.more-channels nav a:is(:hover, :focus-visible, [aria-current]) {
+.channel-drawer nav a:is(:hover, :focus-visible, [aria-current]) {
   background: var(--yellow);
   color: #16150f;
 }
 @media (max-width: 1050px) {
-  .more-channels { display: block; }
+  .channel-drawer { display: block; }
   #desktop a:nth-child(n + 7) { display: none; }
-  .more-channels nav a:nth-child(n + 7) { display: flex; }
+  .channel-drawer nav a:nth-child(n + 7) { display: flex; }
 }
 @media (max-width: 975px) {
   #desktop a:nth-child(n + 6) { display: none; }
-  .more-channels nav a:nth-child(n + 6) { display: flex; }
+  .channel-drawer nav a:nth-child(n + 6) { display: flex; }
 }
 @media (max-width: 900px) {
   #desktop a:nth-child(n + 5) { display: none; }
-  .more-channels nav a:nth-child(n + 5) { display: flex; }
+  .channel-drawer nav a:nth-child(n + 5) { display: flex; }
 }
 @media (max-width: 800px) {
   #desktop a:nth-child(n + 4) { display: none; }
-  .more-channels nav a:nth-child(n + 4) { display: flex; }
+  .channel-drawer nav a:nth-child(n + 4) { display: flex; }
 }
 @media (max-width: 715px) {
   #desktop a:nth-child(n + 3) { display: none; }
-  .more-channels nav a:nth-child(n + 3) { display: flex; }
+  .channel-drawer nav a:nth-child(n + 3) { display: flex; }
 }
 @media (max-width: 680px) {
   .search .hint { display: none; }
 }
 @media (max-width: 620px) {
-  #desktop a:nth-child(n + 2) { display: none; }
-  .more-channels nav a:nth-child(n + 2) { display: flex; }
+  #desktop { display: none; }
+  .channel-drawer nav a { display: flex; }
+  .channel-drawer summary {
+    min-height: 34px;
+  }
 }
 @media (max-width: 440px) {
-  #desktop { display: none; }
-  .more-channels nav a { display: flex; }
   .clock-label { display: none; }
 }
 .push {
@@ -1143,7 +1162,6 @@ footer {
     gap: 5px;
     padding: 0 8px;
   }
-  .more-channels,
   .status .clock {
     display: none;
   }
@@ -1243,49 +1261,6 @@ footer {
   }
   .entry .meta {
     grid-row: 2;
-  }
-}
-@media (max-width: 620px) {
-  #desktop {
-    display: flex;
-  }
-  #desktop a:nth-child(-n + 2) {
-    display: grid;
-  }
-  #desktop a:nth-child(n + 3) {
-    display: none;
-  }
-}
-@media (min-width: 390px) and (max-width: 620px) {
-  #desktop a:nth-child(-n + 3) {
-    display: grid;
-  }
-  #desktop a:nth-child(n + 4) {
-    display: none;
-  }
-}
-@media (min-width: 460px) and (max-width: 620px) {
-  #desktop a:nth-child(-n + 4) {
-    display: grid;
-  }
-  #desktop a:nth-child(n + 5) {
-    display: none;
-  }
-}
-@media (min-width: 540px) and (max-width: 620px) {
-  #desktop a:nth-child(-n + 5) {
-    display: grid;
-  }
-  #desktop a:nth-child(n + 6) {
-    display: none;
-  }
-}
-@media (min-width: 580px) and (max-width: 620px) {
-  #desktop a:nth-child(-n + 6) {
-    display: grid;
-  }
-  #desktop a:nth-child(n + 7) {
-    display: none;
   }
 }
 @media (max-width: 360px) {

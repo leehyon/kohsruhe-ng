@@ -200,11 +200,11 @@ node scripts/memos-fetch.mjs
 ## 预览范围
 
 - 首页标题每 5.2 秒轮换一组文案，共用的词始终保留，每次改口都先划掉原词，再解码新词。点击或按 Enter 可换句；悬停、聚焦、移出视口或切到后台时暂停轮换，开启减少动态效果时只手动切换。动效改编自 pseudoyuOS 的 MachineHome（[MIT 许可](public/pseudoyuOS-LICENSE.txt)）。
-- 栏目导航留在 40px 顶栏；窗口变窄时从右往左逐步收起链接，`More` 只列出顶栏已收起的栏目。`DAY` / `NIGHT` 按钮切换时宽度不变。
+- 栏目导航留在 40px 顶栏左侧；窗口变窄时从右往左把放不下的栏目移入最右侧的图标抽屉（可访问名称 `Channels`，`<details>` / `<summary>`，禁用 JavaScript 时也能展开；当前栏目高亮，按 Esc、选择栏目或切换路由后关闭）；≤620px 时左侧不再显示频道链接，全部栏目都在右侧抽屉中。不再使用 `More` 溢出菜单。`DAY` / `NIGHT` 按钮切换时宽度不变。窄屏不显示状态栏时钟，页脚只注明本地时间来自访客设备。
 - 标签页隐藏时，头像切换为灰色取景框，标题显示 `SIGNAL LOST`。返回时立即恢复头像，显示 `REACQUIRED` 两秒后恢复页面标题；站内跳转则立即显示新标题。
 - 首页切换为单列时，简介使用整行宽度并自然换行，TRACE 与 CRT 等宽。
 - 鼠标悬停或用 Tab 聚焦导航、标题、文章或 CRT 控件时，黄色四角框跟随目标。触屏点按不显示取景框，开启减少动态效果时直接定位。取景框改编自同一许可下的 MachineLayer 和 machine.css。
-- 首页在 hero 下方展示最近 8 篇公开文章（Latest posts）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和可选的 Footprints 地图（未配置高德时整个区块隐藏）；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。状态栏时间来自访客设备。
+- 首页在 hero 下方展示最近 8 篇公开文章（Latest posts）。About 借鉴 pseudoyuOS 的 Whoami 区块，常驻在最新文章之后，包含站点简介和可选的 Footprints 地图（未配置高德时整个区块隐藏）；导航与全局搜索跳到 `/#whoami`，不替换最新文章。Blog、Memos、Photos、Media、Bookmarks 和 Lab 是独立页面（`/blog`、`/memos`、`/photos`、`/media`、`/bookmarks`、`/lab`）。Blog 列出全部公开文章，和首页共用 `/blog/:slug` 静态正文链接。Back to Blog 返回列表并恢复原条目焦点。状态栏时钟（宽屏可见）与本地时间来自访客设备。
 - About 档案卡的 `True name` 默认遮挡，长按或用键盘激活后显示 `ACCESS DENIED`；页面不保存真实姓名。`Mail` 为可点击的邮箱地址。
 - 状态栏右侧的 `CTRL K >#` 按钮（或页面任意位置的 `/`、`Ctrl+K` / `⌘K`）打开一个全局搜索面板，样式改编自 pseudoyuOS 的 `⌘K` 面板（同一 MIT 许可）。面板独立打开，不继承 TERM 的查询；首次打开时按需通过同源请求加载带内容哈希的公开文章全文索引，避免跨版本复用旧索引；加载成功后在当前页面复用。浏览器内匹配栏目名（含中文别名）、年份和文章编号快捷匹配、文章标题/摘要/标签（与 TERM 共用同一规则：去除首尾空白、忽略大小写、子串匹配）、仅出现在正文中的词，以及静态书签的标题、来源和摘要；结果按栏目 → 文章元数据 → 仅正文 → 书签排列，同一文章只出现一次。索引加载失败时仍可搜索栏目、文章元数据和书签；关闭再打开会重新请求索引，不自动循环重试。方向键选择、Enter 打开、Esc 或点背景关闭并把焦点还给打开前的元素；Tab 只在面板内循环。搜索打开时，按键和滑动不会切换或关闭下方的照片。面板不索引 Memos 正文或 LIVE 内容，也不改变 CRT 状态。
 - 原生滚动条已隐藏（`scrollbar-width: none`），滚动方式不变（滚轮、键盘、触摸）；窗口右边缘的街道地图空隙里画一把刻度尺：每 5% 一个刻度，首页各区块（hero、Latest posts、About）各有一道横线，屏幕正在读的那一道为黄色，上下两条横线标出当前视口覆盖的页面范围。刻度尺只作指示，`pointer-events: none`；窗口右侧没有地图边距时（手机，≤620px）不显示。改编自同一许可下的 motion.ts（reticle）和 machine.css。
