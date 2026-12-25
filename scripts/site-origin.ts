@@ -12,3 +12,9 @@ export function resolveSiteOrigin(value: string | undefined = process.env.SITE_U
     throw new Error(SITE_URL_ERROR, { cause: error });
   }
 }
+
+export function requireSiteOrigin(value: string | undefined = process.env.SITE_URL): string {
+  if (value === undefined)
+    throw new Error('SITE_URL is required for npm run build:release; set it to the public HTTP(S) origin');
+  return resolveSiteOrigin(value);
+}

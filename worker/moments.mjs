@@ -13,7 +13,7 @@
 /** @typedef {{ baseUrl: string, token?: string, tag: string, pageSize?: number }} MemosConfig */
 
 export const DEFAULT_BASE_URL = 'https://memos.kohsruhe.com';
-export const DEFAULT_PUBLISH_TAG = 'kohsruhe';
+export const DEFAULT_PUBLISH_TAG = 'post';
 
 const TAG_PATTERN = /^[\p{L}\p{N}_-]+$/u;
 const MAX_PAGES = 40; // Leave room for the KV write within the Workers Free subrequest limit.

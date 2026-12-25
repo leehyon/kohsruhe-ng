@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vue-tsc --noEmit && vite-ssg build",
+    "build:release": "node scripts/require-site-origin.mjs && npm run build",
     "bookmarks:refresh": "node scripts/bookmarks-refresh.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "playwright test"

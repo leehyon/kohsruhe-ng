@@ -6,7 +6,7 @@
 // Configuration comes from the environment, or from ~/.config/kohsruhe/memos.env (override with MEMOS_ENV_FILE):
 //   MEMOS_BASE_URL    default https://memos.kohsruhe.com
 //   MEMOS_TOKEN       personal access token, optional: without it only public records are visible
-//   MEMOS_PUBLISH_TAG default kohsruhe
+//   MEMOS_PUBLISH_TAG default post
 //   MEMOS_PAGE_SIZE   default 50
 //
 // Run by hand: node scripts/memos-fetch.mjs [--json out.json]

@@ -175,7 +175,7 @@ async function copyCode(event: MouseEvent) {
         </nav>
         <template v-for="year in years" :key="year">
           <h3>{{ year }}</h3>
-          <ArchiveFeed :posts="posts.filter(post => post.year === year)" dated />
+          <ArchiveFeed :posts="posts.filter(post => post.year === year)" />
         </template>
         <p v-if="!posts.length">No posts yet.</p>
       </template>

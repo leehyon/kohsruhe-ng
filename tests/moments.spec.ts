@@ -17,7 +17,7 @@ test('Memos sorts by the actual instant across offsets and fractional precisions
     { ...publicMemo, name: 'memos/submillisecond', createTime: '2026-01-02T07:00:00.500001+08:00' },
   ];
   const moments = await fetchPublishedMoments(
-    { baseUrl: 'https://memos.example.test', tag: 'kohsruhe' },
+    { baseUrl: 'https://memos.example.test', tag: 'post' },
     async () => Response.json({ memos: records }),
   );
   expect(moments.map((moment) => moment.id)).toEqual([
@@ -26,19 +26,19 @@ test('Memos sorts by the actual instant across offsets and fractional precisions
 });
 
 test('Memos removes only the publish tag and its surrounding spacing', () => {
-  expect(displayText('甲\n#kohsruhe 乙', 'kohsruhe')).toBe('甲\n乙');
-  expect(displayText('甲\r\n#kohsruhe\r\n乙', 'kohsruhe')).toBe('甲\n乙');
-  expect(displayText('#kohsruhe 开头', 'kohsruhe')).toBe('开头');
-  expect(displayText('前面 #kohsruhe 后面', 'kohsruhe')).toBe('前面 后面');
-  expect(displayText('第一段\n\n#kohsruhe\n\n第二段', 'kohsruhe')).toBe('第一段\n\n第二段');
-  expect(displayText('第一段\n#kohsruhe\n第二段', 'kohsruhe')).toBe('第一段\n第二段');
-  expect(displayText('#kohsruhe\n\n第一段', 'kohsruhe')).toBe('第一段');
-  expect(displayText('#kohsruhe #kohsruhe', 'kohsruhe')).toBe('');
-  expect(displayText('甲 #kohsruhe #other 乙', 'kohsruhe')).toBe('甲 #other 乙');
-  expect(displayText('#kohsruhe2 与 #kohsruhe-one', 'kohsruhe')).toBe('#kohsruhe2 与 #kohsruhe-one');
-  expect(displayText('标题\n    缩进  保留 #kohsruhe\n\n  下一段', 'kohsruhe'))
+  expect(displayText('甲\n#post 乙', 'post')).toBe('甲\n乙');
+  expect(displayText('甲\r\n#post\r\n乙', 'post')).toBe('甲\n乙');
+  expect(displayText('#post 开头', 'post')).toBe('开头');
+  expect(displayText('前面 #post 后面', 'post')).toBe('前面 后面');
+  expect(displayText('第一段\n\n#post\n\n第二段', 'post')).toBe('第一段\n\n第二段');
+  expect(displayText('第一段\n#post\n第二段', 'post')).toBe('第一段\n第二段');
+  expect(displayText('#post\n\n第一段', 'post')).toBe('第一段');
+  expect(displayText('#post #post', 'post')).toBe('');
+  expect(displayText('甲 #post #other 乙', 'post')).toBe('甲 #other 乙');
+  expect(displayText('#post2 与 #post-one', 'post')).toBe('#post2 与 #post-one');
+  expect(displayText('标题\n    缩进  保留 #post\n\n  下一段', 'post'))
     .toBe('标题\n    缩进  保留\n\n  下一段');
-  expect(displayText('甲\u3000#kohsruhe\u3000乙', 'kohsruhe')).toBe('甲 乙');
+  expect(displayText('甲\u3000#post\u3000乙', 'post')).toBe('甲 乙');
 });
 
 test('Memos is a page of its own that shows what the endpoint returns and stays out of TERM', async ({ page }) => {
@@ -176,8 +176,8 @@ test('channel switches start at the top and browser history restores scroll', as
 
 const SNAPSHOT_KEY = 'moments:published:v1';
 const publicMemo = {
-  name: 'memos/4', content: '公开带标签 #kohsruhe', visibility: 'PUBLIC',
-  tags: ['kohsruhe'], createTime: '2026-12-19T09:00:00Z',
+  name: 'memos/4', content: '公开带标签 #post', visibility: 'PUBLIC',
+  tags: ['post'], createTime: '2026-12-19T09:00:00Z',
 };
 
 interface UpstreamMemo {
@@ -219,10 +219,10 @@ function mockUpstream(records: UpstreamMemo[]) {
   globalThis.fetch = async (input) => {
     const url = new URL(input instanceof Request ? input.url : input);
     expect(url.pathname).toBe('/api/memos');
-    expect(url.searchParams.get('filter')).toBe(publishFilter('kohsruhe'));
+    expect(url.searchParams.get('filter')).toBe(publishFilter('post'));
     return Response.json({
       memos: records.filter((record) =>
-        record.parent == null && record.visibility === 'PUBLIC' && record.tags.includes('kohsruhe')),
+        record.parent == null && record.visibility === 'PUBLIC' && record.tags.includes('post')),
     });
   };
   return () => {
@@ -235,10 +235,10 @@ async function expectRevokedWithoutCollateral(
 ) {
   const { env, call, sync } = workerFixture();
   const kept: UpstreamMemo = {
-    ...publicMemo, name: 'memos/keep', content: '保留 #kohsruhe', createTime: '2026-12-19T09:00:00Z',
+    ...publicMemo, name: 'memos/keep', content: '保留 #post', createTime: '2026-12-19T09:00:00Z',
   };
   const target: UpstreamMemo = {
-    ...publicMemo, name: 'memos/target', content: '撤回 #kohsruhe', createTime: '2026-12-18T09:00:00Z',
+    ...publicMemo, name: 'memos/target', content: '撤回 #post', createTime: '2026-12-18T09:00:00Z',
   };
   const records = [kept, target];
   const restore = mockUpstream(records);
@@ -267,10 +267,10 @@ async function expectRevokedWithoutCollateral(
 }
 
 test('scheduled sync writes only public top-level moments, and visitor requests never call Memos', async () => {
-  expect(publishFilter('kohsruhe')).toBe('parent == null && visibility == "PUBLIC" && "kohsruhe" in tags');
-  expect(displayText('see #kohsruhe this', 'kohsruhe')).toBe('see this');
-  expect(displayText('#kohsruhe', 'kohsruhe')).toBe('');
-  expect(displayText('a#kohsruhe b', 'kohsruhe')).toBe('a#kohsruhe b');
+  expect(publishFilter('post')).toBe('parent == null && visibility == "PUBLIC" && "post" in tags');
+  expect(displayText('see #post this', 'post')).toBe('see this');
+  expect(displayText('#post', 'post')).toBe('');
+  expect(displayText('a#post b', 'post')).toBe('a#post b');
 
   const { entries, call, scheduled } = workerFixture();
   expect((await call()).status).toBe(503);
@@ -279,7 +279,7 @@ test('scheduled sync writes only public top-level moments, and visitor requests 
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     expect(url.pathname).toBe('/api/memos');
-    expect(url.searchParams.get('filter')).toBe(publishFilter('kohsruhe'));
+    expect(url.searchParams.get('filter')).toBe(publishFilter('post'));
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer upstream-token');
     pageTokens.push(url.searchParams.get('page_token'));
     if (pageTokens.length === 1) {
@@ -365,7 +365,7 @@ test('manual sync removes a memo changed to PRIVATE without dropping the others'
 
 test('manual sync removes a memo whose publish tag was removed without dropping the others', async () => {
   await expectRevokedWithoutCollateral((_records, target) => {
-    target.tags = target.tags.filter((tag) => tag !== 'kohsruhe');
+    target.tags = target.tags.filter((tag) => tag !== 'post');
   });
 });
 
@@ -417,7 +417,7 @@ test('all upstream pages share one deadline', async () => {
       signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
     });
   };
-  await expect(fetchPublishedMoments({ baseUrl: 'https://memos.example.test', tag: 'kohsruhe' }, fetchPage))
+  await expect(fetchPublishedMoments({ baseUrl: 'https://memos.example.test', tag: 'post' }, fetchPage))
     .rejects.toThrow(/timeout|timed out/i);
   expect(signals).toHaveLength(2);
   expect(signals[1]).toBe(signals[0]);

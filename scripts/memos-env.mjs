@@ -3,7 +3,7 @@
 //
 //   MEMOS_BASE_URL     default https://memos.kohsruhe.com
 //   MEMOS_TOKEN        personal access token, optional: without it only public records are visible
-//   MEMOS_PUBLISH_TAG  default kohsruhe
+//   MEMOS_PUBLISH_TAG  default post
 //   MEMOS_PAGE_SIZE    default 50
 //
 // Existing environment variables win over the file; MEMOS_ENV_FILE points at another file.

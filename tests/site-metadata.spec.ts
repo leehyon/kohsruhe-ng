@@ -136,5 +136,5 @@ test('static 404 page and Cloudflare asset routing avoid a SPA fallback', () => 
   );
   expect(config.assets.directory).toBe('./dist');
   expect(config.assets.not_found_handling).toBe('404-page');
-  expect(config.assets.run_worker_first).toEqual(['/api/*']);
+  expect(config.assets.run_worker_first).toEqual(['/api/*', '/_AMapService/*']);
 });

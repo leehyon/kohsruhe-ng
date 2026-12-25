@@ -22,7 +22,7 @@ npm run dev
 
 **Cloudflare 资源现状（2026-12-24 实测）：** Worker `kohsruhe` 已部署，`kohsruhe.com` 与 `www.kohsruhe.com` 已绑定到该 Worker；`MOMENTS_KV`（id `6cd928ebae5b47f2a54f94441e605b79`）已绑定，`/api/moments` 返回快照；`not_found_handling: "404-page"` 生效，未知页面与未知 `/api/*` 返回 404。构建已提供 `VITE_AMAP_KEY`，`AMAP_SECURITY_JSCODE` 已作为 Worker secret 配置（`/_AMapService` 未返回 503）。未验证：Cron `0 19 * * *` 是否实际触发、`MEMOS_TOKEN` 与 `MOMENTS_SYNC_TOKEN` 是否已设置、线上地图实际渲染、KV 快照年龄。旧站 URL 不做映射，直接 404（见 [DR-006](docs/decisions/kohsruhe-decision-records.md#dr-006--切换到正式域名不做旧站-url-映射)）。
 
-构建期站点来源统一由 `SITE_URL` 提供：HTML 预渲染的 canonical、`og:title` / `og:url` / `og:image` / `og:description`，以及 `/rss.xml` 和 `/sitemap.xml` 都使用同一份来源与校验。未设置时默认 `http://127.0.0.1:4173`；显式值只能包含协议、主机和可选端口，带路径、查询、锚点、凭据或使用非 HTTP(S) 协议等非法值会使构建失败并指出 `SITE_URL`。发布来源不从浏览器地址或请求 `Host` 推断，也不使用第二个域名环境变量。canonical 与 `og:url` 使用页面公开路径，不带查询或锚点，About 锚点仍归到 `/`；`og:image` 复用同源绝对 `/avatar.webp`。这些元数据在预渲染 HTML 中直接输出，浏览器标题动效中的 `SIGNAL LOST` / `REACQUIRED` 不会进入分享标题。
+构建期站点来源统一由 `SITE_URL` 提供：HTML 预渲染的 canonical、`og:title` / `og:url` / `og:image` / `og:description`，以及 `/rss.xml` 和 `/sitemap.xml` 都使用同一份来源与校验。普通 `npm run build` 未设置时默认 `http://127.0.0.1:4173`；发布构建使用 `npm run build:release`，必须显式提供合法的 `SITE_URL`，缺失或非法时在构建开始前失败并指出原因，不回退到本机默认值。显式值只能包含协议、主机和可选端口，带路径、查询、锚点、凭据或使用非 HTTP(S) 协议等非法值会使构建失败并指出 `SITE_URL`。发布来源不从浏览器地址或请求 `Host` 推断，也不使用第二个域名环境变量。canonical 与 `og:url` 使用页面公开路径，不带查询或锚点，About 锚点仍归到 `/`；`og:image` 复用同源绝对 `/avatar.webp`。这些元数据在预渲染 HTML 中直接输出，浏览器标题动效中的 `SIGNAL LOST` / `REACQUIRED` 不会进入分享标题。
 
 验证 Cloudflare 静态资源与 Worker 路由的实际状态码和 Content-Type 时，请在本地运行 Wrangler（例如 `npx wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/kohsruhe-wrangler`），不要用 `npm run preview` 的状态码代替 Cloudflare 路由验证；该本地验证不需要真实 KV、Memos 或 Cloudflare 凭据。预期已知静态页返回 `200`，未知页面与不存在的文章返回 `404` + HTML（`404.html`），未知 `/api/*` 返回 `404` + JSON，本地空 KV 的 `/api/moments` 返回 `503` + JSON。
 
@@ -69,7 +69,7 @@ status: draft
   ```
 
 - 旧站 `content/posts` 中 31 篇公开中文文章和周报已迁移，保留原日期和标签；当前正文地址统一为 `/blog/<slug>`，不再沿用旧站路径。旧站草稿和英文版不迁移。Hugo 相册改用 Markdown 图片，Mermaid 源码保留在正文中；旧站开篇音乐不迁移，非本站域名的插图改为链接。
-- `/rss.xml` 提供公开文章摘要订阅，`/sitemap.xml` 列出静态栏目、标签和文章。两者与页面分享元数据共用构建期的 `SITE_URL`，默认 `http://127.0.0.1:4173`；对外部署前用 `SITE_URL=https://preview.example.org npm run build` 指定实际站点来源（仅协议、主机和可选端口）。不要直接发布带本地地址的构建产物。
+- `/rss.xml` 只包含公开 Blog 文章的摘要订阅，不含其他栏目、Memos 或 LIVE；栏目页与标签页只出现在 `/sitemap.xml`，后者同时列出静态栏目和文章。两者与页面分享元数据共用构建期的 `SITE_URL`：普通 `npm run build` 默认 `http://127.0.0.1:4173`，对外部署必须用 `SITE_URL=https://kohsruhe.com npm run build:release` 显式提供实际站点来源（仅协议、主机和可选端口）；缺失或非法时发布构建会直接失败。不要直接发布带本地地址的构建产物。
 
 ## 管理 Photos
 
@@ -155,7 +155,7 @@ Tools:
 
 Memos 由同源 `GET /api/moments` 提供。生产只读 Workers KV 的最新公开快照，不会因访客访问而请求 Memos。本地 `npm run dev` 和 `npm run preview` 仍直读 Memos，复用生产同步的发布规则（见 [ADR-002](docs/decisions/kohsruhe-decision-records.md)）。
 
-发布条件：顶层速记、`visibility == "PUBLIC"`、带发布标签 `post`（在 `wrangler.jsonc` 的 `vars.MEMOS_PUBLISH_TAG` 配置）。回复和非公开速记即使带标签也不会返回；返回文本会去掉发布标签本身。
+发布条件：顶层速记、`visibility == "PUBLIC"`、带发布标签 `post`（在 `wrangler.jsonc` 的 `vars.MEMOS_PUBLISH_TAG` 配置，代码默认值同为 `post`）。回复和非公开速记即使带标签也不会返回；返回文本会去掉发布标签本身。
 
 本地读取 Memos 需要把配置写到仓库外，`node scripts/memos-fetch.mjs` 和 vite 中间件都会读它：
 
@@ -166,13 +166,13 @@ chmod 600 ~/.config/kohsruhe/memos.env
 node scripts/memos-fetch.mjs
 ```
 
-`MEMOS_BASE_URL`（默认实例地址）、`MEMOS_PUBLISH_TAG`（发布标签，本项目固定为 `post`）、`MEMOS_PAGE_SIZE`（默认 50）可选；`MEMOS_ENV_FILE` 可指向其他文件；环境变量优先于文件。没有 token 时以匿名方式访问，是否可读由 Memos 实例决定。
+`MEMOS_BASE_URL`（默认实例地址）、`MEMOS_PUBLISH_TAG`（发布标签，默认 `post`，与 `wrangler.jsonc` 的 `vars.MEMOS_PUBLISH_TAG` 一致）、`MEMOS_PAGE_SIZE`（默认 50）可选；`MEMOS_ENV_FILE` 可指向其他文件；环境变量优先于文件。没有 token 时以匿名方式访问，是否可读由 Memos 实例决定。
 
 脚本、dev 中间件和 Worker 用同一份规则；`scripts/memos-fetch.mjs` 打印命中的记录和诊断信息（公开但没标签、带标签但不公开）。
 
 ### 生产部署与手动同步
 
-1. 登录目标 Cloudflare 账户后，运行 `npm run build` 和 `npx wrangler deploy`。首次部署时 Wrangler 可以为 `MOMENTS_KV` 创建命名空间并回填 ID；如已有专用于 Memos 的命名空间，可在 `wrangler.jsonc` 的对应绑定中填写它的 `id`。
+1. 登录目标 Cloudflare 账户后，运行 `SITE_URL=https://kohsruhe.com npm run build:release` 和 `npx wrangler deploy`。首次部署时 Wrangler 可以为 `MOMENTS_KV` 创建命名空间并回填 ID；如已有专用于 Memos 的命名空间，可在 `wrangler.jsonc` 的对应绑定中填写它的 `id`。
 2. 如果 Memos 不允许匿名读取公开记录，用 `npx wrangler secret put MEMOS_TOKEN` 设置上游令牌。用 `npx wrangler secret put MOMENTS_SYNC_TOKEN` 设置独立的随机手动同步密钥（如用 `openssl rand -hex 32` 生成）。未设置时，手动入口关闭；两个密钥都不要写入仓库。启用 Footprints 时，另用 `npx wrangler secret put AMAP_SECURITY_JSCODE` 设置高德安全密钥，并在构建时设置公开的 `VITE_AMAP_KEY`（见“About 与 Footprints”）。
 3. 首次部署后手动同步一次，不必等到北京时间次日 `03:00`。在 Bash 中运行以下命令，将 `WORKER_URL` 设为实际部署地址（不带结尾 `/`）：
 
