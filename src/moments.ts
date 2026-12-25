@@ -11,6 +11,11 @@ export interface Moment {
   text: string;
 }
 
+export interface MomentView extends Moment {
+  /** Rendered Markdown HTML; absent when rendering failed so the page shows `text` as plain text. */
+  html?: string;
+}
+
 // 'idle' is the prerendered state: nothing is fetched until the page has hydrated.
 export type MomentsState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -47,9 +52,35 @@ function parseMoments(body: unknown): Moment[] {
   });
 }
 
+// Markdown rendering is loaded on demand after the snapshot arrives. Any import or render failure
+// falls back to the original plain text rather than dropping a memo from the timeline.
+async function renderMoments(list: Moment[]): Promise<MomentView[]> {
+  if (!list.length)
+    return [];
+  let renderer: typeof import('./memos-markdown');
+  try {
+    renderer = await import('./memos-markdown');
+  } catch {
+    console.warn('Memos Markdown renderer unavailable; showing plain text');
+    return list;
+  }
+  let failed = false;
+  const rendered = list.map((moment, index) => {
+    try {
+      return { ...moment, html: renderer.renderMemoMarkdown(moment.text, `memo-${index}`) };
+    } catch {
+      failed = true;
+      return { ...moment };
+    }
+  });
+  if (failed)
+    console.warn('Memos Markdown rendering failed; showing plain text');
+  return rendered;
+}
+
 // Each visit reads the current snapshot after hydration, including after a failed visit.
 export function useMoments() {
-  const moments = ref<Moment[]>([]);
+  const moments = ref<MomentView[]>([]);
   const state = ref<MomentsState>('idle');
   const controller = new AbortController();
   const { signal } = controller;
@@ -66,7 +97,10 @@ export function useMoments() {
       } catch {
         throw new Error('GET /api/moments: invalid JSON');
       }
-      moments.value = parseMoments(body);
+      const rendered = await renderMoments(parseMoments(body));
+      if (signal.aborted)
+        return false;
+      moments.value = rendered;
       state.value = 'ready';
     } catch (error) {
       if (!signal.aborted) {

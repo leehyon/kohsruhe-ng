@@ -140,15 +140,198 @@ test('Memos page reports empty, unavailable and single-record states', async ({ 
 
 test('Memos wraps long links on a phone and renders line breaks', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const text = `https://example.com/${'a'.repeat(100)}\n\n第二段`;
+  const url = `https://example.com/${'a'.repeat(100)}`;
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ ...MOMENTS[0], text: `${url}\n\n第二段` }] },
+  }));
+  await page.goto('/memos');
+  const body = page.locator('.memo-body');
+  await expect(body).toBeVisible();
+  await expect(body.locator('p')).toHaveCount(2);
+  const link = body.locator('a');
+  await expect(link).toHaveText(url);
+  await expect(link).toHaveAttribute('href', url);
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(body.locator('p').nth(1)).toHaveText('第二段');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('Memos renders Markdown formatting, task lists, code, tables, links and footnotes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const text = [
+    '# 标题',
+    '',
+    '段落 **粗体** *斜体* ~~删除线~~ `inline` 和 #tag',
+    '下一行',
+    '',
+    '## 子标题',
+    '',
+    '> 引用文字',
+    '',
+    '- 无序一',
+    '- 无序二',
+    '',
+    '1. 有序一',
+    '2. 有序二',
+    '',
+    '- [ ] 待办',
+    '- [x] 完成',
+    '',
+    '```js',
+    `const longLine = '${'x'.repeat(120)}';`,
+    '```',
+    '',
+    '| 列 A | 列 B |',
+    '| --- | --- |',
+    '| 1 | 2 |',
+    '',
+    '[外链](https://example.com/path) 与 [站内](/blog)',
+    '',
+    '脚注引用[^1]',
+    '',
+    '[^1]: 脚注正文',
+  ].join('\n');
   await page.route('**/api/moments', (route) => route.fulfill({
     json: { moments: [{ ...MOMENTS[0], text }] },
   }));
   await page.goto('/memos');
-  const body = page.locator('.timeline p');
+  const body = page.locator('.memo-body');
   await expect(body).toBeVisible();
-  expect(await body.innerText()).toBe(text);
+
+  // headings are clamped below the page h1/h2
+  await expect(body.locator('h3')).toHaveText('标题');
+  await expect(body.locator('h4')).toHaveText('子标题');
+  await expect(body.locator('h1, h2')).toHaveCount(0);
+  await expect(body.locator('strong')).toHaveText('粗体');
+  await expect(body.locator('em')).toHaveText('斜体');
+  await expect(body.locator('s')).toHaveText('删除线');
+  await expect(body.locator(':not(pre) > code')).toHaveText('inline');
+  await expect(body).toContainText('#tag');
+  await expect(body.locator('a', { hasText: '#tag' })).toHaveCount(0);
+  await expect(body.locator('br')).toHaveCount(1);
+
+  await expect(body.locator('blockquote')).toContainText('引用文字');
+  await expect(body.locator('ul:not(.contains-task-list) > li')).toHaveText(['无序一', '无序二']);
+  await expect(body.locator(':scope > ol > li')).toHaveText(['有序一', '有序二']);
+  const tasks = body.locator('li.task-list-item');
+  await expect(tasks).toHaveText(['待办', '完成']);
+  await expect(tasks.locator('input[type="checkbox"]')).toHaveCount(2);
+  await expect(tasks.nth(0).locator('input')).not.toBeChecked();
+  await expect(tasks.nth(1).locator('input')).toBeChecked();
+  await expect(tasks.nth(0).locator('input')).toBeDisabled();
+
+  // code keeps its language label, highlights, and scrolls horizontally instead of wrapping
+  const code = body.locator('.memo-code');
+  await expect(code.locator('.memo-code-language')).toHaveText('js');
+  await expect(code.locator('pre code')).toHaveClass(/language-js/);
+  await expect(code.locator('.hljs-keyword').first()).toHaveText('const');
+  const codeMetrics = await code.locator('pre').evaluate((pre) => {
+    const style = getComputedStyle(pre);
+    return {
+      whiteSpace: style.whiteSpace,
+      overflowX: style.overflowX,
+      overflowWrap: style.overflowWrap,
+      scrollWidth: pre.scrollWidth,
+      clientWidth: pre.clientWidth,
+    };
+  });
+  expect(codeMetrics.whiteSpace).toBe('pre');
+  expect(codeMetrics.overflowX).toBe('auto');
+  expect(codeMetrics.overflowWrap).toBe('normal');
+  expect(codeMetrics.scrollWidth).toBeGreaterThan(codeMetrics.clientWidth);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  await expect(body.locator('table th')).toHaveText(['列 A', '列 B']);
+  await expect(body.locator('table td')).toHaveText(['1', '2']);
+
+  const external = body.locator('a', { hasText: '外链' });
+  await expect(external).toHaveAttribute('href', 'https://example.com/path');
+  await expect(external).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(external).toHaveAttribute('target', '_blank');
+  const internal = body.locator('a', { hasText: '站内' });
+  await expect(internal).toHaveAttribute('href', '/blog');
+  await expect(internal).not.toHaveAttribute('rel', /noopener/);
+
+  const footnote = body.locator('.footnote-ref a');
+  await expect(footnote).toHaveCount(1);
+  const footnoteId = await body.locator('.footnote-item').getAttribute('id');
+  expect(footnoteId).toMatch(/^fn-/);
+  await expect(footnote).toHaveAttribute('href', `#${footnoteId}`);
+  await expect(body.locator('.footnotes')).toContainText('脚注正文');
+
+  // night mode switches the code palette to the light-on-dark tokens
+  await page.getByRole('button', { name: 'Switch to night mode' }).click();
+  await expect(page.locator('.site')).toHaveClass(/night/);
+  expect(await body.locator('.hljs-keyword').first().evaluate((node) => getComputedStyle(node).color))
+    .toBe('rgb(239, 167, 187)');
+  expect(await body.locator('.memo-code').evaluate((node) => getComputedStyle(node).backgroundColor))
+    .not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test('Memos escapes raw HTML and rejects dangerous links', async ({ page }) => {
+  const text = [
+    '<script>window.__memoXss = "script"</script>',
+    '',
+    '<img src=x onerror="window.__memoXss = \'onerror\'">',
+    '',
+    '[js](javascript:alert(1))',
+    '[js2](javascript:window.__memoXss="js")',
+    '[data](data:text/html;base64,PHNjcmlwdD53aW5kb3cuX19tZW1vWHNzPSJkYXRhIjwvc2NyaXB0Pg==)',
+    '',
+    '![img](javascript:window.__memoXss="img")',
+  ].join('\n');
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ ...MOMENTS[0], text }] },
+  }));
+  await page.goto('/memos');
+  const body = page.locator('.memo-body');
+  await expect(body).toBeVisible();
+  await expect(body).toContainText('<script>');
+  await expect(body).toContainText('onerror=');
+  await expect(body.locator('script')).toHaveCount(0);
+  await expect(body.locator('[onerror]')).toHaveCount(0);
+  await expect(body.locator('img')).toHaveCount(0);
+  const unsafe = await body.evaluate((element) =>
+    [...element.querySelectorAll('[href], [src]')].map((node) =>
+      (node.getAttribute('href') ?? node.getAttribute('src') ?? '').toLowerCase()),
+  );
+  expect(unsafe.filter((url) => url.startsWith('javascript:') || url.startsWith('data:'))).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { __memoXss?: string }).__memoXss)).toBeUndefined();
+});
+
+test('Memos falls back to plain text when Markdown rendering throws', async ({ page }) => {
+  const text = '**粗体**\n\n- 列表';
+  const warnings: string[] = [];
+  page.on('console', (message) => { if (message.type() === 'warning') warnings.push(message.text()); });
+  await page.route('**/assets/memos-markdown-*.js', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: 'export function renderMemoMarkdown() { throw new Error("render failed"); }',
+  }));
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ ...MOMENTS[0], text }] },
+  }));
+  await page.goto('/memos');
+  const plain = page.locator('.timeline .memo-plain');
+  await expect(plain).toBeVisible();
+  expect(await plain.innerText()).toBe(text);
+  await expect(page.locator('.timeline .memo-body')).toHaveCount(0);
+  expect(warnings.join('\n')).toContain('Memos Markdown rendering failed');
+  expect(warnings.join('\n')).not.toContain('粗体');
+});
+
+test('Memos falls back to plain text when the Markdown renderer cannot load', async ({ page }) => {
+  const text = '# 标题\n\n段落';
+  await page.route('**/assets/memos-markdown-*.js', (route) => route.abort());
+  await page.route('**/api/moments', (route) => route.fulfill({
+    json: { moments: [{ ...MOMENTS[0], text }] },
+  }));
+  await page.goto('/memos');
+  const plain = page.locator('.timeline .memo-plain');
+  await expect(plain).toBeVisible();
+  expect(await plain.innerText()).toBe(text);
+  await expect(page.locator('.timeline .memo-body')).toHaveCount(0);
 });
 
 test('channel switches start at the top and browser history restores scroll', async ({ page }) => {
