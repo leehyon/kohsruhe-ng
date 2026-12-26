@@ -1,4 +1,5 @@
 import { REMARK42_HOST, REMARK42_SITE_ID, remarkThreadUrl, type RemarkTheme } from './remark42';
+import { REMARK42_DARK_PROPERTIES, REMARK42_LIGHT_PROPERTIES } from './remark42-theme';
 
 export interface Remark42Config {
   host: string;
@@ -11,6 +12,7 @@ export interface Remark42Config {
   max_shown_comments?: number;
   simple_view?: boolean;
   custom_properties?: Record<string, string>;
+  custom_properties_dark?: Record<string, string>;
 }
 
 export interface Remark42Instance {
@@ -108,8 +110,7 @@ export async function mountRemark42({ node, theme, pageTitle }: MountRemark42Opt
     page_title: pageTitle,
     max_shown_comments: 20,
     simple_view: true,
-    custom_properties: {
-      '--font-family': '"IBM Plex Sans", system-ui, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif',
-    },
+    custom_properties: REMARK42_LIGHT_PROPERTIES,
+    custom_properties_dark: REMARK42_DARK_PROPERTIES,
   });
 }

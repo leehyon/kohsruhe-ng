@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { readBlog } from '../scripts/blog';
+import { REMARK42_DARK_PROPERTIES, REMARK42_LIGHT_PROPERTIES } from '../src/remark42-theme';
 
 const REMARK_HOST = 'https://comments.kohsruhe.com';
 const SLUG = 'cusdis-to-remark42';
@@ -20,6 +21,8 @@ interface RemarkSpy {
     pageTitle: string;
     remarkId: string | null;
     id: string | null;
+    customProperties: Record<string, string> | null;
+    customPropertiesDark: Record<string, string> | null;
   }>;
   themes: string[];
   destroyed: number;
@@ -48,6 +51,8 @@ const mockWidget = `(() => {
         pageTitle: config.page_title,
         remarkId: config.node?.dataset?.remarkId ?? null,
         id: config.node?.id ?? null,
+        customProperties: config.custom_properties ?? null,
+        customPropertiesDark: config.custom_properties_dark ?? null,
       });
       const frame = document.createElement('iframe');
       frame.className = 'remark42-mock';
@@ -233,6 +238,18 @@ test('article pages read the thread near the viewport and mount Remark42 only on
     remarkId: REMARK_ID,
     id: '',
   });
+  expect(spy?.created[0].customProperties).toMatchObject({
+    '--primary-background-color': '245, 242, 233',
+    '--primary-text-color': '25, 25, 29',
+    '--line-color': '213, 207, 194',
+    '--font-family': expect.stringContaining('IBM Plex Sans'),
+  });
+  expect(spy?.created[0].customPropertiesDark).toMatchObject({
+    '--primary-background-color': '20, 20, 20',
+    '--primary-text-color': '238, 234, 224',
+    '--line-color': '67, 65, 60',
+    '--font-family': expect.stringContaining('IBM Plex Sans'),
+  });
 
   await page.getByRole('link', { name: '← Back to Blog' }).click();
   await expect(page).toHaveURL(/\/blog$/);
@@ -412,4 +429,79 @@ test('comments follow day/night mode and fit at 1366px and 390px', async ({ page
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.comments')).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
+});
+
+const hexToTriplet = (hex: string) => {
+  const value = hex.trim().replace('#', '');
+  const [r, g, b] = [0, 2, 4].map(i => Number.parseInt(value.slice(i, i + 2), 16));
+  return `${r}, ${g}, ${b}`;
+};
+
+const LIGHT_TOKEN_MAP: Record<string, string> = {
+  '--primary-background-color': '--paper',
+  '--secondary-background-color': '--well',
+  '--primary-text-color': '--ink',
+  '--secondary-text-color': '--muted',
+  '--lighter-text-color': '--rivet',
+  '--deactivated-color': '--rivet',
+  '--inverse-text-color': '--well',
+  '--line-color': '--line',
+  '--line-brighter-color': '--rule',
+  '--highlight-color': '--light',
+  '--selection-color': '--rule',
+  '--ghost-color': '--rule',
+  '--primary-color': '--ink',
+  '--primary-brighter-color': '--muted',
+  '--link-color': '--ink',
+  '--link-hover-color': '--muted',
+};
+
+const DARK_TOKEN_MAP: Record<string, string> = {
+  '--primary-background-color': '--paper',
+  '--secondary-background-color': '--well',
+  '--primary-text-color': '--ink',
+  '--secondary-text-color': '--muted',
+  '--lighter-text-color': '--muted',
+  '--deactivated-color': '--muted',
+  '--line-color': '--line',
+  '--line-brighter-color': '--rule',
+  '--highlight-color': '--light',
+  '--selection-color': '--rule',
+  '--ghost-color': '--rule',
+};
+
+test('comment theme mirrors the site tokens in both modes', async ({ page }) => {
+  const readTokens = (selector: string) => page.evaluate((sel) => {
+    const element = document.querySelector(sel);
+    if (!element) throw new Error(`missing ${sel}`);
+    const style = getComputedStyle(element);
+    const tokens: Record<string, string> = {};
+    for (const name of ['--paper', '--well', '--ink', '--muted', '--rule', '--line', '--light', '--rivet']) {
+      tokens[name] = style.getPropertyValue(name).trim();
+    }
+    return tokens;
+  }, selector);
+
+  await page.goto(`/blog/${SLUG}`);
+  await expect(page.locator('article h1')).toBeVisible();
+  const light = await readTokens(':root');
+  for (const [variable, token] of Object.entries(LIGHT_TOKEN_MAP)) {
+    expect(REMARK42_LIGHT_PROPERTIES[variable], variable).toBe(hexToTriplet(light[token]!));
+  }
+
+  await page.getByRole('button', { name: 'Switch to night mode' }).click();
+  await expect(page.locator('.site')).toHaveClass(/\bnight\b/);
+  const dark = await readTokens('.site');
+  for (const [variable, token] of Object.entries(DARK_TOKEN_MAP)) {
+    expect(REMARK42_DARK_PROPERTIES[variable], variable).toBe(hexToTriplet(dark[token]!));
+  }
+
+  // The dark accent must be set explicitly: light values persist into the dark theme otherwise
+  expect(REMARK42_DARK_PROPERTIES).toMatchObject({
+    '--primary-color': '0, 153, 153',
+    '--primary-brighter-color': '0, 170, 170',
+    '--inverse-text-color': '255, 255, 255',
+    '--link-color': '0, 153, 153',
+    '--link-hover-color': '0, 170, 170',
+  });
 });
