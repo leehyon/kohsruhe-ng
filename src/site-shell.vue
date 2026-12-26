@@ -7,6 +7,7 @@ import ChannelLinks from './channel-links.vue';
 import FollowFrame from './follow-frame.vue';
 import MapSurround from './map-surround.vue';
 import { buildPageHead } from './page-meta';
+import { REMARK42_HOST } from './remark42';
 import SearchPalette from './search-palette.vue';
 import ScrollRuler from './scroll-ruler.vue';
 import { ABOUT_HASH, channels, night } from './site';
@@ -70,6 +71,11 @@ useHead(() => {
     meta: head.meta,
     link: [
       ...head.link,
+      // The comments widget is fetched from the comments origin only when a reader opens it;
+      // warm the connection while an article is parsed, nowhere else.
+      ...(post
+        ? [{ key: 'remark42-preconnect', rel: 'preconnect' as const, href: REMARK42_HOST, crossorigin: 'anonymous' as const }]
+        : []),
       { key: 'favicon', rel: 'icon', href: signalLost.value ? '/signal-lost.svg' : '/favicon.ico',
         sizes: signalLost.value ? 'any' : '16x16 32x32 48x48' },
     ],

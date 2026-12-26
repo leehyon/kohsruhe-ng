@@ -1,20 +1,62 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Remark42Instance } from './remark42-client';
 import { REMARK42_HOST, remarkId, remarkThreadUrl } from './remark42';
+import { fetchThread, threadRows, type Remark42Row, type Remark42Thread } from './remark42-thread';
 import { night } from './site';
 
+const FETCH_TIMEOUT = 15_000;
 const props = defineProps<{ slug: string; title: string }>();
 const id = computed(() => remarkId(props.slug));
 const threadUrl = computed(() => remarkThreadUrl(id.value));
+const section = ref<HTMLElement>();
 const mount = ref<HTMLElement>();
-const state = ref<'loading' | 'ready' | 'error'>('loading');
-let instance: Remark42Instance | undefined;
+const hydrated = ref(false);
+const state = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
+const thread = ref<Remark42Thread>();
+const rows = computed<Remark42Row[]>(() => thread.value ? threadRows(thread.value) : []);
+const embedRequested = ref(false);
+const embedState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
+let observer: IntersectionObserver | undefined;
 let disposed = false;
+let instance: Remark42Instance | undefined;
+let pending: AbortController | undefined;
 
 const currentTheme = () => night.value ? 'dark' : 'light';
 
+function formatDate(time: string) {
+  const date = new Date(time);
+  if (Number.isNaN(date.getTime())) return time;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 async function load() {
+  pending?.abort();
+  const controller = new AbortController();
+  pending = controller;
+  state.value = 'loading';
+  const timer = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT);
+  try {
+    const result = await fetchThread(threadUrl.value, controller.signal);
+    if (disposed || pending !== controller) return;
+    thread.value = result;
+    state.value = 'ready';
+  } catch {
+    if (!disposed && pending === controller) state.value = 'error';
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function openEmbed() {
+  embedRequested.value = true;
+  await nextTick();
+  await startEmbed();
+}
+
+async function startEmbed() {
+  embedState.value = 'loading';
   try {
     const { mountRemark42 } = await import('./remark42-client');
     if (disposed || !mount.value) return;
@@ -30,9 +72,9 @@ async function load() {
     }
     instance = handle;
     if (currentTheme() !== initialTheme) handle.changeTheme(currentTheme());
-    state.value = 'ready';
+    embedState.value = 'ready';
   } catch {
-    if (!disposed) state.value = 'error';
+    if (!disposed) embedState.value = 'error';
   }
 }
 
@@ -41,29 +83,77 @@ watch(night, () => {
 });
 
 onMounted(() => {
-  void load();
+  hydrated.value = true;
+  const target = section.value;
+  if (!target) return;
+  // Nothing is asked of the comments origin until the section is about to enter the viewport
+  if (!('IntersectionObserver' in window)) {
+    void load();
+    return;
+  }
+  observer = new IntersectionObserver((entries) => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer?.disconnect();
+    observer = undefined;
+    void load();
+  }, { rootMargin: '300px 0px' });
+  observer.observe(target);
 });
 
 onUnmounted(() => {
   disposed = true;
+  observer?.disconnect();
+  pending?.abort();
   instance?.destroy();
   instance = undefined;
 });
 </script>
 
 <template>
-  <section class="comments" aria-labelledby="comments-title">
+  <section ref="section" class="comments" aria-labelledby="comments-title">
     <h2 id="comments-title">Comments</h2>
-    <div ref="mount" class="comments-root" :data-remark-id="id"></div>
-    <p v-if="state !== 'ready'" class="comments-fallback">
+    <p v-if="!hydrated" class="comments-fallback">
       Comments need JavaScript. You can still read this post at its
       <a :href="threadUrl">permanent link</a>, or visit
       <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
     </p>
-    <p v-if="state === 'error'" class="comments-status" role="status">
-      Comments are unavailable right now. Try again later or visit
-      <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
-    </p>
+    <template v-else-if="!embedRequested">
+      <p v-if="state === 'loading'" class="comments-status" role="status">Loading comments…</p>
+      <div v-else-if="state === 'error'" class="comments-status" role="status">
+        Comments are unavailable right now.
+        <button type="button" class="comments-retry" @click="load">Try again</button>
+        or visit <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
+      </div>
+      <template v-else-if="state === 'ready'">
+        <ol v-if="rows.length" class="comment-list">
+          <li
+            v-for="row in rows"
+            :key="row.id"
+            class="comment-item"
+            :class="{ nested: row.depth > 0 }"
+            :style="{ '--depth': row.depth }"
+          >
+            <p class="comment-meta">
+              <span class="comment-author">{{ row.name }}</span>
+              <span v-if="row.admin" class="comment-admin">Admin</span>
+              <time :datetime="row.time">{{ formatDate(row.time) }}</time>
+            </p>
+            <div class="comment-body" v-html="row.html"></div>
+          </li>
+        </ol>
+        <p v-else class="comments-status">No comments yet.</p>
+      </template>
+      <!-- Writing stays open when the thread could not be read: the embed fetches it again -->
+      <button v-if="state === 'ready' || state === 'error'" type="button" class="comments-action" @click="openEmbed">Write a comment</button>
+    </template>
+    <template v-else>
+      <div v-if="embedState === 'error'" class="comments-status" role="status">
+        Comments are unavailable right now.
+        <button type="button" class="comments-retry" @click="startEmbed">Try again</button>
+        or visit <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
+      </div>
+    </template>
+    <div v-show="embedRequested && embedState !== 'error'" ref="mount" class="comments-root" :data-remark-id="id"></div>
   </section>
 </template>
 
@@ -103,6 +193,80 @@ onUnmounted(() => {
 .comments a {
   color: inherit;
   text-underline-offset: .22em;
+}
+.comment-list {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.comment-item {
+  min-width: 0;
+}
+.comment-item.nested {
+  margin-left: calc(var(--depth) * 18px);
+  padding-left: 12px;
+  border-left: 1px solid var(--rule);
+}
+.comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font: 600 11px/1.6 var(--mono);
+  letter-spacing: .04em;
+}
+.comment-meta time {
+  font-weight: 400;
+}
+.comment-admin {
+  padding: 0 4px;
+  border: 1px solid var(--rule);
+}
+.comment-body {
+  font-size: 15px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.comment-body :deep(p) {
+  margin: 0 0 6px;
+}
+.comment-body :deep(p:last-child) {
+  margin-bottom: 0;
+}
+.comment-body :deep(a) {
+  color: inherit;
+  text-underline-offset: .22em;
+}
+.comment-body :deep(code) {
+  font-family: var(--mono);
+  font-size: .9em;
+}
+.comment-body :deep(pre) {
+  overflow-x: auto;
+}
+.comment-body :deep(blockquote) {
+  margin: 6px 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--rule);
+  color: var(--muted);
+}
+.comments-action,
+.comments-retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  cursor: pointer;
+}
+.comments-action {
+  font-size: 14px;
 }
 @media print {
   .comments {

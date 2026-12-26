@@ -33,6 +33,7 @@ declare global {
 
 const SCRIPT_TIMEOUT = 12_000;
 let loading: Promise<Remark42Global> | undefined;
+let attempts = 0;
 
 function ensureGlobalConfig() {
   window.remark_config = {
@@ -53,7 +54,10 @@ function loadRemark42(): Promise<Remark42Global> {
     const script = document.createElement('script');
     script.type = 'module';
     script.async = true;
-    script.src = `${REMARK42_HOST}/web/embed.mjs`;
+    // A failed module script stays failed for its URL in the browser's module map, so a retry
+    // asks under a new query; the instance ignores the query and serves the same file.
+    attempts += 1;
+    script.src = `${REMARK42_HOST}/web/embed.mjs${attempts > 1 ? `?retry=${attempts}` : ''}`;
 
     let timer = 0;
     const cleanup = () => {

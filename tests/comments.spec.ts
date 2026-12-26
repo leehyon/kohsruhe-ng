@@ -8,6 +8,8 @@ const REMARK_HOST = 'https://comments.kohsruhe.com';
 const SLUG = 'cusdis-to-remark42';
 const REMARK_ID = `blog/${SLUG}`;
 const THREAD_URL = `https://kohsruhe.com/blog/${SLUG}`;
+const findUrl = (thread: string) =>
+  `${REMARK_HOST}/api/v1/find?site=kohsruhe&format=tree&url=${encodeURIComponent(thread)}`;
 
 interface RemarkSpy {
   created: Array<{
@@ -21,6 +23,16 @@ interface RemarkSpy {
   }>;
   themes: string[];
   destroyed: number;
+}
+
+interface MockComment {
+  id: string;
+  text: string;
+  name: string;
+  time: string;
+  admin?: boolean;
+  delete?: boolean;
+  replies?: MockComment[];
 }
 
 const mockWidget = `(() => {
@@ -53,14 +65,51 @@ const mockWidget = `(() => {
   window.dispatchEvent(new Event('REMARK42::ready'));
 })();`;
 
-async function mockRemark42(page: Page) {
+function toNodes(list: MockComment[] = []): unknown[] {
+  return list.map(item => ({
+    comment: {
+      id: item.id,
+      text: item.text,
+      user: { name: item.name, admin: !!item.admin },
+      time: item.time,
+      ...(item.delete ? { delete: true } : {}),
+    },
+    replies: toNodes(item.replies),
+  }));
+}
+
+interface MockOptions {
+  comments?: MockComment[];
+  findUnavailable?: () => boolean;
+  embedUnavailable?: () => boolean;
+}
+
+async function mockRemark42(page: Page, options: MockOptions = {}) {
   await page.route(`${REMARK_HOST}/**`, async (route) => {
-    const pathname = new URL(route.request().url()).pathname;
-    if (pathname === '/web/embed.mjs') {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/web/embed.mjs') {
+      if (options.embedUnavailable?.()) {
+        await route.abort();
+        return;
+      }
       await route.fulfill({
         status: 200,
         headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/javascript; charset=utf-8' },
         body: mockWidget,
+      });
+      return;
+    }
+    if (url.pathname === '/api/v1/find') {
+      if (options.findUnavailable?.()) {
+        await route.abort();
+        return;
+      }
+      const thread = url.searchParams.get('url') ?? '';
+      const comments = thread === THREAD_URL ? options.comments ?? [] : [];
+      await route.fulfill({
+        status: 200,
+        headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({ comments: toNodes(comments), info: { count: comments.length } }),
       });
       return;
     }
@@ -90,6 +139,9 @@ test('comments stay out of build artifacts and global search', async ({ page }) 
   expect(articleHtml).not.toContain('/web/embed.mjs');
   expect(articleHtml).not.toContain('REMARK42::ready');
   expect(articleHtml).not.toMatch(/<script[^>]*comments\.kohsruhe\.com/);
+  expect(articleHtml).toMatch(new RegExp(`<link[^>]*rel="preconnect"[^>]*href="${REMARK_HOST}"`));
+  expect(readFileSync(join(dist, 'blog.html'), 'utf8')).not.toContain('comments.kohsruhe.com');
+  expect(readFileSync(join(dist, 'index.html'), 'utf8')).not.toContain('comments.kohsruhe.com');
   for (const pagePath of ['index.html', 'blog.html', `blog/${SLUG}.html`]) {
     expect(readFileSync(join(dist, pagePath), 'utf8'), pagePath).not.toContain(loader);
   }
@@ -136,7 +188,7 @@ test('comments stay out of build artifacts and global search', async ({ page }) 
   expect(remarkRequests).toEqual([]);
 });
 
-test('article pages lazy-load Remark42 with explicit data-remark-id and stable thread URLs', async ({ page }) => {
+test('article pages read the thread near the viewport and mount Remark42 only on demand', async ({ page }) => {
   const loader = loaderAsset();
   const remarkRequests: string[] = [];
   const scriptRequests: string[] = [];
@@ -152,12 +204,22 @@ test('article pages lazy-load Remark42 with explicit data-remark-id and stable t
   expect(scriptRequests).toEqual([]);
 
   await page.goto(`/blog/${SLUG}?utm_source=test#section-1`);
+  const comments = page.locator('.comments');
   const mount = page.locator('.comments-root');
-  await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
   await expect(mount).toHaveAttribute('data-remark-id', REMARK_ID);
+  await expect(mount).toBeHidden();
   await expect(page.locator('.comments-fallback')).toHaveCount(0);
+  expect(remarkRequests).toEqual([]);
+
+  await comments.scrollIntoViewIfNeeded();
+  await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
+  expect(remarkRequests).toEqual([findUrl(THREAD_URL)]);
+  await expect(mount).toBeHidden();
+
+  await comments.getByRole('button', { name: 'Write a comment' }).click();
+  await expect(mount.locator('iframe.remark42-mock')).toBeVisible();
   expect(scriptRequests.length).toBeGreaterThan(0);
-  expect(remarkRequests).toEqual([`${REMARK_HOST}/web/embed.mjs`]);
+  expect(remarkRequests).toEqual([findUrl(THREAD_URL), `${REMARK_HOST}/web/embed.mjs`]);
   expect(await page.locator('#remark42').count()).toBe(0);
 
   const spy = await remarkSpy(page);
@@ -179,6 +241,11 @@ test('article pages lazy-load Remark42 with explicit data-remark-id and stable t
   const another = 'weekly-13';
   await page.locator(`.feed [data-post="${another}"]`).click();
   await expect(page).toHaveURL(new RegExp(`/blog/${another}$`));
+  const nextComments = page.locator('.comments');
+  await expect(page.locator('.comments-root')).toHaveAttribute('data-remark-id', `blog/${another}`);
+  await nextComments.scrollIntoViewIfNeeded();
+  await expect(nextComments.locator('.comments-status')).toHaveText('No comments yet.');
+  await nextComments.getByRole('button', { name: 'Write a comment' }).click();
   await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
   const next = await remarkSpy(page);
   expect(next?.created).toHaveLength(2);
@@ -188,9 +255,54 @@ test('article pages lazy-load Remark42 with explicit data-remark-id and stable t
     host: REMARK_HOST,
     remarkId: `blog/${another}`,
   });
-  await expect(page.locator('.comments-root')).toHaveAttribute('data-remark-id', `blog/${another}`);
-  await expect(page.locator('.comments-fallback')).toHaveCount(0);
-  expect(remarkRequests).toEqual([`${REMARK_HOST}/web/embed.mjs`]);
+  expect(remarkRequests).toEqual([
+    findUrl(THREAD_URL),
+    `${REMARK_HOST}/web/embed.mjs`,
+    findUrl(`https://kohsruhe.com/blog/${another}`),
+  ]);
+});
+
+test('article pages render the thread returned by the public Remark42 API', async ({ page }) => {
+  const fixture: MockComment[] = [
+    {
+      id: 'c1',
+      name: 'Ada',
+      time: '2026-12-20T12:00:00Z',
+      text: '<p>First <strong>note</strong></p>',
+      replies: [
+        { id: 'c2', name: 'Koh', admin: true, time: '2026-12-21T12:00:00Z', text: '<p>A reply</p>' },
+      ],
+    },
+    {
+      id: 'c3',
+      name: 'Removed',
+      time: '2026-12-19T12:00:00Z',
+      text: '<p>Gone</p>',
+      delete: true,
+      replies: [
+        { id: 'c4', name: 'Bob', time: '2026-12-19T13:00:00Z', text: '<p>Still readable</p>' },
+      ],
+    },
+    { id: 'c5', name: 'Quiet', time: '2026-12-18T12:00:00Z', text: '<p>Deleted leaf</p>', delete: true },
+  ];
+  await mockRemark42(page, { comments: fixture });
+  await page.goto(`/blog/${SLUG}`);
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  const items = comments.locator('.comment-item');
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText('Ada');
+  await expect(items.nth(0)).toContainText('2026-12-20');
+  await expect(items.nth(0).locator('.comment-body')).toContainText('First note');
+  await expect(items.nth(1)).toContainText('Koh');
+  await expect(items.nth(1).locator('.comment-admin')).toHaveText('Admin');
+  await expect(items.nth(1)).toContainText('A reply');
+  await expect(items.nth(1)).toHaveClass(/\bnested\b/);
+  await expect(items.nth(2)).toContainText('Bob');
+  await expect(items.nth(2)).toContainText('Still readable');
+  await expect(items.nth(2)).not.toHaveClass(/\bnested\b/);
+  await expect(comments).not.toContainText('Gone');
+  await expect(comments).not.toContainText('Deleted leaf');
 });
 
 test('article pages keep readable fallback without JavaScript', async ({ browser }) => {
@@ -212,16 +324,55 @@ test('article pages keep readable fallback without JavaScript', async ({ browser
   }
 });
 
-test('comments show a fallback status when Remark42 is unreachable', async ({ page }) => {
-  await page.route(`${REMARK_HOST}/**`, route => route.abort());
+test('comments show a status and can retry when Remark42 is unreachable', async ({ page }) => {
+  let unavailable = true;
+  await mockRemark42(page, { findUnavailable: () => unavailable });
   await page.goto(`/blog/${SLUG}`);
   await expect(page.locator('article h1')).toBeVisible();
   await expect(page.locator('.prose')).toContainText('博客之前的评论系统');
-  await expect(page.locator('.comments-fallback')).toBeVisible();
-  await expect(page.locator('.comments-fallback')).toContainText('Comments need JavaScript.');
-  await expect(page.locator('.comments-status')).toContainText('Comments are unavailable right now.');
-  await expect(page.locator('.comments-status').getByRole('link', { name: 'comments.kohsruhe.com' }))
-    .toHaveAttribute('href', REMARK_HOST);
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  const status = comments.locator('.comments-status');
+  await expect(status).toContainText('Comments are unavailable right now.');
+  await expect(status.getByRole('link', { name: 'comments.kohsruhe.com' })).toHaveAttribute('href', REMARK_HOST);
+  await expect(page.locator('.comments-fallback')).toHaveCount(0);
+  await expect(page.locator('.comments-root')).toBeHidden();
+  await expect(comments.getByRole('button', { name: 'Write a comment' })).toBeVisible();
+
+  unavailable = false;
+  await status.getByRole('button', { name: 'Try again' }).click();
+  await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
+});
+
+test('a failed thread read still offers the embed for writing', async ({ page }) => {
+  await mockRemark42(page, { findUnavailable: () => true });
+  await page.goto(`/blog/${SLUG}`);
+  await expect(page.locator('article h1')).toBeVisible();
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  await expect(comments.locator('.comments-status')).toContainText('Comments are unavailable right now.');
+  await comments.getByRole('button', { name: 'Write a comment' }).click();
+  await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
+  await expect(comments.locator('.comments-status')).toHaveCount(0);
+});
+
+test('embed failure shows the status and can retry', async ({ page }) => {
+  let unavailable = true;
+  await mockRemark42(page, { embedUnavailable: () => unavailable });
+  await page.goto(`/blog/${SLUG}`);
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
+
+  await comments.getByRole('button', { name: 'Write a comment' }).click();
+  const status = comments.locator('.comments-status');
+  await expect(status).toContainText('Comments are unavailable right now.');
+  await expect(page.locator('.comments-root')).toBeHidden();
+
+  unavailable = false;
+  await status.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
+  await expect(comments.locator('.comments-status')).toHaveCount(0);
 });
 
 test('comments follow day/night mode and fit at 1366px and 390px', async ({ page }) => {
@@ -229,22 +380,26 @@ test('comments follow day/night mode and fit at 1366px and 390px', async ({ page
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/blog/${SLUG}`);
-    await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
+    const comments = page.locator('.comments');
+    await comments.scrollIntoViewIfNeeded();
+    await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
     await expect(page.locator('.comments-fallback')).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
-    await page.locator('.comments').scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    const light = await page.locator('.comments').boundingBox();
+    const light = await comments.boundingBox();
     expect(light).not.toBeNull();
     expect(light!.x).toBeGreaterThanOrEqual(0);
     expect(light!.x + light!.width).toBeLessThanOrEqual(width + 0.5);
     expect(light!.width).toBeGreaterThan(0);
 
+    await comments.getByRole('button', { name: 'Write a comment' }).click();
+    await expect(comments.locator('iframe.remark42-mock')).toBeVisible();
+
     await page.getByRole('button', { name: 'Switch to night mode' }).click();
     await expect(page.locator('.site')).toHaveClass(/\bnight\b/);
     await expect.poll(async () => (await remarkSpy(page))?.themes.at(-1)).toBe('dark');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    const night = await page.locator('.comments').boundingBox();
+    const night = await comments.boundingBox();
     expect(night).not.toBeNull();
     expect(night!.x).toBeGreaterThanOrEqual(0);
     expect(night!.x + night!.width).toBeLessThanOrEqual(width + 0.5);
