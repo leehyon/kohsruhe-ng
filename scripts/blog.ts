@@ -305,11 +305,18 @@ function feeds(posts: Post[], extraPaths: string[]) {
   const origin = new URL(`${resolveSiteOrigin()}/`);
   const escape = new MarkdownIt().utils.escapeHtml;
   const url = (path: string) => escape(new URL(path, origin).href);
-  const buildDate = new Date().toISOString().slice(0, 10);
-  const entries: { path: string; lastmod: string }[] = [];
+  // lastmod comes only from content dates: a page that lists posts is as fresh as its newest
+  // post (updated, else published). Pages without a content date omit lastmod rather than
+  // claiming every build changed them, which crawlers learn to ignore.
+  const stamp = (post: Post) => post.updated ?? post.date;
+  const newest = (list: Post[]) => list.reduce<string | undefined>(
+    (latest, post) => (latest === undefined || stamp(post) > latest ? stamp(post) : latest), undefined);
+  const newestPost = newest(posts);
+  const entries: { path: string; lastmod?: string }[] = [];
   for (const channel of Object.values(channels)) {
     if (channel.path.includes('#') || channel.path === channels.memos.path) continue;
-    entries.push({ path: channel.path, lastmod: buildDate });
+    const lastmod = channel === channels.home || channel === channels.blog ? newestPost : undefined;
+    entries.push({ path: channel.path, lastmod });
   }
   const items = posts.map(post => {
     const path = `${channels.blog.path}/${post.slug}`;
@@ -318,15 +325,20 @@ function feeds(posts: Post[], extraPaths: string[]) {
     return `<item><title>${escape(post.title)}</title><link>${link}</link><guid>${link}</guid>\n<pubDate>${new Date(post.date).toUTCString()}</pubDate><description>${escape(post.excerpt)}</description></item>`;
   });
   for (const tag of new Set(posts.flatMap(post => post.tags)))
-    entries.push({ path: tagPath(tag), lastmod: buildDate });
+    entries.push({ path: tagPath(tag), lastmod: newest(posts.filter(post => post.tags.includes(tag))) });
   for (const path of extraPaths) {
     if (path === channels.memos.path) continue;
-    entries.push({ path, lastmod: buildDate });
+    entries.push({ path });
   }
   const xml = '<?xml version="1.0" encoding="UTF-8"?>';
+  const sitemap = new URL('/sitemap.xml', origin).href;
   return new Map([
     ['rss.xml', `${xml}\n<rss version="2.0"><channel><title>Kohsruhe</title><link>${url(channels.blog.path)}</link>\n<description>Kohsruhe Blog</description>\n${items.join('\n')}\n</channel></rss>`],
-    ['sitemap.xml', `${xml}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(({ path, lastmod }) => `<url><loc>${url(path)}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}\n</urlset>`],
+    ['sitemap.xml', `${xml}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(({ path, lastmod }) => `<url><loc>${url(path)}</loc>${lastmod === undefined ? '' : `<lastmod>${lastmod}</lastmod>`}</url>`).join('\n')}\n</urlset>`],
+    // SITE_URL is the single source for every absolute address (ADR-006); robots.txt is an asset
+    // emitted with the feeds, not a static file under public/, so a release build cannot inherit a
+    // stale domain.
+    ['robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${sitemap}\n`],
   ]);
 }
 
@@ -372,7 +384,9 @@ export function blog(root: string, extraPaths: string[] = []): Plugin {
           return res.end(searchSource);
         }
         if (url && xml.has(url)) {
-          res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+          res.setHeader('Content-Type', url.endsWith('.txt')
+            ? 'text/plain; charset=utf-8'
+            : 'application/xml; charset=utf-8');
           return res.end(xml.get(url));
         }
         const image = url && catalog.images.get(url);

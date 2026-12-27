@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 
 import { readBlog } from '../scripts/blog';
 import { resolveSiteOrigin } from '../scripts/site-origin';
+import { tagPath } from '../src/post';
 
 test('built RSS links only public Blog posts while sections stay in the sitemap', () => {
   const origin = resolveSiteOrigin();
@@ -42,10 +43,35 @@ test('built RSS links only public Blog posts while sections stay in the sitemap'
     );
   }
 
+  // lastmod reflects content dates only: listings follow their newest post, and pages without a
+  // content date carry no lastmod instead of the build date.
+  const entries = [...sitemap.matchAll(/<url><loc>([^<]*)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?<\/url>/g)]
+    .map(([, loc, lastmod]) => ({ path: new URL(loc!).pathname, lastmod }));
+  const lastmodOf = (path: string) => entries.find(entry => entry.path === path)?.lastmod;
+  const stamp = (post: typeof catalog.posts[number]) => post.updated ?? post.date;
+  const newest = (list: typeof catalog.posts) => list.reduce<string | undefined>(
+    (latest, post) => (latest === undefined || stamp(post) > latest ? stamp(post) : latest), undefined);
+  expect(entries, 'every <url> element matches the expected shape').toHaveLength((sitemap.match(/<url>/g) ?? []).length);
+  expect(lastmodOf('/')).toBe(newest(catalog.posts));
+  expect(lastmodOf('/blog')).toBe(newest(catalog.posts));
+  for (const tag of new Set(catalog.posts.flatMap(post => post.tags))) {
+    expect(lastmodOf(tagPath(tag)), tag).toBe(newest(catalog.posts.filter(post => post.tags.includes(tag))));
+  }
+  for (const section of ['/photos', '/media', '/bookmarks', '/lab']) {
+    expect(lastmodOf(section), section).toBeUndefined();
+  }
+  for (const entry of entries) {
+    if (entry.path.startsWith('/photos/')) expect(entry.lastmod, entry.path).toBeUndefined();
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const datedToday = entries.filter(entry => entry.lastmod === today).length;
+  const postsDatedToday = catalog.posts.filter(post => stamp(post) === today).length;
+  expect(datedToday, 'only posts dated today may carry today as lastmod').toBe(postsDatedToday);
+
   const robots = readFileSync(resolve('dist/robots.txt'), 'utf8');
   expect(robots).toContain('User-agent: *');
   expect(robots).toContain('Allow: /');
-  expect(robots).toContain('Sitemap: https://kohsruhe.com/sitemap.xml');
+  expect(robots).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
 });
 
 test('built posts lazy-load local images with dimensions and remote images without dimensions', () => {
