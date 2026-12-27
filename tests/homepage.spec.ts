@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readBlog } from '../scripts/blog';
@@ -92,7 +93,36 @@ test('theme follows the system preference until the visitor chooses, then persis
   await page.getByRole('button', { name: 'Switch to day mode' }).click();
   await page.reload();
   await expect(site).not.toHaveClass(/\bnight\b/);
+  await expect(page.locator('html')).not.toHaveClass(/\bnight\b/);
   await expect(page.getByRole('button', { name: 'Switch to night mode' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the stored theme is painted before the app bundle loads', async ({ page }) => {
+  // The inline pre-paint script in index.html mirrors THEME_STORAGE_KEY and the initTheme rule.
+  const template = readFileSync(resolve('dist/index.html'), 'utf8');
+  expect(template).toContain(`localStorage.getItem('${THEME_STORAGE_KEY}')`);
+
+  const html = page.locator('html');
+  await page.goto('/');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(key => localStorage.setItem(key, 'night'), THEME_STORAGE_KEY);
+  await page.route('**/assets/*.js', route => route.abort());
+  await page.reload();
+  // Without the app bundle only the inline script can have applied the stored choice.
+  await expect(html).toHaveClass(/\bnight\b/);
+  await expect(page.locator('.site')).not.toHaveClass(/\bnight\b/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(18, 19, 20)');
+
+  // An explicit day choice beats a dark system preference, as in initTheme.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(key => localStorage.setItem(key, 'day'), THEME_STORAGE_KEY);
+  await page.reload();
+  await expect(html).not.toHaveClass(/\bnight\b/);
+
+  // With no stored choice the system preference decides.
+  await page.evaluate(key => localStorage.removeItem(key), THEME_STORAGE_KEY);
+  await page.reload();
+  await expect(html).toHaveClass(/\bnight\b/);
 });
 
 test('without JavaScript the page keeps the default day appearance even when the system prefers dark', async ({ browser }) => {

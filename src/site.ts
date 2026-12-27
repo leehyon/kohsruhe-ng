@@ -5,6 +5,13 @@ export const THEME_STORAGE_KEY = 'kohsruhe:theme';
 const darkScheme = '(prefers-color-scheme: dark)';
 let themeReady = false;
 
+// The inline script in index.html sets this class before first paint; keep it in step afterwards
+// so the pre-paint state never outlives a toggle, a storage event or a system preference change.
+function syncThemeClass() {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('night', night.value);
+}
+
 function storedTheme() {
   try {
     const value = localStorage.getItem(THEME_STORAGE_KEY);
@@ -20,18 +27,24 @@ export function initTheme() {
   const media = window.matchMedia(darkScheme);
   const stored = storedTheme();
   night.value = stored ? stored === 'night' : media.matches;
+  syncThemeClass();
   media.addEventListener('change', (event) => {
-    if (!storedTheme()) night.value = event.matches;
+    if (storedTheme()) return;
+    night.value = event.matches;
+    syncThemeClass();
   });
   window.addEventListener('storage', (event) => {
     if (event.key !== THEME_STORAGE_KEY) return;
     const value = storedTheme();
-    if (value) night.value = value === 'night';
+    if (!value) return;
+    night.value = value === 'night';
+    syncThemeClass();
   });
 }
 
 export function setNight(value: boolean) {
   night.value = value;
+  syncThemeClass();
   try {
     localStorage.setItem(THEME_STORAGE_KEY, value ? 'night' : 'day');
   } catch {
