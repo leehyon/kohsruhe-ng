@@ -10,7 +10,7 @@ import { buildPageHead } from './page-meta';
 import { REMARK42_HOST } from './remark42';
 import SearchPalette from './search-palette.vue';
 import ScrollRuler from './scroll-ruler.vue';
-import { ABOUT_HASH, channels, night } from './site';
+import { ABOUT_HASH, channels, night, toggleNight } from './site';
 
 const clock = ref('');
 const palette = ref<InstanceType<typeof SearchPalette>>();
@@ -120,7 +120,7 @@ onUnmounted(() => {
         class="cell theme-toggle" type="button"
         :aria-label="night ? 'Switch to day mode' : 'Switch to night mode'"
         :aria-pressed="night" :data-lock="night ? 'Day mode' : 'Night mode'"
-        @click="night = !night"
+        @click="toggleNight()"
       >
         <span aria-hidden="true" :class="{ inactive: night }">☀ DAY</span>
         <span aria-hidden="true" :class="{ inactive: !night }">☾ NIGHT</span>

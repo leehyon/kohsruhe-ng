@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readBlog } from '../scripts/blog';
 import { BOOKMARKS } from '../src/bookmarks';
+import { THEME_STORAGE_KEY } from '../src/site';
 
 const blogCatalog = readBlog(resolve('content'));
 const blogPosts = blogCatalog.posts;
@@ -65,6 +66,43 @@ test('switching day and night keeps the masthead controls in place', async ({ pa
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(await positions(), `${width}px`).toEqual(original);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.evaluate(key => localStorage.removeItem(key), THEME_STORAGE_KEY);
+  }
+});
+
+test('theme follows the system preference until the visitor chooses, then persists', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  const site = page.locator('.site');
+  const toggle = page.getByRole('button', { name: /^Switch to (night|day) mode$/ });
+  await expect(site).toHaveClass(/\bnight\b/);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(site).not.toHaveClass(/\bnight\b/);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+  await page.getByRole('button', { name: 'Switch to night mode' }).click();
+  await expect(site).toHaveClass(/\bnight\b/);
+  expect(await page.evaluate(key => localStorage.getItem(key), THEME_STORAGE_KEY)).toBe('night');
+  await page.reload();
+  await expect(site).toHaveClass(/\bnight\b/);
+  await expect(page.getByRole('button', { name: 'Switch to day mode' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Switch to day mode' }).click();
+  await page.reload();
+  await expect(site).not.toHaveClass(/\bnight\b/);
+  await expect(page.getByRole('button', { name: 'Switch to night mode' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('without JavaScript the page keeps the default day appearance even when the system prefers dark', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, colorScheme: 'dark' });
+  try {
+    await page.goto('/');
+    await expect(page.locator('.site')).not.toHaveClass(/\bnight\b/);
+    await expect(page.getByRole('button', { name: 'Switch to night mode' })).toHaveAttribute('aria-pressed', 'false');
+  } finally {
+    await page.close();
   }
 });
 
@@ -447,6 +485,7 @@ test('renders the Karlsruhe street map in both themes', async ({ page }) => {
     await expect(streets).toBeVisible();
     const day = await streets.evaluate((layer) => getComputedStyle(layer).stroke);
     await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await page.evaluate(key => localStorage.removeItem(key), THEME_STORAGE_KEY);
     await expect(streets).not.toHaveCSS('stroke', day);
     const coordinates = page.locator('.map-key');
     await expect(coordinates).toHaveText('49° N 8° E');

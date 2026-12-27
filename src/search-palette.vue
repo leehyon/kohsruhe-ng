@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { useRouter } from 'vue-router';
 import { BLOG_POSTS, matchesPost } from './archive';
-import { BOOKMARKS, hostOf } from './bookmarks';
+import { BOOKMARKS, bookmarkId, hostOf } from './bookmarks';
 import { channels as siteChannels, navigation } from './site';
 import type { ArchivePost } from './archive';
 import { loadBlogSearch } from 'virtual:blog-search';
@@ -50,8 +50,8 @@ const records: PostItem[] = BLOG_POSTS.map((post): PostItem => {
     post,
   };
 });
-const bookmarks: BookmarkItem[] = BOOKMARKS.map((entry, index) => ({
-  kind: 'bookmark', path: `${siteChannels.bookmarks.path}#bookmark-${index}`, t: entry.title,
+const bookmarks: BookmarkItem[] = BOOKMARKS.map(entry => ({
+  kind: 'bookmark', path: `${siteChannels.bookmarks.path}#${bookmarkId(entry.url)}`, t: entry.title,
   d: hostOf(entry.url), summary: entry.tldr,
 }));
 const bodyIndex = ref<Record<string, string>>();

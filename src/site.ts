@@ -1,6 +1,47 @@
 import { ref } from 'vue';
 
 export const night = ref(false);
+export const THEME_STORAGE_KEY = 'kohsruhe:theme';
+const darkScheme = '(prefers-color-scheme: dark)';
+let themeReady = false;
+
+function storedTheme() {
+  try {
+    const value = localStorage.getItem(THEME_STORAGE_KEY);
+    return value === 'night' || value === 'day' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function initTheme() {
+  if (themeReady || typeof window === 'undefined') return;
+  themeReady = true;
+  const media = window.matchMedia(darkScheme);
+  const stored = storedTheme();
+  night.value = stored ? stored === 'night' : media.matches;
+  media.addEventListener('change', (event) => {
+    if (!storedTheme()) night.value = event.matches;
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key !== THEME_STORAGE_KEY) return;
+    const value = storedTheme();
+    if (value) night.value = value === 'night';
+  });
+}
+
+export function setNight(value: boolean) {
+  night.value = value;
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, value ? 'night' : 'day');
+  } catch {
+    // Storage may be unavailable (private mode or disabled); the in-memory choice still applies.
+  }
+}
+
+export function toggleNight() {
+  setNight(!night.value);
+}
 export const ABOUT_ID = 'whoami';
 export const ABOUT_HASH = `#${ABOUT_ID}`;
 

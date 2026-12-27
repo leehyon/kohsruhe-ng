@@ -6,7 +6,7 @@ import { readBlog } from '../scripts/blog';
 import { readLab } from '../scripts/lab';
 import { readMedia } from '../scripts/media';
 import { photos } from '../scripts/photos';
-import { BOOKMARKS } from '../src/bookmarks';
+import { BOOKMARKS, bookmarkId } from '../src/bookmarks';
 import { hostOf } from '../src/lab';
 import { tagPath } from '../src/post';
 import { MEDIA_KINDS, type MediaKind, type MediaStatus } from '../src/media';
@@ -706,6 +706,13 @@ test.describe('channel pages', () => {
       expect(await entries.locator('time').evaluateAll((dates) =>
         dates.map((date) => date.getAttribute('datetime')),
       )).toEqual(BOOKMARKS.map(({ date }) => date));
+      const fullDate = new Intl.DateTimeFormat('en-US', {
+        day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+      });
+      expect(await entries.locator('time').allTextContents())
+        .toEqual(BOOKMARKS.map(({ date }) => fullDate.format(new Date(date))));
+      expect(await entries.evaluateAll(nodes => nodes.map(node => node.id)))
+        .toEqual(BOOKMARKS.map(({ url }) => bookmarkId(url)));
       await expect(entries.locator('.bookmark-tldr')).toHaveText(BOOKMARKS.flatMap(({ tldr }) => tldr ? [tldr] : []));
       if (BOOKMARKS.some(({ tldr }) => tldr)) {
         const rightGap = await entries.locator('.bookmark-tldr').first().evaluate((summary) => {

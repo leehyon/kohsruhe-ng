@@ -377,6 +377,13 @@ progress::-moz-progress-bar {
   --code-name: #9ecbe2;
   --code-constant: #ecc095;
 }
+/* Mermaid files are loaded as standalone SVG images, so the page-level night class cannot
+   restyle their internals. When the site is dark but the system is light, invert the diagram. */
+@media (prefers-color-scheme: light) {
+  :global(.night .blog-page .prose .mermaid-diagram) {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
 .prose :deep([id]) {
   scroll-margin-top: var(--reading-top);
 }

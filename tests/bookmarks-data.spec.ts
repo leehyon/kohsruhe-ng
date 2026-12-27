@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 import { createSnapshot, runBookmarksRefresh, SOURCE_URL } from '../scripts/bookmarks-refresh.mjs';
+import { bookmarkId } from '../src/bookmarks';
 
 const record = (title: string, date = '2026-12-18') => ({
   title,
@@ -13,6 +14,13 @@ const record = (title: string, date = '2026-12-18') => ({
   tldr: '这是一条摘要。',
   summary: '202612/summary.md',
   tags: ['reading'],
+});
+
+test('bookmark anchor ids follow URLs and survive a new entry at the top of the list', () => {
+  const existing = Array.from({ length: 5 }, (_, index) => `https://example.com/entry-${index}`);
+  const inserted = ['https://example.com/new-entry', ...existing];
+  expect(inserted.map(bookmarkId).slice(1)).toEqual(existing.map(bookmarkId));
+  expect(new Set(inserted.map(bookmarkId)).size).toBe(inserted.length);
 });
 
 test('snapshot keeps the source order and up to 20 summaries without a date cutoff', () => {

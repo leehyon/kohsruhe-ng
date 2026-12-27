@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { BOOKMARKS, hostOf } from './bookmarks';
+import { BOOKMARKS, bookmarkId, hostOf } from './bookmarks';
 import ChannelHeading from './channel-heading.vue';
 
 const dayFormat = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
+  year: 'numeric',
   timeZone: 'UTC',
 });
 </script>
@@ -17,7 +18,7 @@ const dayFormat = new Intl.DateTimeFormat('en-US', {
 
       <p v-if="!BOOKMARKS.length" class="bookmark-empty">No bookmarks published yet.</p>
       <ul v-else class="bookmark-list" role="list">
-        <li v-for="(entry, index) in BOOKMARKS" :id="`bookmark-${index}`" :key="entry.url" class="bookmark-entry" tabindex="-1">
+        <li v-for="entry in BOOKMARKS" :id="bookmarkId(entry.url)" :key="entry.url" class="bookmark-entry" tabindex="-1">
           <div class="bookmark-source">
             <time :datetime="entry.date">{{ dayFormat.format(new Date(entry.date)) }}</time>
             <span class="bookmark-host">{{ hostOf(entry.url) }}</span>
@@ -69,7 +70,7 @@ const dayFormat = new Intl.DateTimeFormat('en-US', {
 .bookmark-entry {
   scroll-margin-top: 64px;
   display: grid;
-  grid-template-columns: 7ch minmax(0, 1fr) minmax(0, 22%);
+  grid-template-columns: 12ch minmax(0, 1fr) minmax(0, 22%);
   align-items: baseline;
   gap: 4px 16px;
   padding: 11px 0;

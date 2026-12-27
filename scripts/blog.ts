@@ -146,7 +146,10 @@ async function renderDiagrams(diagrams: Diagram[], images: Map<string, Buffer>) 
           contrast.textContent = `@media (prefers-color-scheme: dark) {
             #diagram .flowchart-link, #diagram .marker { stroke: #888; }
             #diagram .marker { fill: #888; }
-          }`;
+          }
+          .night #diagram .flowchart-link, .night #diagram .marker,
+          #diagram.night .flowchart-link, #diagram.night .marker { stroke: #888; }
+          .night #diagram .marker, #diagram.night .marker { fill: #888; }`;
           root.append(contrast);
           const { width, height } = root.viewBox.baseVal;
           if (width && height) {

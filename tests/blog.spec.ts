@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import vue from '@vitejs/plugin-vue';
 import { build, createServer, preview } from 'vite';
 import { blog, readBlog } from '../scripts/blog';
-import { BOOKMARKS } from '../src/bookmarks';
+import { BOOKMARKS, bookmarkId } from '../src/bookmarks';
 
 const publicBlog = readBlog(resolve('content'));
 const llmPostCount = publicBlog.posts.filter(post => post.tags.includes('llm')).length;
@@ -862,5 +862,18 @@ test('bookmark search targets the matching static entry', async ({ page }) => {
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox').fill(BOOKMARKS[0].tldr || BOOKMARKS[0].title);
   await page.getByRole('option').filter({ hasText: BOOKMARKS[0].title }).first().click();
-  await expect(page.locator('#bookmark-0')).toBeFocused();
+  await expect(page.locator(`#${bookmarkId(BOOKMARKS[0].url)}`)).toBeFocused();
+});
+
+test('Mermaid diagrams carry night-mode selectors and dark-site rendering', async ({ page }) => {
+  const svg = readFileSync(resolve('dist/blog-images/how-to-read-autosar-specifications/mermaid-1.svg'), 'utf8');
+  expect(svg).toContain('.night #diagram .flowchart-link');
+  expect(svg).toContain('.night #diagram .marker');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/blog/how-to-read-autosar-specifications');
+  const diagram = page.locator('article img.mermaid-diagram').first();
+  await expect(diagram).toHaveCSS('filter', 'none');
+  await page.getByRole('button', { name: 'Switch to night mode' }).click();
+  await expect(page.locator('.site')).toHaveClass(/\bnight\b/);
+  await expect(diagram).toHaveCSS('filter', /invert/);
 });

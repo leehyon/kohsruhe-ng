@@ -21,7 +21,7 @@ import { waitForMemosLayout } from './moments';
 import PhotosPage from './photos-page.vue';
 import { albums, tags as photoTags } from 'virtual:photos';
 import type { Album } from './photos';
-import { ABOUT_HASH, ABOUT_ID, channels, type ChannelId } from './site';
+import { ABOUT_HASH, ABOUT_ID, channels, initTheme, type ChannelId } from './site';
 import SiteShell from './site-shell.vue';
 
 declare module 'vue-router' {
@@ -101,4 +101,6 @@ export const createApp = ViteSSG(SiteShell, {
     page('bookmarks', BookmarksPage),
     page('lab', LabPage),
   ],
+}, ({ isClient }) => {
+  if (isClient) initTheme();
 });
