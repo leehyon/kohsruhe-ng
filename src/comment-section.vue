@@ -7,6 +7,10 @@ import { night } from './site';
 
 const FETCH_TIMEOUT = 15_000;
 const EMBED_TIMEOUT = 12_000;
+interface CommentRow extends Remark42Row {
+  /** Site-rendered Markdown; absent when rendering failed so the row shows its plain source. */
+  html?: string;
+}
 const props = defineProps<{ slug: string; title: string }>();
 const id = computed(() => remarkId(props.slug));
 const threadUrl = computed(() => remarkThreadUrl(id.value));
@@ -14,8 +18,7 @@ const section = ref<HTMLElement>();
 const mount = ref<HTMLElement>();
 const hydrated = ref(false);
 const state = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
-const thread = ref<Remark42Thread>();
-const rows = computed<Remark42Row[]>(() => thread.value ? threadRows(thread.value) : []);
+const rows = ref<CommentRow[]>([]);
 const embedRequested = ref(false);
 const embedState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
 let observer: IntersectionObserver | undefined;
@@ -34,6 +37,25 @@ function formatDate(time: string) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+// The renderer is loaded on demand; if it fails, rows fall back to plain Markdown source text.
+async function present(thread: Remark42Thread): Promise<CommentRow[]> {
+  const base = threadRows(thread);
+  if (!base.length) return [];
+  let renderer: typeof import('./comment-markdown');
+  try {
+    renderer = await import('./comment-markdown');
+  } catch {
+    return base;
+  }
+  return base.map((row) => {
+    try {
+      return { ...row, html: renderer.renderCommentMarkdown(row.markdown) };
+    } catch {
+      return row;
+    }
+  });
+}
+
 async function load() {
   pending?.abort();
   const controller = new AbortController();
@@ -42,8 +64,9 @@ async function load() {
   const timer = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT);
   try {
     const result = await fetchThread(threadUrl.value, controller.signal);
+    const presented = await present(result);
     if (disposed || pending !== controller) return;
-    thread.value = result;
+    rows.value = presented;
     state.value = 'ready';
   } catch {
     if (!disposed && pending === controller) state.value = 'error';
@@ -162,9 +185,10 @@ onUnmounted(() => {
       <a :href="threadUrl">permanent link</a>, or visit
       <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
     </p>
-    <template v-else-if="!embedRequested">
-      <p v-if="state === 'loading'" class="comments-status" role="status">Loading comments…</p>
-      <div v-else-if="state === 'error'" class="comments-status" role="status">
+    <template v-else>
+      <!-- The read list stays in place while the editor opens below it -->
+      <p v-if="!embedRequested && state === 'loading'" class="comments-status" role="status">Loading comments…</p>
+      <div v-else-if="!embedRequested && state === 'error'" class="comments-status" role="status">
         Comments are unavailable right now.
         <button type="button" class="comments-retry" @click="load">Try again</button>
         or visit <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
@@ -183,20 +207,22 @@ onUnmounted(() => {
               <span v-if="row.admin" class="comment-admin">Admin</span>
               <time :datetime="row.time">{{ formatDate(row.time) }}</time>
             </p>
-            <div class="comment-body" v-html="row.html"></div>
+            <div v-if="row.html !== undefined" class="comment-body" v-html="row.html"></div>
+            <p v-else class="comment-body comment-plain">{{ row.markdown }}</p>
           </li>
         </ol>
         <p v-else class="comments-status">No comments yet.</p>
       </template>
       <!-- Writing stays open when the thread could not be read: the embed fetches it again -->
-      <button v-if="state === 'ready' || state === 'error'" type="button" class="comments-action" @click="openEmbed">Write a comment</button>
-    </template>
-    <template v-else>
-      <div v-if="embedState === 'error'" class="comments-status" role="status">
-        Comments are unavailable right now.
-        <button type="button" class="comments-retry" @click="startEmbed">Try again</button>
-        or visit <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
-      </div>
+      <button v-if="!embedRequested && (state === 'ready' || state === 'error')" type="button" class="comments-action" @click="openEmbed">Write a comment</button>
+      <template v-if="embedRequested">
+        <div v-if="embedState === 'error'" class="comments-embed-status" role="status">
+          Comments are unavailable right now.
+          <button type="button" class="comments-retry" @click="startEmbed">Try again</button>
+          or visit <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
+        </div>
+        <p v-else-if="embedState === 'loading'" class="comments-embed-status" role="status">Opening the comment editor…</p>
+      </template>
     </template>
     <div v-show="embedRequested && embedState !== 'error'" ref="mount" class="comments-root" :data-remark-id="id"></div>
   </section>
@@ -230,10 +256,14 @@ onUnmounted(() => {
   border: 0;
 }
 .comments-fallback,
-.comments-status {
+.comments-status,
+.comments-embed-status {
   margin: 0 0 8px;
   color: var(--muted);
   font-size: 14px;
+}
+.comments-embed-status {
+  margin-top: 12px;
 }
 .comments a {
   color: inherit;
@@ -275,6 +305,10 @@ onUnmounted(() => {
   font-size: 15px;
   line-height: 1.8;
   overflow-wrap: anywhere;
+}
+.comment-plain {
+  margin: 0;
+  white-space: pre-wrap;
 }
 .comment-body :deep(p) {
   margin: 0 0 6px;

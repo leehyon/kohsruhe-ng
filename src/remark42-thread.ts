@@ -10,8 +10,9 @@ export interface Remark42User {
 export interface Remark42Comment {
   id: string;
   pid?: string;
-  /** HTML rendered and sanitized by Remark42 */
+  /** HTML rendered and sanitized by Remark42; the site does not inject it */
   text: string;
+  /** Comment Markdown as submitted; the site renders this with raw HTML disabled */
   orig?: string;
   user: Remark42User;
   time: string;
@@ -37,7 +38,7 @@ export interface Remark42Row {
   name: string;
   admin: boolean;
   time: string;
-  html: string;
+  markdown: string;
 }
 
 const MAX_DEPTH = 3;
@@ -72,7 +73,7 @@ export function threadRows(thread: Remark42Thread): Remark42Row[] {
         name: comment.user?.name?.trim() || 'Anonymous',
         admin: !!comment.user?.admin,
         time: comment.time,
-        html: comment.text,
+        markdown: comment.orig ?? '',
       });
       walk(replies, depth + 1);
     }

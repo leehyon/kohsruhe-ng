@@ -30,7 +30,10 @@ interface RemarkSpy {
 
 interface MockComment {
   id: string;
-  text: string;
+  /** Raw Markdown (Remark42's `orig`); the site renders this itself */
+  orig: string;
+  /** HTML rendered by the instance; the site must not inject it */
+  text?: string;
   name: string;
   time: string;
   admin?: boolean;
@@ -77,7 +80,8 @@ function toNodes(list: MockComment[] = []): unknown[] {
   return list.map(item => ({
     comment: {
       id: item.id,
-      text: item.text,
+      text: item.text ?? '',
+      orig: item.orig,
       user: { name: item.name, admin: !!item.admin },
       time: item.time,
       ...(item.delete ? { delete: true } : {}),
@@ -288,22 +292,24 @@ test('article pages render the thread returned by the public Remark42 API', asyn
       id: 'c1',
       name: 'Ada',
       time: '2026-12-20T12:00:00Z',
+      orig: 'First **note**',
       text: '<p>First <strong>note</strong></p>',
       replies: [
-        { id: 'c2', name: 'Koh', admin: true, time: '2026-12-21T12:00:00Z', text: '<p>A reply</p>' },
+        { id: 'c2', name: 'Koh', admin: true, time: '2026-12-21T12:00:00Z', orig: 'A reply', text: '<p>A reply</p>' },
       ],
     },
     {
       id: 'c3',
       name: 'Removed',
       time: '2026-12-19T12:00:00Z',
+      orig: 'Gone',
       text: '<p>Gone</p>',
       delete: true,
       replies: [
-        { id: 'c4', name: 'Bob', time: '2026-12-19T13:00:00Z', text: '<p>Still readable</p>' },
+        { id: 'c4', name: 'Bob', time: '2026-12-19T13:00:00Z', orig: 'Still readable', text: '<p>Still readable</p>' },
       ],
     },
-    { id: 'c5', name: 'Quiet', time: '2026-12-18T12:00:00Z', text: '<p>Deleted leaf</p>', delete: true },
+    { id: 'c5', name: 'Quiet', time: '2026-12-18T12:00:00Z', orig: 'Deleted leaf', text: '<p>Deleted leaf</p>', delete: true },
   ];
   await mockRemark42(page, { comments: fixture });
   await page.goto(`/blog/${SLUG}`);
@@ -323,6 +329,72 @@ test('article pages render the thread returned by the public Remark42 API', asyn
   await expect(items.nth(2)).not.toHaveClass(/\bnested\b/);
   await expect(comments).not.toContainText('Gone');
   await expect(comments).not.toContainText('Deleted leaf');
+});
+
+test('comments render site-safe Markdown and never inject the instance HTML', async ({ page }) => {
+  const fixture: MockComment[] = [
+    {
+      id: 'x1',
+      name: 'Mallory',
+      time: '2026-12-20T12:00:00Z',
+      orig: [
+        '<script>window.__pwned = true</script>',
+        '',
+        '<img src=x onerror="window.__pwned = true">',
+        '',
+        '[bad](javascript:window.__pwned=true) and [good](https://example.com/a?b=1)',
+        '',
+        '```js',
+        'const answer = 42',
+        '```',
+      ].join('\n'),
+      text: '<p>HTML from the instance is ignored</p><img src=x onerror="window.__pwned = true">',
+    },
+  ];
+  await mockRemark42(page, { comments: fixture });
+  await page.goto(`/blog/${SLUG}`);
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  const item = comments.locator('.comment-item');
+  await expect(item).toHaveCount(1);
+  const body = item.locator('.comment-body');
+  // Raw HTML in the Markdown is shown as text, and the instance's HTML field is not used.
+  await expect(body).toContainText('<script>window.__pwned = true</script>');
+  await expect(body).toContainText('<img src=x onerror=');
+  await expect(body).not.toContainText('HTML from the instance is ignored');
+  expect(await body.locator('script, img, iframe, object, embed').count()).toBe(0);
+  expect(await body.locator('[onerror], [onclick], [onload]').count()).toBe(0);
+  const hrefs = await body.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')));
+  expect(hrefs.some(href => /^javascript:/i.test(href ?? ''))).toBe(false);
+  const good = body.locator('a', { hasText: 'good' });
+  await expect(good).toHaveAttribute('href', 'https://example.com/a?b=1');
+  await expect(good).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(good).toHaveAttribute('target', '_blank');
+  // Markdown formatting still renders: bold and a highlighted code block.
+  await expect(body.locator('pre code')).toContainText('const answer = 42');
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: boolean }).__pwned)).toBeUndefined();
+});
+
+test('the read list stays in place when the comment editor opens below it', async ({ page }) => {
+  const fixture: MockComment[] = [
+    { id: 'k1', name: 'Ada', time: '2026-12-20T12:00:00Z', orig: 'First **note**' },
+    { id: 'k2', name: 'Bob', time: '2026-12-19T12:00:00Z', orig: 'Second note' },
+  ];
+  await mockRemark42(page, { comments: fixture });
+  await page.goto(`/blog/${SLUG}`);
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  const items = comments.locator('.comment-item');
+  await expect(items).toHaveCount(2);
+  await comments.getByRole('button', { name: 'Write a comment' }).click();
+  const frame = comments.locator('.comments-root iframe.remark42-mock');
+  await expect(frame).toBeVisible();
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0).locator('.comment-body strong')).toHaveText('note');
+  const listBox = (await comments.locator('.comment-list').boundingBox())!;
+  const frameBox = (await frame.boundingBox())!;
+  expect(frameBox.y).toBeGreaterThanOrEqual(listBox.y + listBox.height - 0.5);
+  await expect(comments.getByRole('button', { name: 'Write a comment' })).toHaveCount(0);
 });
 
 test('article pages keep readable fallback without JavaScript', async ({ browser }) => {
@@ -385,14 +457,16 @@ test('embed failure shows the status and can retry', async ({ page }) => {
   await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
 
   await comments.getByRole('button', { name: 'Write a comment' }).click();
-  const status = comments.locator('.comments-status');
+  const status = comments.locator('.comments-embed-status');
   await expect(status).toContainText('Comments are unavailable right now.');
   await expect(page.locator('.comments-root')).toBeHidden();
+  await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
 
   unavailable = false;
   await status.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
-  await expect(comments.locator('.comments-status')).toHaveCount(0);
+  await expect(comments.locator('.comments-embed-status')).toHaveCount(0);
+  await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
 });
 
 test('a blocked or silent iframe shows the status after the embed timeout and can retry', async ({ page }) => {
@@ -413,19 +487,20 @@ test('a blocked or silent iframe shows the status after the embed timeout and ca
     window.postMessage({ inited: true }, '*');
   }));
   await page.clock.runFor(12_000);
-  const status = comments.locator('.comments-status');
+  const status = comments.locator('.comments-embed-status');
   await expect(status).toContainText('Comments are unavailable right now.');
   await expect(status.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(status.getByRole('link', { name: 'comments.kohsruhe.com' })).toHaveAttribute('href', REMARK_HOST);
   await expect(page.locator('.comments-root')).toBeHidden();
   await expect(page.locator('.comments-root iframe')).toHaveCount(0);
+  await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
 
   await page.evaluate(() => {
     (window as unknown as { __remarkInited?: boolean }).__remarkInited = true;
   });
   await status.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
-  await expect(comments.locator('.comments-status')).toHaveCount(0);
+  await expect(comments.locator('.comments-embed-status')).toHaveCount(0);
 });
 
 test('comments follow day/night mode and fit at 1366px and 390px', async ({ page }) => {

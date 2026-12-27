@@ -17,6 +17,7 @@ import xml from 'highlight.js/lib/languages/xml';
 import yaml from 'highlight.js/lib/languages/yaml';
 import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
+import { decorateExternalLinks } from './markdown-links';
 
 // Loaded only when the Memos page has records to show (moments.ts imports this module dynamically),
 // so the Markdown renderer and its languages never enter the initial bundle.
@@ -90,31 +91,6 @@ function clampHeadings() {
   });
 }
 
-function isExternalHref(href: string) {
-  if (!/^(?:https?:)?\/\//i.test(href)) return false;
-  if (typeof window === 'undefined') return true;
-  try {
-    return new URL(href, window.location.href).origin !== window.location.origin;
-  } catch {
-    return true;
-  }
-}
-
-function decorateLinks() {
-  md.core.ruler.after('linkify', 'memo_links', (state) => {
-    for (const token of state.tokens) {
-      if (token.type !== 'inline' || !token.children) continue;
-      for (const child of token.children) {
-        if (child.type !== 'link_open') continue;
-        const href = child.attrGet('href');
-        if (!href || !isExternalHref(href)) continue;
-        child.attrSet('target', '_blank');
-        child.attrSet('rel', 'noopener noreferrer');
-      }
-    }
-  });
-}
-
 function renderCodeBlock(content: string, language: string) {
   const label = language || 'text';
   const escapedLabel = md.utils.escapeHtml(label);
@@ -147,7 +123,7 @@ md.renderer.rules.task_checkbox = (tokens, index) => {
 
 addTaskLists();
 clampHeadings();
-decorateLinks();
+decorateExternalLinks(md);
 
 export function renderMemoMarkdown(source: string, docId: string) {
   const safeDocId = docId.replace(/[^\w-]/g, '') || 'memo';
