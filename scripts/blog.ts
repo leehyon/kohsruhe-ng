@@ -15,6 +15,108 @@ function text(value: unknown): value is string {
   return typeof value === 'string' && !!value.trim() && value === value.trim();
 }
 
+function isoDate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+}
+
+function imageSize(data: Buffer) {
+  if (data.length >= 24 && data.readUInt32BE(0) === 0x89504e47 && data.readUInt32BE(4) === 0x0d0a1a0a
+    && data.toString('ascii', 12, 16) === 'IHDR') {
+    const width = data.readUInt32BE(16);
+    const height = data.readUInt32BE(20);
+    if (width && height) return { width, height };
+  }
+  const head = data.toString('ascii', 0, 6);
+  if ((head === 'GIF87a' || head === 'GIF89a') && data.length >= 10) {
+    const width = data.readUInt16LE(6);
+    const height = data.readUInt16LE(8);
+    if (width && height) return { width, height };
+  }
+  if (data.length >= 4 && data[0] === 0xff && data[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 4 <= data.length) {
+      if (data[offset] !== 0xff) {
+        offset += 1;
+        continue;
+      }
+      while (offset < data.length && data[offset] === 0xff) offset += 1;
+      if (offset >= data.length) break;
+      const marker = data[offset]!;
+      offset += 1;
+      if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (offset + 2 > data.length) break;
+      const length = data.readUInt16BE(offset);
+      if (length < 2) break;
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        if (offset + 7 > data.length) break;
+        const height = data.readUInt16BE(offset + 3);
+        const width = data.readUInt16BE(offset + 5);
+        if (width && height) return { width, height };
+      }
+      offset += length;
+    }
+  }
+  if (data.length >= 30 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') {
+    const chunk = data.toString('ascii', 12, 16);
+    if (chunk === 'VP8X') {
+      const width = 1 + (data[24]! | (data[25]! << 8) | (data[26]! << 16));
+      const height = 1 + (data[27]! | (data[28]! << 8) | (data[29]! << 16));
+      if (width && height) return { width, height };
+    }
+    if (chunk === 'VP8L' && data.length >= 25 && data[20] === 0x2f) {
+      const bits = data.readUInt32LE(21);
+      const width = (bits & 0x3fff) + 1;
+      const height = ((bits >> 14) & 0x3fff) + 1;
+      if (width && height) return { width, height };
+    }
+    if (chunk === 'VP8 ' && data.length >= 30 && data[23] === 0x9d && data[24] === 0x01 && data[25] === 0x2a) {
+      const width = data.readUInt16LE(26) & 0x3fff;
+      const height = data.readUInt16LE(28) & 0x3fff;
+      if (width && height) return { width, height };
+    }
+  }
+  if (data.length >= 16 && data.toString('ascii', 4, 8) === 'ftyp') {
+    const ispe = data.indexOf(Buffer.from('ispe'));
+    if (ispe > 0 && ispe + 16 <= data.length) {
+      const width = data.readUInt32BE(ispe + 8);
+      const height = data.readUInt32BE(ispe + 12);
+      if (width && height) return { width, height };
+    }
+  }
+  return undefined;
+}
+
+function weakAltReason(alt: string, name: string) {
+  const value = alt.trim();
+  if (!value) return 'empty';
+  if (/^\d+$/.test(value)) return 'numeric';
+  const normalized = value.toLowerCase();
+  const target = name.toLowerCase();
+  const stem = target.replace(/\.[^.]+$/, '');
+  if (normalized === target || normalized === stem) return 'matches filename';
+  return undefined;
+}
+
+function altFilename(src: string | null) {
+  if (!src) return undefined;
+  if (src.startsWith('images/')) {
+    const name = src.slice('images/'.length);
+    return /^[\w-]+\.(?:png|jpe?g|webp|gif|avif)$/i.test(name) ? name : undefined;
+  }
+  if (!URL.canParse(src)) return undefined;
+  const url = new URL(src);
+  if (url.protocol !== 'https:' || url.origin !== 'https://images.kohsruhe.com' || url.username || url.password)
+    return undefined;
+  const segment = url.pathname.split('/').pop() ?? '';
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+
 interface Diagram {
   file: string;
   path: string;
@@ -103,16 +205,17 @@ export function readBlog(root: string) {
     const data = yaml.toJS();
     if (!['public', 'private', 'draft'].includes(data?.status))
       throw new Error(`${file}: status must be public, private or draft`);
-    const { slug, date, title, tags, excerpt } = data;
+    const { slug, date, title, tags, excerpt, updated } = data;
     if (!text(slug) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
       throw new Error(`${file}: invalid slug`);
     if (slugs.has(slug)) throw new Error(`${file}: duplicate slug ${slug}`);
     slugs.add(slug);
     if (data.status !== 'public') continue;
 
-    if (!text(date) || !/^\d{4}-\d{2}-\d{2}$/.test(date)
-      || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
+    if (!isoDate(date))
       throw new Error(`${file}: invalid date (expected YYYY-MM-DD)`);
+    if (updated !== undefined && (!isoDate(updated) || updated < date))
+      throw new Error(`${file}: invalid updated date (expected YYYY-MM-DD not earlier than date)`);
     if (!text(title) || !text(excerpt) || !match[2].trim())
       throw new Error(`${file}: title, excerpt and body must be nonempty`);
     if (!Array.isArray(tags) || !tags.every(text)) throw new Error(`${file}: invalid tags`);
@@ -127,8 +230,9 @@ export function readBlog(root: string) {
     decorateCode(md, file, slug, diagrams);
     const image = md.renderer.rules.image!;
     md.renderer.rules.image = (tokens, index, options, env, renderer) => {
-      const token = tokens[index];
+      const token = tokens[index]!;
       const src = token.attrGet('src');
+      token.attrSet('loading', 'lazy');
       if (src && URL.canParse(src)) {
         const url = new URL(src);
         if (url.protocol === 'https:' && url.origin === 'https://images.kohsruhe.com' && !url.username && !url.password)
@@ -142,7 +246,13 @@ export function readBlog(root: string) {
         || !lstatSync(path, { throwIfNoEntry: false })?.isFile())
         throw new Error(`${file}: missing image ${path}`);
       const url = `blog-images/${slug}/${name}`;
-      images.set(url, readFileSync(path));
+      const data = readFileSync(path);
+      images.set(url, data);
+      const size = imageSize(data);
+      if (size) {
+        token.attrSet('width', String(size.width));
+        token.attrSet('height', String(size.height));
+      }
       token.attrSet('src', `/${url}`);
       return image(tokens, index, options, env, renderer);
     };
@@ -150,9 +260,23 @@ export function readBlog(root: string) {
     const tokens = md.parse(match[2], env);
     const headings: Story['headings'] = [];
     const words: string[] = [];
+    const lineOffset = (source.slice(0, source.length - match[2].length).match(/\n/g) ?? []).length;
     for (const [i, token] of tokens.entries()) {
       if (token.type === 'code_block' || token.type === 'fence') words.push(token.content);
       if (token.type !== 'inline') continue;
+      let line = lineOffset + (token.map?.[0] ?? 0) + 1;
+      for (const child of token.children ?? []) {
+        if (child.type.endsWith('break')) {
+          line += 1;
+          continue;
+        }
+        if (child.type !== 'image') continue;
+        const src = child.attrGet('src');
+        const name = altFilename(src);
+        const reason = name ? weakAltReason(child.content, name) : undefined;
+        if (reason)
+          console.warn(`[blog] weak image alt at ${file}:${line} (${reason}): alt="${child.content}" src="${src}"`);
+      }
       const label = token.children?.map(child =>
         child.type.endsWith('break') ? ' ' : child.content).join('').trim();
       if (!label) continue;
@@ -166,7 +290,9 @@ export function readBlog(root: string) {
     }
     search.set(slug, words.join(' ').toLowerCase());
     bodies.set(slug, { html: md.renderer.render(tokens, md.options, env), headings });
-    posts.push({ slug, date, title, tags: [...new Set<string>(tags)], excerpt });
+    const post: Post = { slug, date, title, tags: [...new Set<string>(tags)], excerpt };
+    if (updated) post.updated = updated;
+    posts.push(post);
   }
   posts.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug, 'en'));
   return { posts, bodies, images, diagrams, search };
@@ -176,27 +302,28 @@ function feeds(posts: Post[], extraPaths: string[]) {
   const origin = new URL(`${resolveSiteOrigin()}/`);
   const escape = new MarkdownIt().utils.escapeHtml;
   const url = (path: string) => escape(new URL(path, origin).href);
-  const paths = Object.values(channels).map(channel => channel.path).filter(path => !path.includes('#'));
+  const buildDate = new Date().toISOString().slice(0, 10);
+  const entries: { path: string; lastmod: string }[] = [];
+  for (const channel of Object.values(channels)) {
+    if (channel.path.includes('#') || channel.path === channels.memos.path) continue;
+    entries.push({ path: channel.path, lastmod: buildDate });
+  }
   const items = posts.map(post => {
     const path = `${channels.blog.path}/${post.slug}`;
-    paths.push(path);
+    entries.push({ path, lastmod: post.updated ?? post.date });
     const link = url(path);
-    return `<item><title>${escape(post.title)}</title><link>${link}</link><guid>${link}</guid>
-<pubDate>${new Date(post.date).toUTCString()}</pubDate><description>${escape(post.excerpt)}</description></item>`;
+    return `<item><title>${escape(post.title)}</title><link>${link}</link><guid>${link}</guid>\n<pubDate>${new Date(post.date).toUTCString()}</pubDate><description>${escape(post.excerpt)}</description></item>`;
   });
-  for (const tag of new Set(posts.flatMap(post => post.tags))) paths.push(tagPath(tag));
-  paths.push(...extraPaths);
+  for (const tag of new Set(posts.flatMap(post => post.tags)))
+    entries.push({ path: tagPath(tag), lastmod: buildDate });
+  for (const path of extraPaths) {
+    if (path === channels.memos.path) continue;
+    entries.push({ path, lastmod: buildDate });
+  }
   const xml = '<?xml version="1.0" encoding="UTF-8"?>';
   return new Map([
-    ['rss.xml', `${xml}
-<rss version="2.0"><channel><title>Kohsruhe</title><link>${url(channels.blog.path)}</link>
-<description>Kohsruhe Blog</description>
-${items.join('\n')}
-</channel></rss>`],
-    ['sitemap.xml', `${xml}
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${paths.map(path => `<url><loc>${url(path)}</loc></url>`).join('\n')}
-</urlset>`],
+    ['rss.xml', `${xml}\n<rss version="2.0"><channel><title>Kohsruhe</title><link>${url(channels.blog.path)}</link>\n<description>Kohsruhe Blog</description>\n${items.join('\n')}\n</channel></rss>`],
+    ['sitemap.xml', `${xml}\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(({ path, lastmod }) => `<url><loc>${url(path)}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}\n</urlset>`],
   ]);
 }
 

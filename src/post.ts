@@ -12,6 +12,7 @@ export interface Post {
   slug: string;
   title: string;
   date: string;
+  updated?: string;
   tags: string[];
   excerpt: string;
 }
