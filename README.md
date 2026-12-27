@@ -71,6 +71,15 @@ status: draft
 - 旧站 `content/posts` 中 31 篇公开中文文章和周报已迁移，保留原日期和标签；当前正文地址统一为 `/blog/<slug>`，不再沿用旧站路径。旧站草稿和英文版不迁移。Hugo 相册改用 Markdown 图片，Mermaid 源码保留在正文中；旧站开篇音乐不迁移，非本站域名的插图改为链接。
 - `/rss.xml` 只包含公开 Blog 文章的摘要订阅，不含其他栏目、Memos 或 LIVE；栏目页与标签页只出现在 `/sitemap.xml`，后者同时列出静态栏目和文章。两者与页面分享元数据共用构建期的 `SITE_URL`：普通 `npm run build` 默认 `http://127.0.0.1:4173`，对外部署必须用 `SITE_URL=https://kohsruhe.com npm run build:release` 显式提供实际站点来源（仅协议、主机和可选端口）；缺失或非法时发布构建会直接失败。不要直接发布带本地地址的构建产物。
 
+## 评论系统
+
+评论仅出现在 Blog 正文页（`/blog/:slug`），由 NAS 自托管并经 Cloudflare Tunnel 暴露的 Remark42（`https://comments.kohsruhe.com`，`site_id=kohsruhe`）提供，背景见 [DR-009](docs/decisions/kohsruhe-decision-records.md#dr-009--评论系统复用-nas-上的-remark42)。预渲染 HTML 只包含指向评论子域的 `preconnect` 与 `data-remark-id="blog/<slug>"`，不包含 `/web/embed.mjs`；线程 `url` 固定为 `https://kohsruhe.com/blog/<slug>`。接近评论区时页面才用公开 `GET /api/v1/find` 读取并渲染只读列表，点击 `Write a comment` 后才动态加载 `/web/embed.mjs` 并挂载嵌入 iframe。嵌入以 Remark42 的 `inited` 消息确认就绪，12 秒超时或加载失败时在 `.comments-status` 显示说明与 `Try again`；跨域 iframe 内部后续渲染错误无法从父页面可靠读取。
+
+- **缓存与 purge：** Cloudflare Cache Rule 只缓存 `https://comments.kohsruhe.com/web/*`（边缘 TTL 1 小时、浏览器 TTL 2 小时，响应为 `cache-control: max-age=7200`；缓存键保留查询串），`/api/*` 不进边缘缓存。`/web/*` 下的错误响应同样会被缓存；实例升级、故障恢复或修改 `ALLOWED_HOSTS` 后需手动 purge 受影响的 `/web/*` 缓存（缓存键含查询串；`iframe.html` 实际请求带有 `host`、`site_id`、`url` 等参数，应按实际缓存 URL 或整个 `/web/*` 范围清理）。嵌入脚本失败重试会给 `/web/embed.mjs` 加 `?retry=N`，以绕开浏览器已缓存的失败模块。
+- **`frame-ancestors`：** 嵌入页 CSP 的 `frame-ancestors` 由实例环境变量 `ALLOWED_HOSTS` 生成，只放行列表内的主机。当前线上为 `kohsruhe.com,comments.kohsruhe.com,localhost,www.kohsruhe.com`，裸域与 `www.kohsruhe.com` 都可嵌入；若只列出裸域，`https://www.kohsruhe.com` 会被拦截。修改后需在 NAS 用 `docker compose up -d` 重建容器并 purge 缓存，再用 `curl -s -o /dev/null -D - 'https://comments.kohsruhe.com/web/iframe.html?site_id=kohsruhe' | grep -i content-security-policy` 验证（未先 purge 时可加一次性查询串绕过缓存查看）。
+- **本地预览：** `frame-ancestors` 中的 `localhost` 未带端口，按 HTTP 默认端口匹配，因此本地预览嵌入需通过 `http://localhost` 的默认端口访问（例如 `npm run preview -- --port 80` 后打开 `http://localhost/blog/<slug>`）；`http://localhost:4173` 与 `http://127.0.0.1` 都会被拦截。站内只读评论区不受影响。
+- **只读冒烟：** `node scripts/comments-smoke.mjs https://www.kohsruhe.com https://kohsruhe.com` 对每个来源检查文章 HTML（含 `preconnect` 与 `data-remark-id`、不含 `embed.mjs`）、`/api/v1/find` 返回 200 JSON、`/web/embed.mjs` 返回 200 且 `cf-cache-status: HIT`（冷缓存会再请求一次）。脚本只发 GET，不登录、不提交评论、不写入任何数据，也不属于 `npm test`。
+
 ## 管理 Photos
 
 在 `content/photos` 里每个主题写一份 YAML，例如一次出游、一次街拍或持续更新的系列。首次添加相册时需要创建 `content/photos` 目录，并在使用本地图片时创建 `content/photos/images` 目录。文件名（小写英文字母、数字、单连字符分隔）决定永久链接，例如 `karlsruhe.yaml` 对应 `/photos/karlsruhe`。相册按文件名排序，照片按 YAML 顺序展示，第一张是封面。

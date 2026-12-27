@@ -59,6 +59,9 @@ const mockWidget = `(() => {
       frame.title = 'Comments';
       frame.style.cssText = 'display:block;width:100%;height:160px;border:1px solid currentColor;';
       config.node.replaceChildren(frame);
+      if (window.__remarkInited !== false) {
+        frame.srcdoc = '<script>parent.postMessage({ inited: true }, "*")</script>';
+      }
       return {
         changeTheme(theme) { state.themes.push(theme); },
         destroy() { state.destroyed += 1; config.node.replaceChildren(); },
@@ -387,6 +390,39 @@ test('embed failure shows the status and can retry', async ({ page }) => {
   await expect(page.locator('.comments-root')).toBeHidden();
 
   unavailable = false;
+  await status.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
+  await expect(comments.locator('.comments-status')).toHaveCount(0);
+});
+
+test('a blocked or silent iframe shows the status after the embed timeout and can retry', async ({ page }) => {
+  await mockRemark42(page);
+  await page.goto(`/blog/${SLUG}`);
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
+  await page.evaluate(() => {
+    (window as unknown as { __remarkInited?: boolean }).__remarkInited = false;
+  });
+  await page.clock.install();
+  await comments.getByRole('button', { name: 'Write a comment' }).click();
+  // A CSP-blocked or cached-error iframe still loads, but never posts inited.
+  await expect(page.locator('.comments-root iframe.remark42-mock')).toBeAttached();
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    window.addEventListener('message', () => resolve(), { once: true });
+    window.postMessage({ inited: true }, '*');
+  }));
+  await page.clock.runFor(12_000);
+  const status = comments.locator('.comments-status');
+  await expect(status).toContainText('Comments are unavailable right now.');
+  await expect(status.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(status.getByRole('link', { name: 'comments.kohsruhe.com' })).toHaveAttribute('href', REMARK_HOST);
+  await expect(page.locator('.comments-root')).toBeHidden();
+  await expect(page.locator('.comments-root iframe')).toHaveCount(0);
+
+  await page.evaluate(() => {
+    (window as unknown as { __remarkInited?: boolean }).__remarkInited = true;
+  });
   await status.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
   await expect(comments.locator('.comments-status')).toHaveCount(0);

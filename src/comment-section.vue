@@ -6,6 +6,7 @@ import { fetchThread, threadRows, type Remark42Row, type Remark42Thread } from '
 import { night } from './site';
 
 const FETCH_TIMEOUT = 15_000;
+const EMBED_TIMEOUT = 12_000;
 const props = defineProps<{ slug: string; title: string }>();
 const id = computed(() => remarkId(props.slug));
 const threadUrl = computed(() => remarkThreadUrl(id.value));
@@ -21,6 +22,8 @@ let observer: IntersectionObserver | undefined;
 let disposed = false;
 let instance: Remark42Instance | undefined;
 let pending: AbortController | undefined;
+let embedTimer: number | undefined;
+let embedRun = 0;
 
 const currentTheme = () => night.value ? 'dark' : 'light';
 
@@ -55,26 +58,68 @@ async function openEmbed() {
   await startEmbed();
 }
 
+function clearEmbedWatch() {
+  window.removeEventListener('message', onEmbedMessage);
+  if (embedTimer !== undefined) {
+    window.clearTimeout(embedTimer);
+    embedTimer = undefined;
+  }
+}
+
+function destroyInstance() {
+  instance?.destroy();
+  instance = undefined;
+}
+
+function failEmbed(run: number) {
+  if (disposed || run !== embedRun) return;
+  embedRun += 1;
+  clearEmbedWatch();
+  destroyInstance();
+  embedState.value = 'error';
+}
+
+function onEmbedMessage(event: MessageEvent) {
+  const frame = mount.value?.querySelector('iframe');
+  if (!frame || event.source !== frame.contentWindow) return;
+  const data: unknown = event.data;
+  if (typeof data !== 'object' || data === null || !('inited' in data) || data.inited !== true) return;
+  clearEmbedWatch();
+  embedState.value = 'ready';
+}
+
 async function startEmbed() {
+  clearEmbedWatch();
+  destroyInstance();
+  const run = ++embedRun;
   embedState.value = 'loading';
+  window.addEventListener('message', onEmbedMessage);
+  // A CSP-blocked or cached-error iframe still fires load, so readiness comes from the
+  // widget's own inited message; otherwise surface the failure after a bounded wait.
+  embedTimer = window.setTimeout(() => failEmbed(run), EMBED_TIMEOUT);
   try {
     const { mountRemark42 } = await import('./remark42-client');
-    if (disposed || !mount.value) return;
+    if (disposed || run !== embedRun || !mount.value) {
+      clearEmbedWatch();
+      return;
+    }
     const initialTheme = currentTheme();
     const handle = await mountRemark42({
       node: mount.value,
       theme: initialTheme,
       pageTitle: props.title,
     });
-    if (disposed) {
+    if (disposed || run !== embedRun) {
+      clearEmbedWatch();
       handle.destroy();
       return;
     }
     instance = handle;
     if (currentTheme() !== initialTheme) handle.changeTheme(currentTheme());
-    embedState.value = 'ready';
   } catch {
-    if (!disposed) embedState.value = 'error';
+    clearEmbedWatch();
+    destroyInstance();
+    if (!disposed && run === embedRun) embedState.value = 'error';
   }
 }
 
@@ -102,10 +147,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   disposed = true;
+  clearEmbedWatch();
   observer?.disconnect();
   pending?.abort();
-  instance?.destroy();
-  instance = undefined;
+  destroyInstance();
 });
 </script>
 
