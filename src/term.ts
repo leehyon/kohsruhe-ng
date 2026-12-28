@@ -1,6 +1,7 @@
 export type TermResponse =
   | { kind: 'answer'; text: string }
   | { kind: 'archive'; query: string }
+  | { kind: 'coords' }
   | { kind: 'clear' };
 
 export function interpretTerm(input: string): TermResponse {
@@ -20,6 +21,14 @@ export function interpretTerm(input: string): TermResponse {
     case 'archive':
     case '有哪些文章':
       return { kind: 'archive', query: '' };
+    case 'origin':
+    case 'hometown':
+    case 'where are you from':
+    case '老家':
+    case '故乡':
+    case '家乡':
+    case '出生地':
+      return { kind: 'coords' };
   }
   if (/^\/ask(?:\s|$)/i.test(question))
     return { kind: 'answer', text: 'AI is not connected. Try a topic or type help.' };

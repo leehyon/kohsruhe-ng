@@ -4,10 +4,16 @@ import { onMounted, onUnmounted, ref } from 'vue';
 const HOLD_MS = 800;
 const profile = ref<HTMLElement>();
 const scanned = ref(false);
+const scanRun = ref(0);
 const accessReady = ref(false);
 const access = ref<'idle' | 'checking' | 'denied'>('idle');
 let observer: IntersectionObserver | undefined;
 let holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+function runScan() {
+  scanned.value = true;
+  scanRun.value += 1;
+}
 
 function checkAccess() {
   if (access.value === 'checking') return;
@@ -38,7 +44,7 @@ onMounted(() => {
   if (!profile.value || typeof IntersectionObserver === 'undefined') return;
   observer = new IntersectionObserver(([entry]) => {
     if (!entry || entry.intersectionRatio < 0.15) return;
-    scanned.value = true;
+    runScan();
     observer?.disconnect();
   }, { threshold: 0.15 });
   observer.observe(profile.value);
@@ -53,11 +59,26 @@ onUnmounted(() => {
 <template>
   <div ref="profile" class="profile" :class="{ scanned }">
     <div class="identity">
-      <div class="badge">
+      <div
+        class="badge"
+        role="button"
+        tabindex="0"
+        aria-label="Scan portrait"
+        @click="runScan"
+        @keydown.enter.prevent="runScan"
+        @keydown.space.prevent="runScan"
+      >
         <img class="portrait" src="/avatar.webp" alt="Illustrated portrait of Koh" width="768" height="768">
-        <div class="badge-meta" aria-hidden="true"><span>ARCHIVE / 01</span><span>ID CARD</span></div>
-        <div class="badge-meta" aria-hidden="true"><span>KOH SRH</span><span>SHANGHAI</span></div>
-        <i class="scan" aria-hidden="true" />
+        <div class="badge-meta" aria-hidden="true">
+          <span>CCTV · CAM 04</span>
+          <span class="rec"><i></i>REC</span>
+        </div>
+        <div class="badge-meta" aria-hidden="true"><span>SUBJECT 01</span></div>
+        <i :key="`scan-${scanRun}`" class="scan" aria-hidden="true" />
+        <div :key="`lock-${scanRun}`" class="face-lock" aria-hidden="true">
+          <span class="face-lock-tag">FACE MATCH · x1A</span>
+          <span class="face-lock-id">CONF 98.7%</span>
+        </div>
       </div>
       <dl class="identity-fields">
         <dt>True name</dt>
@@ -75,6 +96,7 @@ onUnmounted(() => {
             <span class="access-status" role="status">{{ access === 'denied' ? 'Access denied' : '' }}</span>
           </div>
         </dd>
+        <dt>Aliases</dt><dd>x1A · Koh</dd>
         <dt>Location</dt><dd>Shanghai, China</dd>
         <dt>Mail</dt><dd><a class="link" href="mailto:leehyon@live.com">leehyon@live.com</a></dd>
       </dl>
@@ -131,6 +153,8 @@ onUnmounted(() => {
   color: #eeeae0;
   font: 500 11px/1.4 var(--mono);
   letter-spacing: .08em;
+  cursor: crosshair;
+  -webkit-tap-highlight-color: transparent;
 }
 .portrait {
   position: absolute;
@@ -142,13 +166,76 @@ onUnmounted(() => {
 }
 .badge-meta {
   position: relative;
+  z-index: 2;
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  font: 500 11px/16px var(--mono);
+  letter-spacing: .1em;
+  color: #eeeae0;
+  text-shadow: 0 0 3px rgba(0, 0, 0, .8);
 }
-.badge-meta span {
-  padding: 2px 4px;
-  background: #171e2ae6;
+.face-lock {
+  --l: 18px;
+  --t: 2px;
+  position: absolute;
+  z-index: 1;
+  left: 25%;
+  top: 21%;
+  width: 50%;
+  height: 48%;
+  border: 1px solid #f2e02a66;
+  background:
+    linear-gradient(var(--yellow), var(--yellow)) 0 0 / var(--l) var(--t),
+    linear-gradient(var(--yellow), var(--yellow)) 0 0 / var(--t) var(--l),
+    linear-gradient(var(--yellow), var(--yellow)) 100% 0 / var(--l) var(--t),
+    linear-gradient(var(--yellow), var(--yellow)) 100% 0 / var(--t) var(--l),
+    linear-gradient(var(--yellow), var(--yellow)) 0 100% / var(--l) var(--t),
+    linear-gradient(var(--yellow), var(--yellow)) 0 100% / var(--t) var(--l),
+    linear-gradient(var(--yellow), var(--yellow)) 100% 100% / var(--l) var(--t),
+    linear-gradient(var(--yellow), var(--yellow)) 100% 100% / var(--t) var(--l);
+  background-repeat: no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease-out;
+}
+.face-lock-tag,
+.face-lock-id {
+  position: absolute;
+  font: 600 9px/13px var(--mono);
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.face-lock-tag {
+  left: -1px;
+  bottom: calc(100% + 4px);
+  padding: 1px 4px;
+  background: var(--yellow);
+  color: #0a0a0a;
+}
+.face-lock-id {
+  right: -1px;
+  top: calc(100% + 4px);
+  color: var(--yellow);
+  text-shadow: 0 0 3px rgba(0, 0, 0, .8);
+}
+.scanned .face-lock {
+  opacity: 1;
+}
+.badge-meta span:last-child {
+  text-align: right;
+}
+.badge-meta .rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rec i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #e5484d;
+  box-shadow: 0 0 4px #e5484dcc;
 }
 .scan {
   position: absolute;
@@ -221,7 +308,7 @@ onUnmounted(() => {
 }
 .bio h3 {
   margin: 0;
-  font: 600 clamp(20px, 2vw, 25px)/1.25 var(--text-font);
+  font: 600 clamp(17px, 1.6vw, 20px)/1.25 var(--text-font);
 }
 .bio p {
   margin: 12px 0 0;
@@ -287,10 +374,8 @@ onUnmounted(() => {
   .badge-meta {
     gap: 2px;
     font-size: 8px;
+    line-height: 12px;
     letter-spacing: 0;
-  }
-  .badge-meta span {
-    padding: 1px 2px;
   }
   .identity-fields {
     margin-top: 0;
@@ -303,6 +388,19 @@ onUnmounted(() => {
   .redacted {
     inline-size: 10ch;
   }
+  .face-lock-tag {
+    left: 2px;
+    top: 2px;
+    bottom: auto;
+    font-size: 7px;
+    line-height: 11px;
+  }
+  .face-lock-id {
+    right: 2px;
+    top: calc(100% - 15px);
+    font-size: 7px;
+    line-height: 11px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .redacted.checking {
@@ -311,10 +409,28 @@ onUnmounted(() => {
   .scanned .scan {
     animation: scan-card 1.2s ease-out;
   }
+  .scanned .face-lock {
+    animation: face-lock-in .9s ease-out;
+  }
+  .scanned .rec i {
+    animation: rec-blink 1.4s steps(1, end) infinite;
+  }
 }
 @keyframes scan-card {
   0% { transform: translateY(-100%); }
   15%, 80% { opacity: 1; }
   100% { transform: translateY(400%); }
+}
+@keyframes face-lock-in {
+  0% { opacity: 0; transform: scale(1.14); }
+  25% { opacity: 1; transform: scale(1.14); }
+  35% { opacity: .25; transform: scale(1.08); }
+  50% { opacity: 1; transform: scale(1.06); }
+  65% { opacity: .55; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes rec-blink {
+  0%, 60% { opacity: 1; }
+  61%, 100% { opacity: .25; }
 }
 </style>

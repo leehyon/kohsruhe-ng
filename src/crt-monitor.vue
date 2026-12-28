@@ -181,6 +181,16 @@ onMounted(() => { screenReady.value = true; });
               <p class="readout">&gt; {{ submitted }}</p>
               <p>{{ response.text }}</p>
             </div>
+            <div v-else-if="response.kind === 'coords'" role="status" class="term-answer term-fix">
+              <p class="readout">&gt; {{ submitted }}</p>
+              <div class="fix">
+                <span class="fix-reticle" aria-hidden="true"></span>
+                <span class="fix-k">Origin point</span>
+                <strong class="fix-deg">30°03′13.3″N 118°51′28.3″E</strong>
+                <span class="fix-dec">30.053693, 118.857848</span>
+              </div>
+              <p class="fix-note">Hometown. Where it all started.</p>
+            </div>
             <template v-else>
               <p class="readout">K–01 / STANDBY</p>
               <p class="term-ready">Terminal ready.</p>

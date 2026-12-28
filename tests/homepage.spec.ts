@@ -178,7 +178,7 @@ test('prerenders the homepage and five-city TRACE without JavaScript', async ({ 
     const about = page.getByRole('region', { name: 'About' });
     await expect(about.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeVisible();
     const fields = about.locator('.identity-fields');
-    await expect(fields.locator('dt')).toHaveText(['True name', 'Location', 'Mail']);
+    await expect(fields.locator('dt')).toHaveText(['True name', 'Aliases', 'Location', 'Mail']);
     await expect(fields.getByRole('button', { name: 'Check access to true name' })).toBeDisabled();
     await expect(fields.getByRole('link', { name: 'leehyon@live.com' })).toHaveAttribute('href', 'mailto:leehyon@live.com');
     await expect(about.locator('.bio')).toContainText('Kohsruhe is my personal space for thoughts on tech');
@@ -1067,6 +1067,14 @@ test('TERM handles commands locally and narrows article matches with the dials',
   await input.press('/');
   await expect(input).toHaveValue('/');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await input.fill('origin');
+  await input.press('Enter');
+  await expect(screen.getByRole('status')).toContainText('Origin point');
+  await expect(screen.getByRole('status')).toContainText('30°03′13.3″N 118°51′28.3″E');
+  await expect(screen.getByRole('status')).toContainText('30.053693, 118.857848');
+  await input.fill('老家');
+  await input.press('Enter');
+  await expect(screen.getByRole('status')).toContainText('30°03′13.3″N 118°51′28.3″E');
   await input.fill('/ask hello');
   await input.press('Enter');
   await expect(screen.getByRole('status')).toContainText('AI is not connected');

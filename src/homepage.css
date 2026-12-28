@@ -644,6 +644,75 @@ html:has(.crt-full[open]) {
 .term-answer p {
   margin: 0 0 4px;
 }
+.term-fix .fix {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  margin: 8px 0 6px;
+  padding: 16px 10px 12px;
+  border: 1px solid #bac2ce66;
+  background:
+    linear-gradient(#f2e02a, #f2e02a) 0 0 / 8px 1px no-repeat,
+    linear-gradient(#f2e02a, #f2e02a) 0 0 / 1px 8px no-repeat,
+    linear-gradient(#f2e02a, #f2e02a) 100% 0 / 8px 1px no-repeat,
+    linear-gradient(#f2e02a, #f2e02a) 100% 0 / 1px 8px no-repeat,
+    linear-gradient(#f2e02a, #f2e02a) 0 100% / 8px 1px no-repeat,
+    linear-gradient(#f2e02a, #f2e02a) 0 100% / 1px 8px no-repeat,
+    linear-gradient(#f2e02a, #f2e02a) 100% 100% / 8px 1px no-repeat,
+    linear-gradient(#f2e02a, #f2e02a) 100% 100% / 1px 8px no-repeat,
+    radial-gradient(circle at 50% 45%, #f2e02a14, transparent 68%);
+  background-repeat: no-repeat;
+}
+.fix-reticle {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 4px;
+  border: 1px solid #f2e02a80;
+  border-radius: 50%;
+}
+.fix-reticle::before,
+.fix-reticle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background: var(--yellow);
+  transform: translate(-50%, -50%);
+}
+.fix-reticle::before {
+  width: 38px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--yellow) 0 6px, transparent 6px 32px, var(--yellow) 32px);
+}
+.fix-reticle::after {
+  width: 1px;
+  height: 38px;
+  background: linear-gradient(180deg, var(--yellow) 0 6px, transparent 6px 32px, var(--yellow) 32px);
+}
+.fix-k {
+  font-size: 0.72em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #bac2ce;
+}
+.fix-deg {
+  font-size: 1.05em;
+  font-weight: normal;
+  letter-spacing: 0.03em;
+  color: var(--yellow);
+}
+.fix-dec {
+  font-size: 0.78em;
+  letter-spacing: 0.08em;
+  color: #bac2ce;
+}
+.fix-note {
+  margin: 0 0 4px;
+  font-size: 0.85em;
+  color: #bac2ce;
+}
 .term-prompt {
   display: flex;
   align-items: center;
