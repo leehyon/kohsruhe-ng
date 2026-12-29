@@ -42,6 +42,32 @@ export interface Remark42Row {
 }
 
 const MAX_DEPTH = 3;
+const UNAVAILABLE_COMMENT = 'Comment content is unavailable.';
+
+// Older imported comments may only have the HTML `text` field, not `orig`; keep their
+// words readable without injecting the instance's HTML.
+function htmlToPlainText(html: string) {
+  const text = html
+    .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|blockquote|pre|tr|h[1-6])>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (entity, code: string) => {
+      const value = code[0]?.toLowerCase() === 'x' ? Number.parseInt(code.slice(1), 16) : Number.parseInt(code, 10);
+      try {
+        return Number.isFinite(value) ? String.fromCodePoint(value) : entity;
+      } catch {
+        return entity;
+      }
+    })
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, '&');
+  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 /** The public thread for one article, read without credentials so any page can render it */
 export async function fetchThread(url: string, signal?: AbortSignal): Promise<Remark42Thread> {
@@ -73,7 +99,9 @@ export function threadRows(thread: Remark42Thread): Remark42Row[] {
         name: comment.user?.name?.trim() || 'Anonymous',
         admin: !!comment.user?.admin,
         time: comment.time,
-        markdown: comment.orig ?? '',
+        markdown: comment.orig?.trim()
+          ? comment.orig
+          : htmlToPlainText(comment.text ?? '') || UNAVAILABLE_COMMENT,
       });
       walk(replies, depth + 1);
     }

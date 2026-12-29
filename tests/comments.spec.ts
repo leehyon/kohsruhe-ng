@@ -31,7 +31,7 @@ interface RemarkSpy {
 interface MockComment {
   id: string;
   /** Raw Markdown (Remark42's `orig`); the site renders this itself */
-  orig: string;
+  orig?: string;
   /** HTML rendered by the instance; the site must not inject it */
   text?: string;
   name: string;
@@ -329,6 +329,29 @@ test('article pages render the thread returned by the public Remark42 API', asyn
   await expect(items.nth(2)).not.toHaveClass(/\bnested\b/);
   await expect(comments).not.toContainText('Gone');
   await expect(comments).not.toContainText('Deleted leaf');
+});
+
+test('comments without orig fall back to plain text from the HTML field, or a visible notice', async ({ page }) => {
+  const fixture: MockComment[] = [
+    {
+      id: 'f1',
+      name: 'Legacy',
+      time: '2026-12-20T12:00:00Z',
+      text: '<p>Legacy <strong>HTML</strong><br>line two &amp; more</p>',
+    },
+    { id: 'f2', name: 'Blank', time: '2026-12-19T12:00:00Z', text: '<p> </p>' },
+  ];
+  await mockRemark42(page, { comments: fixture });
+  await page.goto(`/blog/${SLUG}`);
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  const items = comments.locator('.comment-item');
+  await expect(items).toHaveCount(2);
+  const legacyBody = items.nth(0).locator('.comment-body');
+  await expect(legacyBody).toContainText('Legacy HTML');
+  await expect(legacyBody).toContainText('line two & more');
+  expect(await legacyBody.locator('strong').count()).toBe(0);
+  await expect(items.nth(1).locator('.comment-body')).toHaveText('Comment content is unavailable.');
 });
 
 test('comments render site-safe Markdown and never inject the instance HTML', async ({ page }) => {
