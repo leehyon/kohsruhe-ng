@@ -1,0 +1,40 @@
+name: Set up build environment
+description: Node from .nvmrc, dependencies, Chromium and the CJK fonts the Mermaid diagram renderer needs.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Install Chromium with Linux dependencies
+      shell: bash
+      run: npx playwright install --with-deps chromium
+
+    - name: Install and verify Chinese fonts
+      shell: bash
+      run: |
+        sudo apt-get update
+        # The build renders Mermaid diagrams to images, so CJK glyphs have to resolve. Prefer the
+        # pinned archive version, but fall back to the current one: Ubuntu drops superseded
+        # versions from the archive, and a hard pin fails every build after such an update.
+        # fc-match below stays the real gate.
+        pinned='1:20230817+repack1-3'
+        if ! sudo apt-get install -y --allow-downgrades "fonts-noto-cjk=$pinned"; then
+          printf 'Pinned fonts-noto-cjk %s is unavailable; installing the current archive version\n' "$pinned" >&2
+          sudo apt-get install -y fonts-noto-cjk
+        fi
+        installed="$(dpkg-query -W -f='${Version}' fonts-noto-cjk)"
+        printf 'fonts-noto-cjk %s\n' "$installed"
+        matched="$(fc-match -f '%{family}\n' 'Noto Sans CJK SC' | head -n 1)"
+        printf 'fc-match Noto Sans CJK SC -> %s\n' "$matched"
+        case "$matched" in
+          *"Noto Sans CJK SC"*) ;;
+          *) printf 'Fontconfig did not resolve Noto Sans CJK SC\n' >&2; exit 1 ;;
+        esac

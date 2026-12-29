@@ -43,7 +43,12 @@ jobs:
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git add src/bookmarks-data.ts
             git commit -m 'chore(bookmarks): refresh snapshot'
-            git push origin HEAD:dev
+            # dev can move while the snapshot is generated; rebase onto it and retry once
+            # instead of failing the whole run on a non-fast-forward push.
+            if ! git push origin HEAD:dev; then
+              git pull --rebase origin dev
+              git push origin HEAD:dev
+            fi
             printf 'changed=true\n' >> "$GITHUB_OUTPUT"
           fi
           printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -51,7 +56,7 @@ jobs:
   deploy:
     needs: refresh
     if: needs.refresh.outputs.changed == 'true'
-    uses: ./.github/workflows/deploy.yml
+    uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ needs.refresh.outputs.sha }}
     secrets: inherit
