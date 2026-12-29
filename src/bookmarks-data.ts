@@ -1,5 +1,23 @@
 export const BOOKMARK_DATA = [
   {
+    "title": "一些关于开发的杂谈话题 - 中大型 AI 项目工程治理（下）",
+    "url": "https://onevcat.com/2026/12/surviving-large-codebases-2/",
+    "date": "2026-12-29",
+    "tldr": "中大型 AI 项目治理的关键不是无限自动化，而是用切片约束、稳定文档、有预算的对抗 review、测试减法和清晰模块边界，控制决策漂移与多 agent 协作成本。"
+  },
+  {
+    "title": "一些关于开发的杂谈话题 - 中大型 AI 项目工程治理（上）",
+    "url": "https://onevcat.com/2026/12/surviving-large-codebases-1/",
+    "date": "2026-12-29",
+    "tldr": "编码已非瓶颈，中大型项目的胜负在于工程治理：拒绝聊天驱动开发，用决策文档锚定上下文，把需求切成可验收的小切片，分离讨论与委托，让 agent 在干净上下文中执行并交付证据。"
+  },
+  {
+    "title": "Why people don’t use RSS readers",
+    "url": "https://dynomight.net/feed-readers/",
+    "date": "2026-12-28",
+    "tldr": "RSS 阅读器不缺技术，缺好体验：未读计数、平铺信息流和整理负担让人放弃。应去掉焦虑设计，提供多种视图与轻量规则，并用保守算法辅助过滤，而非追求上瘾。"
+  },
+  {
     "title": "An Ode to Header Files",
     "url": "https://blog.reverberate.org/2025/01/27/an-ode-to-header-files.html",
     "date": "2026-12-25",
@@ -100,23 +118,5 @@ export const BOOKMARK_DATA = [
     "url": "https://www.mtsoukalos.eu/2026/12/zig-c-rust-and-go-which-one-for-which-job/",
     "date": "2026-12-11",
     "tldr": "作者按项目语言、目标编译器、安全边界与维护周期选型：C 贴旧生态，Rust 防内存安全漏洞，Go 做服务与 CLI，Zig 做小工具和底层控制；四者可混合使用。"
-  },
-  {
-    "title": "Cryptography rumors are getting more specific",
-    "url": "https://www.johndcook.com/blog/2026/12/05/dlp-attack/",
-    "date": "2026-12-11",
-    "tldr": "传闻称新算法将 N 位 ECC 安全强度从 N/2 位降至 N/3 位，RSA 不变；256 位 ECC 或仅约 85 位安全，但仍非轻易可破，P-384 可回到约 128 位。"
-  },
-  {
-    "title": "过去几个月，我在学习与开发中使用 AI Agent 的一点体会",
-    "url": "https://fatbobman.com/zh/posts/learning-and-building-with-ai-agents/",
-    "date": "2026-12-10",
-    "tldr": "作者认为 AI Agent 应作为外脑：学习上用其拓展知识广度，开发中用早期抽象、视觉巡检与多层测试追求“更好”，人始终负责方向、边界与验收。"
-  },
-  {
-    "title": "How to Keep 100,000 Lines of AI-Written Code from Rotting...",
-    "url": "https://www.bestblogs.dev/en/article/3e715b5136",
-    "date": "2026-12-10",
-    "tldr": "AI 写十万行代码不腐化的关键，不是更强模型或更长提示词，而是用仓库级确定性闭环防腐：精简 AGENTS.md、双层 pre-push 门禁、异步 ocr 审查、As-Built 活体 Wiki 加单测守门。"
   }
 ] as const;
