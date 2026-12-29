@@ -1,0 +1,57 @@
+name: Refresh bookmarks
+
+on:
+  schedule:
+    # UTC 16:00 is 00:00 the following day in Asia/Shanghai.
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bookmarks-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Refresh bookmarks snapshot
+        run: npm run bookmarks:refresh
+
+      - name: Commit snapshot
+        id: commit
+        run: |
+          if git diff --quiet -- src/bookmarks-data.ts; then
+            printf 'changed=false\n' >> "$GITHUB_OUTPUT"
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add src/bookmarks-data.ts
+            git commit -m 'chore(bookmarks): refresh snapshot'
+            git push origin HEAD:dev
+            printf 'changed=true\n' >> "$GITHUB_OUTPUT"
+          fi
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.refresh.outputs.sha }}
+    secrets: inherit
