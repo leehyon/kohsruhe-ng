@@ -515,7 +515,7 @@ test('a blocked or silent iframe shows the status after the embed timeout and ca
     window.addEventListener('message', () => resolve(), { once: true });
     window.postMessage({ inited: true }, '*');
   }));
-  await page.clock.runFor(12_000);
+  await page.clock.runFor(20_000);
   const status = comments.locator('.comments-embed-status');
   await expect(status).toContainText('Comments are unavailable right now.');
   await expect(status.getByRole('button', { name: 'Try again' })).toBeVisible();

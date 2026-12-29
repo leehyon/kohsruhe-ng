@@ -6,7 +6,8 @@ import { fetchThread, threadRows, type Remark42Row, type Remark42Thread } from '
 import { night } from './site';
 
 const FETCH_TIMEOUT = 15_000;
-const EMBED_TIMEOUT = 12_000;
+// Leave room for the loader's own 12s timeout to surface before this outer watchdog fires.
+const EMBED_TIMEOUT = 20_000;
 interface CommentRow extends Remark42Row {
   /** Site-rendered Markdown; absent when rendering failed so the row shows its plain source. */
   html?: string;

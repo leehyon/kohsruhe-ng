@@ -57,7 +57,9 @@ function loadRemark42(): Promise<Remark42Global> {
     script.type = 'module';
     script.async = true;
     // A failed module script stays failed for its URL in the browser's module map, so a retry
-    // asks under a new query; the instance ignores the query and serves the same file.
+    // asks under a new query; the instance ignores the query and serves the same file. The
+    // cache-busting query also bypasses any CDN edge cache and hits the origin, which is an
+    // acceptable cost for a rare retry.
     attempts += 1;
     script.src = `${REMARK42_HOST}/web/embed.mjs${attempts > 1 ? `?retry=${attempts}` : ''}`;
 
