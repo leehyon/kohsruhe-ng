@@ -261,7 +261,7 @@ test('Memos renders Markdown formatting, task lists, code, tables, links and foo
   await expect(body.locator('.footnotes')).toContainText('脚注正文');
 
   // night mode switches the code palette to the light-on-dark tokens
-  await page.getByRole('button', { name: 'Switch to night mode' }).click();
+  await page.getByRole('button', { name: 'Night mode' }).click();
   await expect(page.locator('.site')).toHaveClass(/night/);
   expect(await body.locator('.hljs-keyword').first().evaluate((node) => getComputedStyle(node).color))
     .toBe('rgb(239, 167, 187)');

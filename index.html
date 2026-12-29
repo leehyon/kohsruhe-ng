@@ -6,11 +6,13 @@
     <script>
       // Paint the stored day/night choice before first paint; src/site.ts keeps this class in sync.
       // Keep the storage key and the fallback rule aligned with src/site.ts (THEME_STORAGE_KEY, initTheme).
-      try {
-        var theme = localStorage.getItem('kohsruhe:theme');
-        if (theme === 'night' || (theme !== 'day' && matchMedia('(prefers-color-scheme: dark)').matches))
-          document.documentElement.classList.add('night');
-      } catch (error) {}
+      (() => {
+        try {
+          const theme = localStorage.getItem('kohsruhe:theme');
+          if (theme === 'night' || (theme !== 'day' && matchMedia('(prefers-color-scheme: dark)').matches))
+            document.documentElement.classList.add('night');
+        } catch {}
+      })();
     </script>
   </head>
   <body>

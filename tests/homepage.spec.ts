@@ -59,7 +59,7 @@ test('switching day and night keeps the masthead controls in place', async ({ pa
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
-    const toggle = page.getByRole('button', { name: /^Switch to (night|day) mode$/ });
+    const toggle = page.getByRole('button', { name: 'Night mode' });
     const search = page.getByRole('button', { name: 'Search channels and posts' });
     const positions = () => Promise.all([toggle.boundingBox(), search.boundingBox()]);
     const original = await positions();
@@ -75,7 +75,7 @@ test('theme follows the system preference until the visitor chooses, then persis
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   const site = page.locator('.site');
-  const toggle = page.getByRole('button', { name: /^Switch to (night|day) mode$/ });
+  const toggle = page.getByRole('button', { name: 'Night mode' });
   await expect(site).toHaveClass(/\bnight\b/);
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
@@ -83,18 +83,40 @@ test('theme follows the system preference until the visitor chooses, then persis
   await expect(site).not.toHaveClass(/\bnight\b/);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
-  await page.getByRole('button', { name: 'Switch to night mode' }).click();
+  await page.getByRole('button', { name: 'Night mode' }).click();
   await expect(site).toHaveClass(/\bnight\b/);
   expect(await page.evaluate(key => localStorage.getItem(key), THEME_STORAGE_KEY)).toBe('night');
   await page.reload();
   await expect(site).toHaveClass(/\bnight\b/);
-  await expect(page.getByRole('button', { name: 'Switch to day mode' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Night mode' })).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: 'Switch to day mode' }).click();
+  await page.getByRole('button', { name: 'Night mode' }).click();
   await page.reload();
   await expect(site).not.toHaveClass(/\bnight\b/);
   await expect(page.locator('html')).not.toHaveClass(/\bnight\b/);
-  await expect(page.getByRole('button', { name: 'Switch to night mode' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Night mode' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('clearing the stored theme in another tab falls back to the system preference', async ({ context, page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  const site = page.locator('.site');
+  const toggle = page.getByRole('button', { name: 'Night mode' });
+  await expect(site).toHaveClass(/\bnight\b/);
+
+  await toggle.click();
+  await expect(site).not.toHaveClass(/\bnight\b/);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+  const other = await context.newPage();
+  try {
+    await other.goto('/');
+    await other.evaluate(key => localStorage.removeItem(key), THEME_STORAGE_KEY);
+    await expect(site).toHaveClass(/\bnight\b/);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    await other.close();
+  }
 });
 
 test('the stored theme is painted before the app bundle loads', async ({ page }) => {
@@ -130,7 +152,7 @@ test('without JavaScript the page keeps the default day appearance even when the
   try {
     await page.goto('/');
     await expect(page.locator('.site')).not.toHaveClass(/\bnight\b/);
-    await expect(page.getByRole('button', { name: 'Switch to night mode' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Night mode' })).toHaveAttribute('aria-pressed', 'false');
   } finally {
     await page.close();
   }
@@ -440,7 +462,7 @@ test('latest posts use the lock frame without a row fill in either theme', async
 
   for (const theme of ['day', 'night']) {
     if (theme === 'night') {
-      await page.getByRole('button', { name: 'Switch to night mode' }).click();
+      await page.getByRole('button', { name: 'Night mode' }).click();
     }
     await row.hover();
     await expect(frame).toHaveText(/Post 01/);
@@ -491,11 +513,11 @@ test('changes the page channel, CRT power and theme after hydration', async ({ p
   await expect(power).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#screen')).toBeHidden();
 
-  await page.getByRole('button', { name: 'Switch to night mode' }).click();
-  const dayMode = page.getByRole('button', { name: 'Switch to day mode' });
-  await expect(dayMode).toHaveAttribute('aria-pressed', 'true');
-  await dayMode.click();
-  await expect(page.getByRole('button', { name: 'Switch to night mode' })).toHaveAttribute('aria-pressed', 'false');
+  const themeToggle = page.getByRole('button', { name: 'Night mode' });
+  await themeToggle.click();
+  await expect(themeToggle).toHaveAttribute('aria-pressed', 'true');
+  await themeToggle.click();
+  await expect(themeToggle).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 
@@ -514,7 +536,7 @@ test('renders the Karlsruhe street map in both themes', async ({ page }) => {
     const streets = map.locator('.roads.major');
     await expect(streets).toBeVisible();
     const day = await streets.evaluate((layer) => getComputedStyle(layer).stroke);
-    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await page.evaluate(key => localStorage.removeItem(key), THEME_STORAGE_KEY);
     await expect(streets).not.toHaveCSS('stroke', day);
     const coordinates = page.locator('.map-key');
@@ -1485,7 +1507,7 @@ test('keeps inline channels on wide screens and moves overflow into one right ic
       await expect(summary).toBeVisible();
       await expect(summary).toHaveAccessibleName('Channels');
       await expect(summary.locator('svg.drawer-icon')).toBeVisible();
-      const themeBox = (await page.getByRole('button', { name: /^Switch to (night|day) mode$/ }).boundingBox())!;
+      const themeBox = (await page.getByRole('button', { name: 'Night mode' }).boundingBox())!;
       const summaryBox = (await summary.boundingBox())!;
       expect(summaryBox.x).toBeGreaterThan(themeBox.x + themeBox.width - 1);
       expect(summaryBox.x + summaryBox.width).toBeLessThanOrEqual(width);

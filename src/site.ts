@@ -34,10 +34,9 @@ export function initTheme() {
     syncThemeClass();
   });
   window.addEventListener('storage', (event) => {
-    if (event.key !== THEME_STORAGE_KEY) return;
+    if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
     const value = storedTheme();
-    if (!value) return;
-    night.value = value === 'night';
+    night.value = value ? value === 'night' : media.matches;
     syncThemeClass();
   });
 }

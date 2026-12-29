@@ -873,10 +873,10 @@ test('Mermaid diagrams invert in night mode under both system color schemes', as
     await page.goto('/blog/how-to-read-autosar-specifications');
     const diagram = page.locator('article img.mermaid-diagram').first();
     await expect(diagram).toHaveCSS('filter', 'none');
-    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await expect(page.locator('.site')).toHaveClass(/\bnight\b/);
     await expect(diagram).toHaveCSS('filter', 'invert(1) hue-rotate(180deg)');
-    await page.getByRole('button', { name: 'Switch to day mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await expect(diagram).toHaveCSS('filter', 'none');
   }
 });

@@ -332,7 +332,7 @@ test('Footprints opens repeat visits inside the map and clears them on close or 
     await expect(popup).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(popup).toHaveCount(0);
-    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await expect(canvas).toHaveAttribute('data-style', 'amap://styles/dark');
     await page.setViewportSize({ width: 320, height: 844 });
     await pin.dispatchEvent('click');

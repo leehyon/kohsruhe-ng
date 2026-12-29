@@ -552,7 +552,7 @@ test('comments follow day/night mode and fit at 1366px and 390px', async ({ page
     await comments.getByRole('button', { name: 'Write a comment' }).click();
     await expect(comments.locator('iframe.remark42-mock')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await expect(page.locator('.site')).toHaveClass(/\bnight\b/);
     await expect.poll(async () => (await remarkSpy(page))?.themes.at(-1)).toBe('dark');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -561,7 +561,7 @@ test('comments follow day/night mode and fit at 1366px and 390px', async ({ page
     expect(night!.x).toBeGreaterThanOrEqual(0);
     expect(night!.x + night!.width).toBeLessThanOrEqual(width + 0.5);
 
-    await page.getByRole('button', { name: 'Switch to day mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await expect(page.locator('.site')).not.toHaveClass(/\bnight\b/);
     await expect.poll(async () => (await remarkSpy(page))?.themes.at(-1)).toBe('light');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -629,7 +629,7 @@ test('comment theme mirrors the site tokens in both modes', async ({ page }) => 
     expect(REMARK42_LIGHT_PROPERTIES[variable], variable).toBe(hexToTriplet(light[token]!));
   }
 
-  await page.getByRole('button', { name: 'Switch to night mode' }).click();
+  await page.getByRole('button', { name: 'Night mode' }).click();
   await expect(page.locator('.site')).toHaveClass(/\bnight\b/);
   const dark = await readTokens('.site');
   for (const [variable, token] of Object.entries(DARK_TOKEN_MAP)) {

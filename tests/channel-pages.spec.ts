@@ -278,7 +278,7 @@ test.describe('channel pages', () => {
     await page.route('**/api/**', route => route.abort());
     await page.goto('/');
     const shell = await page.locator('.site').elementHandle();
-    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     const entry = page.locator('#recent [data-post="inflation-beyond-money"]');
     await expect(entry).toHaveAttribute('href', '/blog/inflation-beyond-money');
     await entry.click();
@@ -310,7 +310,7 @@ test.describe('channel pages', () => {
     const [dayContent, dayArchive, mastheadAccent] = await Promise.all([content, archive, channel].map(background));
     await expect(tag).toHaveCSS('background-color', mastheadAccent);
 
-    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await expect(content).not.toHaveCSS('background-color', dayContent);
     await expect(archive).not.toHaveCSS('background-color', dayArchive);
     await expect(archive).not.toHaveCSS('background-color', await background(content));
@@ -320,7 +320,7 @@ test.describe('channel pages', () => {
     await expect(row).toHaveCSS('background-color', mastheadAccent);
     await expect(channel).toHaveCSS('background-color', mastheadAccent);
 
-    await page.getByRole('button', { name: 'Switch to day mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await expect(content).toHaveCSS('background-color', dayContent);
     await expect(archive).toHaveCSS('background-color', dayArchive);
     await expect(tag).toHaveCSS('background-color', mastheadAccent);
@@ -823,7 +823,7 @@ test.describe('channel pages', () => {
     await page.keyboard.press('Escape');
     await expect(palette).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await page.getByRole('button', { name: 'Night mode' }).click();
     await expect(site).toHaveClass(/night/);
     await clickChannel(page, 'Media');
     await expect(page).toHaveURL(/\/media$/);
