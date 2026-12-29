@@ -1331,6 +1331,9 @@ test.describe('global search on a landscape phone', () => {
   test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
 
   test('can scroll its last result fully into view and open it', async ({ page }) => {
+    // An empty query lists the first five channels followed by the five most recent posts.
+    const lastPost = blogPosts[4];
+    expect(lastPost).toBeDefined();
     await page.route('**/api/moments', (route) => route.fulfill({ json: { moments: [] } }));
     await page.goto('/');
     const opener = page.getByRole('button', { name: 'Search channels and posts' });
@@ -1340,8 +1343,8 @@ test.describe('global search on a landscape phone', () => {
     const last = list.getByRole('option').last();
     await expect(last).toBeInViewport({ ratio: 1 });
     await last.tap();
-    await expect(page).toHaveURL(/\/blog\/travel-map-on-about$/);
-    await expect(page.locator('article h1')).toContainText('给博客加了一张旅行地图');
+    await expect(page).toHaveURL(new RegExp(`/blog/${lastPost!.slug}$`));
+    await expect(page.locator('article h1')).toContainText(lastPost!.title);
     await opener.tap();
     await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
   });
