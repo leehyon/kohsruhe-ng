@@ -11,7 +11,7 @@ function isExternalHref(href: string) {
 }
 
 /** Opens links that leave the site in a new tab without an opener or referrer. */
-export function decorateExternalLinks(md: MarkdownIt) {
+export function decorateExternalLinks(md: MarkdownIt, rel = 'noopener noreferrer') {
   md.core.ruler.after('linkify', 'external_links', (state) => {
     for (const token of state.tokens) {
       if (token.type !== 'inline' || !token.children) continue;
@@ -20,7 +20,7 @@ export function decorateExternalLinks(md: MarkdownIt) {
         const href = child.attrGet('href');
         if (!href || !isExternalHref(href)) continue;
         child.attrSet('target', '_blank');
-        child.attrSet('rel', 'noopener noreferrer');
+        child.attrSet('rel', rel);
       }
     }
   });

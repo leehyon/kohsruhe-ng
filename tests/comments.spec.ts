@@ -344,6 +344,8 @@ test('comments render site-safe Markdown and never inject the instance HTML', as
         '',
         '[bad](javascript:window.__pwned=true) and [good](https://example.com/a?b=1)',
         '',
+        '![tracker](https://evil.example/pixel.png)',
+        '',
         '```js',
         'const answer = 42',
         '```',
@@ -368,8 +370,13 @@ test('comments render site-safe Markdown and never inject the instance HTML', as
   expect(hrefs.some(href => /^javascript:/i.test(href ?? ''))).toBe(false);
   const good = body.locator('a', { hasText: 'good' });
   await expect(good).toHaveAttribute('href', 'https://example.com/a?b=1');
-  await expect(good).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(good).toHaveAttribute('rel', 'noopener noreferrer ugc nofollow');
   await expect(good).toHaveAttribute('target', '_blank');
+  const tracker = body.locator('a', { hasText: 'tracker' });
+  await expect(tracker).toHaveAttribute('href', 'https://evil.example/pixel.png');
+  await expect(tracker).toHaveAttribute('rel', 'noopener noreferrer ugc nofollow');
+  await expect(tracker).toHaveAttribute('target', '_blank');
+  expect(await body.locator('img').count()).toBe(0);
   // Markdown formatting still renders: bold and a highlighted code block.
   await expect(body.locator('pre code')).toContainText('const answer = 42');
   expect(await page.evaluate(() => (window as unknown as { __pwned?: boolean }).__pwned)).toBeUndefined();
