@@ -45,7 +45,7 @@ test('page head builds stable canonical and Open Graph metadata for synthetic or
   expect(home.title).toBe('Home · Kohsruhe');
   expect(home.canonical).toBe(`${origin}/`);
   expect(home.image).toBe(`${origin}/avatar.webp`);
-  expect(metaContent(home, 'description')).toBe("Kohsruhe, my journal from five cities I've called home.");
+  expect(metaContent(home, 'description')).toBe('Of things seen, felt, and remembered.');
   expect(metaContent(home, 'og:title')).toBe('Home · Kohsruhe');
   expect(metaContent(home, 'og:url')).toBe(`${origin}/`);
   expect(metaContent(home, 'og:image')).toBe(`${origin}/avatar.webp`);

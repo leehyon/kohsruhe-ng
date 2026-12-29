@@ -2,7 +2,7 @@ import type { Post } from './post';
 import { channels, type ChannelId } from './site';
 
 export const SITE_DESCRIPTIONS: Record<ChannelId, string> = {
-  home: "Kohsruhe, my journal from five cities I've called home.",
+  home: 'Of things seen, felt, and remembered.',
   about: 'About Kohsruhe and the places I have visited.',
   blog: '按年份和标签浏览 Kohsruhe 的公开文章。',
   memos: 'Kohsruhe 的公开速记，记录日常片段和零散想法。',
