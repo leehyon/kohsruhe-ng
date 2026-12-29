@@ -193,7 +193,9 @@ onUnmounted(() => {
         <button type="button" class="comments-retry" @click="load">Try again</button>
         or visit <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
       </div>
-      <template v-else-if="state === 'ready'">
+      <!-- Remark42's embed widget renders its own comment list alongside the form, so the
+           site-rendered list steps aside while the embed is active (and returns on failure). -->
+      <template v-else-if="state === 'ready' && (!embedRequested || embedState === 'error')">
         <ol v-if="rows.length" class="comment-list">
           <li
             v-for="row in rows"

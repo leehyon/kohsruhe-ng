@@ -375,7 +375,7 @@ test('comments render site-safe Markdown and never inject the instance HTML', as
   expect(await page.evaluate(() => (window as unknown as { __pwned?: boolean }).__pwned)).toBeUndefined();
 });
 
-test('the read list stays in place when the comment editor opens below it', async ({ page }) => {
+test('the read list is replaced by the Remark42 embed, which renders its own list and form', async ({ page }) => {
   const fixture: MockComment[] = [
     { id: 'k1', name: 'Ada', time: '2026-12-20T12:00:00Z', orig: 'First **note**' },
     { id: 'k2', name: 'Bob', time: '2026-12-19T12:00:00Z', orig: 'Second note' },
@@ -386,14 +386,13 @@ test('the read list stays in place when the comment editor opens below it', asyn
   await comments.scrollIntoViewIfNeeded();
   const items = comments.locator('.comment-item');
   await expect(items).toHaveCount(2);
+  await expect(items.nth(0).locator('.comment-body strong')).toHaveText('note');
   await comments.getByRole('button', { name: 'Write a comment' }).click();
   const frame = comments.locator('.comments-root iframe.remark42-mock');
   await expect(frame).toBeVisible();
-  await expect(items).toHaveCount(2);
-  await expect(items.nth(0).locator('.comment-body strong')).toHaveText('note');
-  const listBox = (await comments.locator('.comment-list').boundingBox())!;
-  const frameBox = (await frame.boundingBox())!;
-  expect(frameBox.y).toBeGreaterThanOrEqual(listBox.y + listBox.height - 0.5);
+  await expect(items).toHaveCount(0);
+  await expect(comments.locator('.comment-list')).toHaveCount(0);
+  await expect(comments.locator('.comments-status')).toHaveCount(0);
   await expect(comments.getByRole('button', { name: 'Write a comment' })).toHaveCount(0);
 });
 
@@ -466,7 +465,7 @@ test('embed failure shows the status and can retry', async ({ page }) => {
   await status.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.comments-root iframe.remark42-mock')).toBeVisible();
   await expect(comments.locator('.comments-embed-status')).toHaveCount(0);
-  await expect(comments.locator('.comments-status')).toHaveText('No comments yet.');
+  await expect(comments.locator('.comments-status')).toHaveCount(0);
 });
 
 test('a blocked or silent iframe shows the status after the embed timeout and can retry', async ({ page }) => {
