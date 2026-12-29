@@ -26,7 +26,7 @@ export function interpretTerm(input: string): TermResponse {
     case '这里是什么地方':
       return { kind: 'answer', text: 'Kohsruhe is Leehyon’s personal site. Blog collects longer posts; Memos holds short notes.' };
     case 'who is x1a':
-      return { kind: 'answer', text: 'x1A is Leehyon, the site owner. The name is a variant of 1A, the hexadecimal form of 26.' };
+      return { kind: 'answer', text: 'x1A is Leehyon, the site owner. The name is a variant of 0x1A, the hexadecimal form of 26.' };
     case 'archive':
     case '有哪些文章':
       return { kind: 'archive', query: '' };
