@@ -865,15 +865,18 @@ test('bookmark search targets the matching static entry', async ({ page }) => {
   await expect(page.locator(`#${bookmarkId(BOOKMARKS[0].url)}`)).toBeFocused();
 });
 
-test('Mermaid diagrams carry night-mode selectors and dark-site rendering', async ({ page }) => {
+test('Mermaid diagrams invert in night mode under both system color schemes', async ({ page }) => {
   const svg = readFileSync(resolve('dist/blog-images/how-to-read-autosar-specifications/mermaid-1.svg'), 'utf8');
-  expect(svg).toContain('.night #diagram .flowchart-link');
-  expect(svg).toContain('.night #diagram .marker');
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/blog/how-to-read-autosar-specifications');
-  const diagram = page.locator('article img.mermaid-diagram').first();
-  await expect(diagram).toHaveCSS('filter', 'none');
-  await page.getByRole('button', { name: 'Switch to night mode' }).click();
-  await expect(page.locator('.site')).toHaveClass(/\bnight\b/);
-  await expect(diagram).toHaveCSS('filter', /invert/);
+  expect(svg).not.toContain('.night');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/blog/how-to-read-autosar-specifications');
+    const diagram = page.locator('article img.mermaid-diagram').first();
+    await expect(diagram).toHaveCSS('filter', 'none');
+    await page.getByRole('button', { name: 'Switch to night mode' }).click();
+    await expect(page.locator('.site')).toHaveClass(/\bnight\b/);
+    await expect(diagram).toHaveCSS('filter', 'invert(1) hue-rotate(180deg)');
+    await page.getByRole('button', { name: 'Switch to day mode' }).click();
+    await expect(diagram).toHaveCSS('filter', 'none');
+  }
 });
