@@ -1017,8 +1017,11 @@ test('TERM archive and LIVE work independently of page navigation', async ({ pag
   await expect(now).toHaveCount(0);
 
   const archive = screen.getByRole('button', { name: 'Open archive' });
+  await expect(archive).toHaveCSS('border-top-width', '0px');
   await archive.press('Enter');
-  await expect(screen.getByRole('region', { name: 'Archive' })).toBeFocused();
+  const archiveRegion = screen.getByRole('region', { name: 'Archive' });
+  await expect(archiveRegion).toBeFocused();
+  await expect(archiveRegion).toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)');
   const tag = page.getByRole('button', { name: /^Tag:/ });
   await tag.press('ArrowRight');
   const results = screen.locator('#term-results');
@@ -1089,14 +1092,22 @@ test('TERM handles commands locally and narrows article matches with the dials',
   await input.press('/');
   await expect(input).toHaveValue('/');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await input.fill('help');
+  await input.press('Enter');
+  await expect(screen.getByRole('status')).toContainText('Some commands are not listed.');
+  await expect(screen.getByRole('status')).not.toContainText('origin');
   await input.fill('origin');
   await input.press('Enter');
   await expect(screen.getByRole('status')).toContainText('Origin point');
   await expect(screen.getByRole('status')).toContainText('30°03′13.3″N 118°51′28.3″E');
   await expect(screen.getByRole('status')).toContainText('30.053693, 118.857848');
+  await expect(screen.locator('.term-standby')).toHaveCSS('scrollbar-width', 'none');
   await input.fill('老家');
   await input.press('Enter');
   await expect(screen.getByRole('status')).toContainText('30°03′13.3″N 118°51′28.3″E');
+  await screen.getByRole('link', { name: 'View on travel map →' }).click();
+  await expect(page).toHaveURL(/\/#whoami$/);
+  await expect(page.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeInViewport();
   await input.fill('/ask hello');
   await input.press('Enter');
   await expect(screen.getByRole('status')).toContainText('AI is not connected');
@@ -1205,11 +1216,15 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await page.keyboard.press('Control+k');
   await expect(palette).toBeVisible();
   await expect(field).toBeFocused();
-  await expect(palette.locator('li')).toHaveCount(10);
+  await expect(palette.getByRole('option')).toHaveCount(13);
+  await expect(palette.locator('li.group')).toHaveText(['Channels', 'Recent posts']);
+  for (const channel of ['Bookmarks', 'Lab', 'About'])
+    await expect(palette.getByRole('option').filter({ hasText: channel })).toHaveCount(1);
   await expect(palette).toContainText(`${blogCount + BOOKMARKS.length} records`);
 
   await field.fill('零散笔记');
   await expect(palette.locator('li')).toHaveText(['Memos零散笔记']);
+  await expect(palette.locator('li mark')).toHaveText('零散笔记');
   for (const query of ['Now', '近况', 'Threads', 'LIVE']) {
     await field.fill(query);
     await expect(palette.locator('.t').filter({ hasText: /^(Now|近况|Threads|LIVE)$/ })).toHaveCount(0);
@@ -1220,6 +1235,7 @@ test('Ctrl+K opens one global search over channels and posts without touching th
   await field.fill('vibe');
   const vibe = palette.getByRole('option', { name: /周报 #10.*Vibe Coding/ });
   await expect(vibe).toBeVisible();
+  await expect(vibe.locator('.t mark')).toHaveText('Vibe');
   await expect(vibe.locator('.d')).toHaveText('2026');
   await expect(palette.locator('li.on')).toHaveCount(1);
 
@@ -1401,6 +1417,14 @@ test('About plays decorative motion on entry and keeps the profile readable with
   await expect(scan).toHaveCSS('animation-name', 'none');
   await profile.scrollIntoViewIfNeeded();
   await expect(scan).not.toHaveCSS('animation-name', 'none');
+
+  const rec = profile.locator('.rec i');
+  await expect(rec).toHaveCSS('animation-name', /^rec-blink/);
+  await expect(rec).toHaveCSS('animation-play-state', 'running');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(rec).toHaveCSS('animation-play-state', 'paused');
+  await profile.scrollIntoViewIfNeeded();
+  await expect(rec).toHaveCSS('animation-play-state', 'running');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(scan).toHaveCSS('animation-name', 'none');

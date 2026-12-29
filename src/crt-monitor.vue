@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 import { BLOG_POSTS, filterArchive, TOP_TAGS } from './archive';
-import { formatNumber } from './site';
+import { HOMETOWN_ORIGIN } from './footprints';
+import { ABOUT_HASH, formatNumber } from './site';
 import type { ArchivePost } from './archive';
 import EmptyYear from './empty-year.vue';
 import LivePanel from './live-panel.vue';
@@ -186,10 +187,11 @@ onMounted(() => { screenReady.value = true; });
               <div class="fix">
                 <span class="fix-reticle" aria-hidden="true"></span>
                 <span class="fix-k">Origin point</span>
-                <strong class="fix-deg">30°03′13.3″N 118°51′28.3″E</strong>
-                <span class="fix-dec">30.053693, 118.857848</span>
+                <strong class="fix-deg">{{ HOMETOWN_ORIGIN.degrees }}</strong>
+                <span class="fix-dec">{{ HOMETOWN_ORIGIN.decimal }}</span>
               </div>
               <p class="fix-note">Hometown. Where it all started.</p>
+              <RouterLink class="link term-origin-link" :to="`/${ABOUT_HASH}`">View on travel map →</RouterLink>
             </div>
             <template v-else>
               <p class="readout">K–01 / STANDBY</p>

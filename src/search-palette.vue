@@ -65,9 +65,12 @@ const list = ref<HTMLElement>();
 let opener: HTMLElement | null = null;
 let keys: AbortController;
 
+const term = computed(() => query.value.trim().toLowerCase());
+const emptyQuery = computed(() => !term.value);
+
 const items = computed<Item[]>(() => {
   const term = query.value.trim().toLowerCase();
-  if (!term) return [...channels.slice(0, 5), ...records.slice(0, 5)];
+  if (!term) return [...channels, ...records.slice(0, 5)];
   const has = (text: string) => text.toLowerCase().includes(term);
   const channelHits = channels.filter((item) =>
     [item.t, item.d, item.keywords ?? '', item.no].some(has));
@@ -82,8 +85,38 @@ const items = computed<Item[]>(() => {
   return [...channelHits, ...postHits, ...bodyHits, ...bookmarkHits];
 });
 
+function groupHeading(index: number) {
+  if (!emptyQuery.value) return undefined;
+  const item = items.value[index];
+  if (index === 0) return 'Channels';
+  if (item?.kind === 'post' && items.value[index - 1]?.kind !== 'post') return 'Recent posts';
+  return undefined;
+}
+
+interface TextPart {
+  text: string;
+  hit: boolean;
+}
+
+function highlight(text: string) {
+  const needle = term.value;
+  if (!needle) return [{ text, hit: false }];
+  const haystack = text.toLowerCase();
+  if (!haystack.includes(needle)) return [{ text, hit: false }];
+  const parts: TextPart[] = [];
+  let start = 0;
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) {
+    if (at > start) parts.push({ text: text.slice(start, at), hit: false });
+    parts.push({ text: text.slice(at, at + needle.length), hit: true });
+    start = at + needle.length;
+  }
+  if (start < text.length) parts.push({ text: text.slice(start), hit: false });
+  return parts;
+}
+
 watch(query, () => { selected.value = 0; });
-watch(selected, (index) => nextTick(() => list.value?.children[index]?.scrollIntoView({ block: 'nearest' })));
+watch(selected, (index) => nextTick(() =>
+  list.value?.querySelectorAll<HTMLElement>('[role="option"]')[index]?.scrollIntoView({ block: 'nearest' })));
 
 function openPalette(trigger?: HTMLElement) {
   if (!dialog.value || dialog.value.open) return;
@@ -202,20 +235,33 @@ defineExpose({ open: openPalette });
         >
       </label>
       <ul id="pal-list" ref="list" class="list" role="listbox" aria-label="Results">
-        <li
-          v-for="(item, index) in items"
-          :id="`pal-${index}`"
-          :key="item.path"
-          role="option"
-          :aria-selected="index === selected"
-          :class="{ on: index === selected }"
-          @mouseenter="selected = index"
-          @click="run(item)"
-        >
-          <span v-if="item.kind === 'post'" class="no">{{ item.no }}</span>
-          <span class="t" :lang="item.kind === 'post' ? 'zh-CN' : undefined">{{ item.t }}</span>
-          <span class="d" :lang="item.kind === 'channel' ? 'zh-CN' : undefined">{{ item.d }}</span>
-        </li>
+        <template v-for="(item, index) in items" :key="item.path">
+          <li v-if="groupHeading(index)" class="group" role="presentation" aria-hidden="true">{{ groupHeading(index) }}</li>
+          <li
+            :id="`pal-${index}`"
+            role="option"
+            :aria-selected="index === selected"
+            :class="{ on: index === selected }"
+            @mouseenter="selected = index"
+            @click="run(item)"
+          >
+            <span v-if="item.kind === 'post'" class="no">
+              <template v-for="(part, partIndex) in highlight(item.no)" :key="partIndex">
+                <mark v-if="part.hit">{{ part.text }}</mark><span v-else>{{ part.text }}</span>
+              </template>
+            </span>
+            <span class="t" :lang="item.kind === 'post' ? 'zh-CN' : undefined">
+              <template v-for="(part, partIndex) in highlight(item.t)" :key="partIndex">
+                <mark v-if="part.hit">{{ part.text }}</mark><span v-else>{{ part.text }}</span>
+              </template>
+            </span>
+            <span class="d" :lang="item.kind === 'channel' ? 'zh-CN' : undefined">
+              <template v-for="(part, partIndex) in highlight(item.d)" :key="partIndex">
+                <mark v-if="part.hit">{{ part.text }}</mark><span v-else>{{ part.text }}</span>
+              </template>
+            </span>
+          </li>
+        </template>
         <li v-if="!items.length && !failed" class="empty" role="option" aria-disabled="true">{{ bodyIndex ? 'No matches.' : 'Searching…' }}</li>
       </ul>
       <span v-if="failed" role="alert">Article text unavailable. Reopen search to retry.</span>
@@ -371,6 +417,25 @@ li.on {
 }
 li.on :is(.no, .d) {
   color: inherit;
+}
+li.group {
+  min-height: 24px;
+  background: var(--paper);
+  color: var(--muted);
+  cursor: default;
+  font: 600 10px/24px var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+li mark {
+  padding: 0 2px;
+  background: var(--yellow);
+  color: #191811;
+  font-weight: 600;
+}
+li.on mark {
+  background: #191811;
+  color: var(--yellow);
 }
 li.empty {
   cursor: default;

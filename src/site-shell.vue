@@ -23,6 +23,20 @@ function closeDrawer(restoreFocus = false) {
   drawer.open = false;
   if (restoreFocus || hadFocus) drawer.querySelector('summary')?.focus();
 }
+function dismissDrawer() {
+  const drawer = channelDrawer.value;
+  if (drawer?.open) drawer.open = false;
+}
+function onDrawerFocusOut(event: FocusEvent) {
+  const drawer = channelDrawer.value;
+  if (!drawer?.open || !(event.relatedTarget instanceof Node)) return;
+  if (!drawer.contains(event.relatedTarget)) dismissDrawer();
+}
+function onDrawerOutsidePointer(event: PointerEvent) {
+  const drawer = channelDrawer.value;
+  if (!drawer?.open || !(event.target instanceof Node)) return;
+  if (!drawer.contains(event.target)) dismissDrawer();
+}
 const route = useRoute();
 const channel = computed(() => route.meta.channel === 'home' && route.hash === ABOUT_HASH
   ? 'about' : route.meta.channel);
@@ -85,6 +99,7 @@ useHead(() => {
 let timer: number | undefined;
 onMounted(() => {
   document.addEventListener('visibilitychange', updateSignal);
+  document.addEventListener('pointerdown', onDrawerOutsidePointer, true);
   updateSignal();
   const localTime = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium', hour12: false });
   const updateClock = () => { clock.value = localTime.format(new Date()); };
@@ -93,6 +108,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', updateSignal);
+  document.removeEventListener('pointerdown', onDrawerOutsidePointer, true);
   window.clearTimeout(restoreTimer);
   window.clearInterval(timer);
 });
@@ -125,7 +141,7 @@ onUnmounted(() => {
         <span aria-hidden="true" :class="{ inactive: night }">☀ DAY</span>
         <span aria-hidden="true" :class="{ inactive: !night }">☾ NIGHT</span>
       </button>
-      <details ref="channelDrawer" class="channel-drawer" @keydown.esc.stop="closeDrawer(true)">
+      <details ref="channelDrawer" class="channel-drawer" @keydown.esc.stop="closeDrawer(true)" @focusout="onDrawerFocusOut">
         <summary class="cell" aria-label="Channels">
           <svg class="drawer-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
             <path d="M2 4h12M2 8h12M2 12h12" />

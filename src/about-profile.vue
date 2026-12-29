@@ -4,6 +4,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 const HOLD_MS = 800;
 const profile = ref<HTMLElement>();
 const scanned = ref(false);
+const inView = ref(false);
 const scanRun = ref(0);
 const accessReady = ref(false);
 const access = ref<'idle' | 'checking' | 'denied'>('idle');
@@ -43,10 +44,10 @@ onMounted(() => {
   accessReady.value = true;
   if (!profile.value || typeof IntersectionObserver === 'undefined') return;
   observer = new IntersectionObserver(([entry]) => {
-    if (!entry || entry.intersectionRatio < 0.15) return;
-    runScan();
-    observer?.disconnect();
-  }, { threshold: 0.15 });
+    if (!entry) return;
+    inView.value = entry.isIntersecting;
+    if (!scanned.value && entry.intersectionRatio >= 0.15) runScan();
+  }, { threshold: [0, 0.15] });
   observer.observe(profile.value);
 });
 
@@ -57,7 +58,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="profile" class="profile" :class="{ scanned }">
+  <div ref="profile" class="profile" :class="{ scanned, 'in-view': inView }">
     <div class="identity">
       <div
         class="badge"
@@ -414,6 +415,9 @@ onUnmounted(() => {
   }
   .scanned .rec i {
     animation: rec-blink 1.4s steps(1, end) infinite;
+  }
+  .scanned:not(.in-view) .rec i {
+    animation-play-state: paused;
   }
 }
 @keyframes scan-card {

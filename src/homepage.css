@@ -640,6 +640,10 @@ html:has(.crt-full[open]) {
   min-height: 0;
   overflow: auto;
   overflow-wrap: anywhere;
+  scrollbar-width: none;
+}
+.term-standby::-webkit-scrollbar {
+  display: none;
 }
 .term-answer p {
   margin: 0 0 4px;
@@ -713,6 +717,13 @@ html:has(.crt-full[open]) {
   font-size: 0.85em;
   color: #bac2ce;
 }
+.term-fix .term-origin-link {
+  display: inline-block;
+  margin: 0 0 4px;
+  color: var(--yellow);
+  font-size: 0.85em;
+  text-underline-offset: 0.22em;
+}
 .term-prompt {
   display: flex;
   align-items: center;
@@ -751,7 +762,6 @@ html:has(.crt-full[open]) {
   color: var(--yellow);
   padding: 2px 4px;
   min-height: 28px;
-  border: 1px solid currentColor;
 }
 .term-command:hover,
 .term-command:focus-visible {
@@ -768,6 +778,8 @@ html:has(.crt-full[open]) {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* The region takes programmatic focus; Chrome can draw a stray caret there. */
+  caret-color: transparent;
 }
 .live-panel {
   position: relative;

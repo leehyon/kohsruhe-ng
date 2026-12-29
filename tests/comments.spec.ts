@@ -316,7 +316,11 @@ test('article pages render the thread returned by the public Remark42 API', asyn
   const comments = page.locator('.comments');
   await comments.scrollIntoViewIfNeeded();
   const items = comments.locator('.comment-item');
+  await expect(comments.getByRole('heading', { name: 'Comments · 3' })).toBeVisible();
   await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toHaveAttribute('id', 'comment-c1');
+  await expect(items.nth(1)).toHaveAttribute('id', 'comment-c2');
+  await expect(items.nth(2)).toHaveAttribute('id', 'comment-c4');
   await expect(items.nth(0)).toContainText('Ada');
   await expect(items.nth(0)).toContainText('2026-12-20');
   await expect(items.nth(0).locator('.comment-body')).toContainText('First note');
@@ -418,12 +422,56 @@ test('the read list is replaced by the Remark42 embed, which renders its own lis
   await expect(items).toHaveCount(2);
   await expect(items.nth(0).locator('.comment-body strong')).toHaveText('note');
   await comments.getByRole('button', { name: 'Write a comment' }).click();
+  await expect(comments.getByRole('heading', { name: 'Comments · 2' })).toBeVisible();
   const frame = comments.locator('.comments-root iframe.remark42-mock');
   await expect(frame).toBeVisible();
   await expect(items).toHaveCount(0);
   await expect(comments.locator('.comment-list')).toHaveCount(0);
   await expect(comments.locator('.comments-status')).toHaveCount(0);
   await expect(comments.getByRole('button', { name: 'Write a comment' })).toHaveCount(0);
+  await expect(comments.getByRole('button', { name: 'Close editor' })).toBeVisible();
+});
+
+test('closing the editor destroys Remark42 and reloads the thread with new comments', async ({ page }) => {
+  const fixture: MockComment[] = [
+    { id: 'r1', name: 'Ada', time: '2026-12-20T12:00:00Z', orig: 'First **note**' },
+  ];
+  await mockRemark42(page, { comments: fixture });
+  await page.goto(`/blog/${SLUG}`);
+  const comments = page.locator('.comments');
+  await comments.scrollIntoViewIfNeeded();
+  await expect(comments.getByRole('heading', { name: 'Comments · 1' })).toBeVisible();
+  await expect(comments.locator('.comment-item')).toHaveCount(1);
+
+  await comments.getByRole('button', { name: 'Write a comment' }).click();
+  await expect(comments.locator('iframe.remark42-mock')).toBeVisible();
+  fixture.push({ id: 'r2', name: 'Bob', time: '2026-12-21T12:00:00Z', orig: 'Fresh comment' });
+
+  await comments.getByRole('button', { name: 'Close editor' }).click();
+  await expect(comments.locator('iframe.remark42-mock')).toHaveCount(0);
+  await expect(comments.getByRole('heading', { name: 'Comments · 2' })).toBeVisible();
+  await expect(comments.locator('.comment-item')).toHaveCount(2);
+  await expect(comments.locator('#comment-r2')).toContainText('Fresh comment');
+  await expect(comments.getByRole('button', { name: 'Close editor' })).toHaveCount(0);
+  await expect(comments.getByRole('button', { name: 'Write a comment' })).toBeVisible();
+  const spy = await remarkSpy(page);
+  expect(spy?.destroyed).toBeGreaterThanOrEqual(1);
+  expect(spy?.created).toHaveLength(1);
+});
+
+test('comment anchors let deep links land on the matching comment', async ({ page }) => {
+  const fixture: MockComment[] = [
+    { id: 'a1', name: 'Ada', time: '2026-12-20T12:00:00Z', orig: 'Top note' },
+    { id: 'a2', name: 'Bob', time: '2026-12-19T12:00:00Z', orig: 'Middle note' },
+    { id: 'a3', name: 'Cid', time: '2026-12-18T12:00:00Z', orig: 'Linked note' },
+  ];
+  await mockRemark42(page, { comments: fixture });
+  await page.goto(`/blog/${SLUG}#comment-a3`);
+  const target = page.locator('#comment-a3');
+  await expect(target).toContainText('Linked note');
+  await expect(target).toBeInViewport({ ratio: 1 });
+  await expect(target).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
 test('article pages keep readable fallback without JavaScript', async ({ browser }) => {

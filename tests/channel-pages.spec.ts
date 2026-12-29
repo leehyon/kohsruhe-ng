@@ -1008,6 +1008,25 @@ test.describe('channel pages', () => {
     }
   });
 
+  test('the channel drawer closes on an outside pointerdown or when focus leaves it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const drawer = page.locator('.channel-drawer');
+    const summary = drawer.locator('summary');
+
+    await summary.click();
+    await expect(drawer).toHaveAttribute('open', '');
+    await page.mouse.click(5, 240);
+    await expect(drawer).not.toHaveAttribute('open', '');
+
+    await summary.click();
+    await expect(drawer).toHaveAttribute('open', '');
+    await drawer.locator('nav a').last().focus();
+    await expect(drawer).toHaveAttribute('open', '');
+    await page.locator('.logo').focus();
+    await expect(drawer).not.toHaveAttribute('open', '');
+  });
+
   test('the narrow channel drawer opens and reaches Media, Bookmarks and Lab without JavaScript', async ({ browser }) => {
     const context = await browser.newContext({
       javaScriptEnabled: false,

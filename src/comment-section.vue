@@ -28,6 +28,7 @@ let instance: Remark42Instance | undefined;
 let pending: AbortController | undefined;
 let embedTimer: number | undefined;
 let embedRun = 0;
+let pendingAnchor: string | undefined;
 
 const currentTheme = () => night.value ? 'dark' : 'light';
 
@@ -69,6 +70,16 @@ async function load() {
     if (disposed || pending !== controller) return;
     rows.value = presented;
     state.value = 'ready';
+    const anchor = pendingAnchor;
+    pendingAnchor = undefined;
+    if (anchor) {
+      await nextTick();
+      const target = document.getElementById(anchor);
+      if (target) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start' });
+      }
+    }
   } catch {
     if (!disposed && pending === controller) state.value = 'error';
   } finally {
@@ -80,6 +91,16 @@ async function openEmbed() {
   embedRequested.value = true;
   await nextTick();
   await startEmbed();
+}
+
+async function closeEmbed() {
+  embedRun += 1;
+  clearEmbedWatch();
+  destroyInstance();
+  embedRequested.value = false;
+  embedState.value = 'idle';
+  await nextTick();
+  await load();
 }
 
 function clearEmbedWatch() {
@@ -155,6 +176,12 @@ onMounted(() => {
   hydrated.value = true;
   const target = section.value;
   if (!target) return;
+  // Deep links such as #comment-<id> need the thread before the target element exists.
+  if (window.location.hash.startsWith('#comment-')) {
+    pendingAnchor = window.location.hash.slice(1);
+    void load();
+    return;
+  }
   // Nothing is asked of the comments origin until the section is about to enter the viewport
   if (!('IntersectionObserver' in window)) {
     void load();
@@ -180,7 +207,7 @@ onUnmounted(() => {
 
 <template>
   <section ref="section" class="comments" aria-labelledby="comments-title">
-    <h2 id="comments-title">Comments</h2>
+    <h2 id="comments-title">Comments<template v-if="state === 'ready'"> · {{ rows.length }}</template></h2>
     <p v-if="!hydrated" class="comments-fallback">
       Comments need JavaScript. You can still read this post at its
       <a :href="threadUrl">permanent link</a>, or visit
@@ -200,7 +227,9 @@ onUnmounted(() => {
         <ol v-if="rows.length" class="comment-list">
           <li
             v-for="row in rows"
+            :id="`comment-${row.id}`"
             :key="row.id"
+            tabindex="-1"
             class="comment-item"
             :class="{ nested: row.depth > 0 }"
             :style="{ '--depth': row.depth }"
@@ -225,6 +254,7 @@ onUnmounted(() => {
           or visit <a :href="REMARK42_HOST" rel="noopener noreferrer">comments.kohsruhe.com</a>.
         </div>
         <p v-else-if="embedState === 'loading'" class="comments-embed-status" role="status">Opening the comment editor…</p>
+        <button type="button" class="comments-action comments-close" @click="closeEmbed">Close editor</button>
       </template>
     </template>
     <div v-show="embedRequested && embedState !== 'error'" ref="mount" class="comments-root" :data-remark-id="id"></div>
@@ -281,6 +311,7 @@ onUnmounted(() => {
 }
 .comment-item {
   min-width: 0;
+  scroll-margin-top: calc(var(--reading-top, 64px) + 12px);
 }
 .comment-item.nested {
   margin-left: calc(var(--depth) * 18px);
@@ -349,6 +380,10 @@ onUnmounted(() => {
 }
 .comments-action {
   font-size: 14px;
+}
+.comments-close {
+  display: block;
+  margin-bottom: 12px;
 }
 @media print {
   .comments {
