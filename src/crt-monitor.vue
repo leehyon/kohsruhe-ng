@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 import { BLOG_POSTS, filterArchive, TOP_TAGS } from './archive';
 import { HOMETOWN_ORIGIN } from './footprints';
-import { ABOUT_HASH, formatNumber } from './site';
+import { ABOUT_HASH, channels, formatNumber } from './site';
 import type { ArchivePost } from './archive';
 import EmptyYear from './empty-year.vue';
 import LivePanel from './live-panel.vue';
@@ -25,7 +25,12 @@ const submitted = ref('clear');
 const response = computed(() => interpretTerm(submitted.value));
 const archiveOpen = computed(() => response.value.kind === 'archive');
 const query = computed(() => response.value.kind === 'archive' ? response.value.query : '');
-const examples = ['What is Kohsruhe?', 'Any posts about smart homes?'];
+const examples = [
+  'What is Kohsruhe?',
+  'Any posts about smart homes?',
+  'Why is my AI-first strategy probably wrong?',
+  'Who is x1A?',
+];
 const archiveView = ref<HTMLElement>();
 const archiveCommand = ref<HTMLButtonElement>();
 const screenStory = ref<ArchivePost>();
@@ -90,9 +95,14 @@ async function openFull() {
   (termInput.value ?? dialog.querySelector<HTMLElement>('.live-panel'))?.focus({ preventScroll: true });
 }
 
-async function leaveFull() {
+function collapseFull() {
+  if (!expanded.value) return;
   fullDialog.value?.close();
   expanded.value = false;
+}
+
+async function leaveFull() {
+  collapseFull();
   await nextTick();
   fullButton.value?.focus({ preventScroll: true });
 }
@@ -109,6 +119,12 @@ async function toggleArchive() {
   run(archiveOpen.value ? 'exit' : 'archive');
   await nextTick();
   (archiveOpen.value ? archiveView.value : archiveCommand.value)?.focus({ preventScroll: true });
+}
+
+async function exitResponse() {
+  run('exit');
+  await nextTick();
+  archiveCommand.value?.focus({ preventScroll: true });
 }
 
 watch([yearIndex, tagIndex], () => {
@@ -178,6 +194,11 @@ onMounted(() => { screenReady.value = true; });
           </div>
           <LivePanel v-if="screenChannel === 'LIVE'" ref="livePanel" :expanded="expanded" />
           <div v-else-if="!archiveOpen" class="term-standby">
+            <button
+              v-if="response.kind === 'answer' || response.kind === 'coords'"
+              type="button" class="term-command" data-lock="Exit to standby"
+              aria-label="Exit to standby" @click="exitResponse"
+            ><span aria-hidden="true">&gt; </span>exit</button>
             <div v-if="response.kind === 'answer'" role="status" class="term-answer">
               <p class="readout">&gt; {{ submitted }}</p>
               <p>{{ response.text }}</p>
@@ -191,7 +212,11 @@ onMounted(() => { screenReady.value = true; });
                 <span class="fix-dec">{{ HOMETOWN_ORIGIN.decimal }}</span>
               </div>
               <p class="fix-note">Hometown. Where it all started.</p>
-              <RouterLink class="link term-origin-link" :to="`/${ABOUT_HASH}`">View on travel map →</RouterLink>
+              <RouterLink
+                class="link term-origin-link"
+                :to="{ path: channels.home.path, query: { origin: '1' }, hash: ABOUT_HASH }"
+                @click="collapseFull"
+              >View on travel map →</RouterLink>
             </div>
             <template v-else>
               <p class="readout">K–01 / STANDBY</p>
@@ -200,11 +225,11 @@ onMounted(() => { screenReady.value = true; });
                 v-for="example in examples" :key="example"
                 type="button" class="term-hit" @click="run(example)"
               >{{ example }}</button>
+              <button
+                ref="archiveCommand" type="button" class="term-command" data-lock="Open archive"
+                aria-label="Open archive" @click="toggleArchive"
+              ><span aria-hidden="true">&gt; </span>archive</button>
             </template>
-            <button
-              ref="archiveCommand" type="button" class="term-command" data-lock="Open archive"
-              aria-label="Open archive" @click="toggleArchive"
-            ><span aria-hidden="true">&gt; </span>archive</button>
           </div>
           <section
             v-else ref="archiveView" class="term-archive" aria-label="Archive" tabindex="-1"

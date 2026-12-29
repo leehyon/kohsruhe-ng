@@ -500,6 +500,36 @@ test('a map that never completes times out to a retryable failure', async ({ pag
   }
 });
 
+test('the CRT origin link locks the map onto the hometown coordinate', async ({ page }) => {
+  const { server, origin } = await startServer('test-only');
+  try {
+    await page.route('https://webapi.amap.com/**', (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: autoSdk() }));
+    await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
+    await page.goto(origin);
+    const screen = page.locator('#screen');
+    const input = screen.getByRole('textbox', { name: 'Terminal input' });
+    await input.fill('origin');
+    await input.press('Enter');
+    await screen.getByRole('link', { name: 'View on travel map →' }).click();
+    await expect(page).toHaveURL(/\?origin=1#whoami$/);
+    const map = page.getByRole('region', { name: 'Travel map' });
+    await map.scrollIntoViewIfNeeded();
+    await expect(map.getByRole('button', { name: 'Fit all' })).toBeVisible();
+    const canvas = map.locator('.canvas');
+    await expect(canvas).toHaveAttribute('data-view', '11:118.857848,30.053693');
+    const originPin = canvas.getByRole('button', { name: 'Origin point' });
+    await expect(originPin).toBeVisible();
+    await expect(canvas.locator('.pin')).toHaveCount(5);
+    await map.getByRole('button', { name: 'Fit all' }).click();
+    await expect(canvas).toHaveAttribute('data-view', '4');
+    await originPin.click();
+    await expect(canvas).toHaveAttribute('data-view', '11:118.857848,30.053693');
+  } finally {
+    await server.close();
+  }
+});
+
 test('leaving the homepage while the SDK is loading creates no map for the unmounted component', async ({ page }) => {
   const { server, origin } = await startServer('test-only');
   try {

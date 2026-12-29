@@ -21,10 +21,12 @@ async function clickChannel(page: Page, name: string) {
   await page.locator('.channel-drawer nav').getByRole('link', { name, exact: true }).click();
 }
 const weeklyTitleCount = blogPosts.filter(post => post.title.includes('周报')).length;
-const smartHomeTitles = blogPosts
+const titlesMatching = (needle: string) => blogPosts
   .filter(post => [post.title, post.excerpt, ...post.tags]
-    .some(field => field.toLowerCase().includes('智能家居')))
+    .some(field => field.toLowerCase().includes(needle)))
   .map(post => post.title);
+const smartHomeTitles = titlesMatching('智能家居');
+const aiFirstTitles = titlesMatching('ai-first');
 
 test('the 40px masthead fits larger desktop labels without overflowing', async ({ page }) => {
   for (const width of [1280, 1101, 320]) {
@@ -1069,6 +1071,16 @@ test('TERM handles commands locally and narrows article matches with the dials',
   page.on('request', request => {
     if (['fetch', 'xhr'].includes(request.resourceType())) requests.push(request.url());
   });
+  expect(aiFirstTitles.length).toBeGreaterThan(0);
+  await expect(screen.getByRole('button', { name: 'Why is my AI-first strategy probably wrong?' })).toBeVisible();
+  await expect(screen.getByRole('button', { name: 'Who is x1A?' })).toBeVisible();
+  await screen.getByRole('button', { name: 'Why is my AI-first strategy probably wrong?' }).click();
+  await expect(screen.locator('#term-results .term-hit')).toHaveText(aiFirstTitles);
+  await screen.getByRole('button', { name: 'Exit archive' }).click();
+  await screen.getByRole('button', { name: 'Who is x1A?' }).click();
+  await expect(screen.getByRole('status')).toContainText('Leehyon');
+  await expect(screen.getByRole('status')).toContainText('hexadecimal');
+  await screen.getByRole('button', { name: 'Exit to standby' }).click();
   await screen.getByText('What is Kohsruhe?').click();
   await expect(screen.getByRole('status')).toContainText('personal site');
   await input.fill('clear');
@@ -1096,22 +1108,52 @@ test('TERM handles commands locally and narrows article matches with the dials',
   await input.press('Enter');
   await expect(screen.getByRole('status')).toContainText('Some commands are not listed.');
   await expect(screen.getByRole('status')).not.toContainText('origin');
+  await expect(screen.getByRole('button', { name: 'Open archive' })).toHaveCount(0);
+  await screen.getByRole('button', { name: 'Exit to standby' }).click();
+  await expect(screen).toContainText('K–01 / STANDBY');
+  await expect(screen.getByRole('button', { name: 'Open archive' })).toBeFocused();
   await input.fill('origin');
   await input.press('Enter');
   await expect(screen.getByRole('status')).toContainText('Origin point');
   await expect(screen.getByRole('status')).toContainText('30°03′13.3″N 118°51′28.3″E');
   await expect(screen.getByRole('status')).toContainText('30.053693, 118.857848');
+  await expect(screen.getByRole('button', { name: 'Open archive' })).toHaveCount(0);
+  const exitButton = screen.getByRole('button', { name: 'Exit to standby' });
+  await expect(exitButton).toBeVisible();
+  const [exitBox, readoutBox] = await Promise.all([
+    exitButton.boundingBox(),
+    screen.getByRole('status').locator('.readout').boundingBox(),
+  ]);
+  expect(exitBox?.x).toBe(readoutBox?.x);
   await expect(screen.locator('.term-standby')).toHaveCSS('scrollbar-width', 'none');
   await input.fill('老家');
   await input.press('Enter');
   await expect(screen.getByRole('status')).toContainText('30°03′13.3″N 118°51′28.3″E');
   await screen.getByRole('link', { name: 'View on travel map →' }).click();
-  await expect(page).toHaveURL(/\/#whoami$/);
+  await expect(page).toHaveURL(/\?origin=1#whoami$/);
   await expect(page.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeInViewport();
   await input.fill('/ask hello');
   await input.press('Enter');
   await expect(screen.getByRole('status')).toContainText('AI is not connected');
+  await expect(screen.getByRole('button', { name: 'Open archive' })).toHaveCount(0);
   expect(requests).toEqual([]);
+});
+
+test('the CRT origin link closes FULL and opens the travel map focused on the origin', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('https://webapi.amap.com/**', route => route.abort());
+  await page.route('**/api/moments', route => route.fulfill({ json: { moments: [] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Expand CRT' }).click();
+  const screen = page.locator('#screen');
+  const input = screen.getByRole('textbox', { name: 'Terminal input' });
+  await input.fill('origin');
+  await input.press('Enter');
+  await screen.getByRole('link', { name: 'View on travel map →' }).click();
+  await expect(page).toHaveURL(/\?origin=1#whoami$/);
+  await expect(page.getByRole('dialog', { name: 'Expanded CRT' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Hey, I am Leehyon/ })).toBeInViewport();
 });
 
 test('FULL preserves the current channel, expands LIVE and returns focus on exit', async ({ page }) => {
@@ -1148,6 +1190,7 @@ test('FULL preserves the current channel, expands LIVE and returns focus on exit
   const full = page.getByRole('dialog', { name: 'Expanded CRT' });
   const exit = full.getByRole('button', { name: 'Exit expanded CRT' });
   await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('outline-style', 'none');
   expect(await screen.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 640 });
   await expect(full.locator('.hardware')).toBeHidden();
   await expect(full.locator('.controls')).toBeHidden();

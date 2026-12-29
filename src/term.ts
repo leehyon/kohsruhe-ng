@@ -4,6 +4,13 @@ export type TermResponse =
   | { kind: 'coords' }
   | { kind: 'clear' };
 
+const TOPIC_ALIASES: Record<string, string> = {
+  'smart home': '智能家居',
+  'smart homes': '智能家居',
+  'why is my ai-first strategy probably wrong': 'ai-first',
+  'how do i actually read autosar specs': 'autosar',
+};
+
 export function interpretTerm(input: string): TermResponse {
   const question = input.trim().replace(/[?？!！。]+$/, '').trim();
   switch (question.toLowerCase()) {
@@ -18,6 +25,8 @@ export function interpretTerm(input: string): TermResponse {
     case 'what is kohsruhe':
     case '这里是什么地方':
       return { kind: 'answer', text: 'Kohsruhe is Leehyon’s personal site. Blog collects longer posts; Memos holds short notes.' };
+    case 'who is x1a':
+      return { kind: 'answer', text: 'x1A is Leehyon, the site owner. The name is a variant of 1A, the hexadecimal form of 26.' };
     case 'archive':
     case '有哪些文章':
       return { kind: 'archive', query: '' };
@@ -39,7 +48,8 @@ export function interpretTerm(input: string): TermResponse {
     .replace(/(?:相关的?|的)?文章(?:吗)?$/, '')
     .replace(/^(?:find|search|(?:any )?posts about)\s+/i, '')
     .trim();
-  return query
-    ? { kind: 'archive', query: /^smart homes?$/i.test(query) ? '智能家居' : query }
+  const topic = TOPIC_ALIASES[query.toLowerCase()] ?? query;
+  return topic
+    ? { kind: 'archive', query: topic }
     : { kind: 'answer', text: 'Enter a topic or type archive to browse all posts.' };
 }

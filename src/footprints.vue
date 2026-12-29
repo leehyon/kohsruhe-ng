@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { places } from 'virtual:footprints';
 import { loadAMap, type TravelMap } from './amap';
+import { HOMETOWN_ORIGIN } from './footprints';
 
 const props = defineProps<{ night: boolean }>();
+const route = useRoute();
+const originRequested = computed(() => route.query.origin === '1');
 const style = computed(() => `amap://styles/${props.night ? 'dark' : 'light'}`);
 const thisYear = new Date().getFullYear();
 const years = ['All', String(thisYear), String(thisYear - 1), String(thisYear - 2), 'Earlier'];
@@ -34,6 +38,7 @@ let disposed = false;
 let observer: IntersectionObserver | undefined;
 let fit: () => void;
 let updateMarkers: (() => void) | undefined;
+let showOrigin: (() => void) | undefined;
 let deselect: (() => void) | undefined;
 
 watch(style, (value) => map?.setMapStyle(value));
@@ -49,6 +54,7 @@ function disposeMap() {
   clearTimeout(timeout);
   timeout = undefined;
   updateMarkers = undefined;
+  showOrigin = undefined;
   closeVisit();
   const instance = map;
   map = undefined;
@@ -121,6 +127,26 @@ async function startMap() {
       });
       return marker;
     });
+    const originPin = document.createElement('button');
+    originPin.type = 'button';
+    originPin.className = 'pin origin';
+    originPin.setAttribute('aria-label', 'Origin point');
+    originPin.title = HOMETOWN_ORIGIN.name;
+    const originMarker = new sdk.Marker({
+      position: [HOMETOWN_ORIGIN.lng, HOMETOWN_ORIGIN.lat],
+      anchor: 'center', content: originPin, title: HOMETOWN_ORIGIN.name,
+    });
+    let originAdded = false;
+    showOrigin = () => {
+      if (disposed || map !== instance || state.value !== 'ready') return;
+      if (!originAdded) {
+        map?.add([originMarker]);
+        originAdded = true;
+      }
+      closeVisit();
+      map?.setZoomAndCenter(11, [HOMETOWN_ORIGIN.lng, HOMETOWN_ORIGIN.lat]);
+    };
+    originPin.addEventListener('click', showOrigin);
     let active: typeof markers = [];
     fit = () => {
       closeVisit();
@@ -145,6 +171,7 @@ async function startMap() {
       clearTimeout(timeout);
       timeout = undefined;
       state.value = 'ready';
+      if (originRequested.value) showOrigin?.();
     });
     updateMarkers();
   } catch {
@@ -157,6 +184,12 @@ function retryMap() {
   void startMap();
 }
 
+watch(originRequested, (requested) => {
+  if (!requested) return;
+  if (state.value === 'ready') showOrigin?.();
+  else if (state.value === 'idle') void startMap();
+});
+
 onMounted(() => {
   if (!panel.value) return;
   canExpand.value = document.fullscreenEnabled;
@@ -167,6 +200,7 @@ onMounted(() => {
     void startMap();
   });
   observer.observe(panel.value);
+  if (originRequested.value) void startMap();
 });
 
 onBeforeUnmount(() => {
@@ -393,6 +427,12 @@ button:hover, button:focus-visible {
   outline: 1px solid #fff;
   border-radius: 50%;
   background: var(--yellow);
+}
+.canvas :deep(.pin.origin::before) {
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+  transform: rotate(45deg) scale(1.3);
 }
 .canvas :deep(.pin.chosen::before), .canvas :deep(.pin:hover::before) {
   background: var(--yellow);
