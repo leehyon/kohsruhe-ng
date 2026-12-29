@@ -123,7 +123,11 @@ function openPalette(trigger?: HTMLElement) {
   query.value = '';
   selected.value = 0;
   opener = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  dialog.value.toggleAttribute('data-reserve-gutter', document.documentElement.clientWidth < window.innerWidth);
+  // The scroll lock below drops a classic scrollbar, which would widen the page by its width.
+  // scrollbar-gutter cannot cover that: no gutter is kept under overflow: hidden, so the root is
+  // padded by the measured width instead. Overlay scrollbars measure 0 and need no padding.
+  const root = document.documentElement;
+  root.style.setProperty('--pal-scrollbar', `${window.innerWidth - root.clientWidth}px`);
   dialog.value.showModal();
   if (!bodyIndex.value && !bodyIndexRequest) {
     failed.value = false;
@@ -147,6 +151,10 @@ function dismiss() {
   dialog.value.close();
   if (opener?.isConnected) opener.focus({ preventScroll: true });
   opener = null;
+}
+
+function releaseGutter() {
+  document.documentElement.style.removeProperty('--pal-scrollbar');
 }
 
 function run(item: Item | undefined) {
@@ -216,7 +224,7 @@ defineExpose({ open: openPalette });
 <template>
   <dialog
     ref="dialog" class="pal-wrap" aria-label="Search channels and posts"
-    @click.self="dismiss" @cancel.prevent="dismiss"
+    @click.self="dismiss" @cancel.prevent="dismiss" @close="releaseGutter"
   >
     <div class="pal">
       <div class="wbar">
@@ -277,9 +285,7 @@ defineExpose({ open: openPalette });
 <style scoped>
 :global(html:has(.pal-wrap[open])) {
   overflow: hidden;
-}
-:global(html:has(.pal-wrap[open][data-reserve-gutter])) {
-  scrollbar-gutter: stable;
+  padding-right: var(--pal-scrollbar, 0px);
 }
 .pal-wrap {
   position: fixed;
