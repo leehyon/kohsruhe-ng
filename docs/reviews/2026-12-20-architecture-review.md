@@ -4,7 +4,7 @@
 
 **结论：保留 Vue 3 + Vite SSG、Cloudflare Workers + Static Assets 和 Memos 的 KV 快照。** 当前原型的主要缺口是内容没有独立于界面的身份，浏览状态也不能由 URL 还原。建议先修复已知交互和数据问题，再建立内容、路由和持久布局，最后推进正文阅读与上线准备。不需要重写框架。
 
-本文是评审记录，不是已批准的设计变更。以[设计简报](../design/kohsruhe-v1-design-brief.md)、[决策记录](../decisions/kohsruhe-decision-records.md)和 [README 的预览范围](../../README.md#预览范围)为现状依据。涉及发布策略、永久链接、外部服务或数据可见性的建议，先确认决策再执行。本报告不授权迁移旧站内容、对外发布、创建云资源或切换域名。
+本文是评审记录，不是已批准的设计变更。以[设计简报](../design/kohsruhe-v1-design-brief.md)、[决策记录](../decisions/kohsruhe-decision-records.md)和 [站点手册的预览范围](../site-handbook.md#预览范围)为现状依据。涉及发布策略、永久链接、外部服务或数据可见性的建议，先确认决策再执行。本报告不授权迁移旧站内容、对外发布、创建云资源或切换域名。
 
 ## 分派索引
 
@@ -109,7 +109,7 @@ P0–P3 表示建议的工作顺序，不是生产事故等级。按编号分派
 
 ### B6 · 高德地图依赖尚未包含在默认部署中（部署缺口）
 
-**证据：** [高德加载器](../../src/amap.ts)需要同源 `/_AMapService`；[部署配置](../../wrangler.jsonc#L8)仅对 `/api/*` 指定 Worker 优先，[Worker 路由](../../worker/index.js#L96)没有提供该代理。[README](../../README.md#footprints)已说明需额外配置。此问题与 DR-008 的同源 OSM 外围背景无关。
+**证据：** [高德加载器](../../src/amap.ts)需要同源 `/_AMapService`；[部署配置](../../wrangler.jsonc#L8)仅对 `/api/*` 指定 Worker 优先，[Worker 路由](../../worker/index.js#L96)没有提供该代理。[站点手册](../site-handbook.md#about-与-footprints)已说明需额外配置。此问题与 DR-008 的同源 OSM 外围背景无关。
 
 **待决定与验收：** 首版可保持未启用，或明确现有 Worker、其他同源服务中的哪一方负责代理。未启用时不请求 SDK，地点计数和筛选可用；启用时在获准的预览环境验证底图和标记，服务端密钥不进入客户端产物。地图失败不影响文章阅读。
 
