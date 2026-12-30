@@ -30,3 +30,5 @@ npm run dev      # 开发预览
 npm run build    # 类型检查 + 预渲染
 npm test         # Playwright 端到端测试
 ```
+
+更多说明见 [站点手册](docs/site-handbook.md)：本地环境、内容写法、评论、Memos 与部署细节。
