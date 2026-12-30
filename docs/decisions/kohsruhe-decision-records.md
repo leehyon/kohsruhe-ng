@@ -108,7 +108,7 @@
 
 - 《高效阅读 AUTOSAR 官方文档》未入选最初五项，现已在 `content/blog/` 标为 `public`。上线前按当前内容逐项复核。
 
-Bookmarks 从 `leehyon/kohsmemo-summary` 的公开 `latest.json` 取最近 20 条书签，静态展示原文链接、UTC 收录日期及 AI 生成的 TL;DR；完整归档留在旧仓库。计划将快照刷新从普通构建中拆出，构建只读已提交的有效快照。
+Bookmarks 从 `leehyon/kohsmemo-summary` 的公开 `latest.json` 取最近 20 条书签，静态展示原文链接、UTC 收录日期及 AI 生成的 TL;DR；完整归档留在旧仓库。计划将快照刷新从普通构建中拆出，构建只读已提交的有效快照。（2026-12-30 更新：发布构建会在工作树中重新刷新快照且不提交，普通构建仍只读仓库中已提交的快照。）
 
 ## DR-006 · 切换到正式域名，不做旧站 URL 映射
 
@@ -117,7 +117,7 @@ Bookmarks 从 `leehyon/kohsmemo-summary` 的公开 `latest.json` 取最近 20 �
 - **域名：** `kohsruhe.com` 与 `www.kohsruhe.com` 已绑定到 `kohsruhe` Worker，新站接管正式域名；旧站不再作为对外站点维护。
 - **旧站 URL：** 不做旧站 URL 映射、批量 301 或全站回跳首页。旧站地址（`/zh/*`、`/en/*`）直接返回 404，不为它们新增 `_redirects`、front matter `legacy` 字段或兼容路由。沿用当前 `/blog/:slug`，界面 `PREVIEW` 标记已删除，不为它增加配置开关。
 - **部署现状（2026-12-24 实测）：** Worker `kohsruhe` 已部署并绑定上述域名；`MOMENTS_KV`（id `6cd928ebae5b47f2a54f94441e605b79`）已绑定，`/api/moments` 返回快照；`not_found_handling: "404-page"` 生效，未知页面与未知 `/api/*` 返回 404；构建已提供 `VITE_AMAP_KEY`，`AMAP_SECURITY_JSCODE` 已作为 Worker secret 配置（`/_AMapService` 未返回 503）。未验证：Cron `0 19 * * *` 是否实际触发、`MEMOS_TOKEN` 与 `MOMENTS_SYNC_TOKEN` 是否已设置、线上地图实际渲染、KV 快照年龄。
-- **发布方式：** 仍为人工确认后手动部署（`npx wrangler deploy`），CI 不部署；发布构建必须提供 `SITE_URL`（见 ADR-006）。
+- **发布方式（2026-12-30 更新）：** 推送到 `dev` 即由 `.github/workflows/deploy.yml` 自动发布：先在工作树中刷新书签快照（不提交），再执行 `npm run build:release` 与 `npx wrangler deploy`；发布构建必须提供 `SITE_URL`（见 ADR-006）。仍可人工确认后手动部署。
 
 ## DR-007 · 生活动态只在 CRT 的 LIVE 频道展示
 

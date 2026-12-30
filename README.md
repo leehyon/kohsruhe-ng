@@ -26,9 +26,9 @@ npm run dev
 
 验证 Cloudflare 静态资源与 Worker 路由的实际状态码和 Content-Type 时，请在本地运行 Wrangler（例如 `npx wrangler dev --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/kohsruhe-wrangler`），不要用 `npm run preview` 的状态码代替 Cloudflare 路由验证；该本地验证不需要真实 KV、Memos 或 Cloudflare 凭据。预期已知静态页返回 `200`，未知页面与不存在的文章返回 `404` + HTML（`404.html`），未知 `/api/*` 返回 `404` + JSON，本地空 KV 的 `/api/moments` 返回 `503` + JSON。
 
-需要更新 Bookmarks 时，维护者显式运行 `npm run bookmarks:refresh`。该命令从 [kohsmemo-summary](https://github.com/leehyon/kohsmemo-summary/blob/main/latest.json) 拉取 `latest.json`，沿用上游顺序并最多选取前 20 条，校验通过后才原子替换 `src/bookmarks-data.ts`；请求失败、HTTP 非成功、响应不是有效 JSON、选中记录校验失败或写入失败时会明确报错并以非零状态退出，不会清空或覆盖上次有效快照。该命令需要网络连接。刷新后应审查 `src/bookmarks-data.ts` 的 diff，确认内容后单独提交书签快照变更，再运行普通构建。
+推送 `dev` 时由 Deploy workflow（`.github/workflows/deploy.yml`）在发布构建前运行 `npm run bookmarks:refresh`：该命令从 [kohsmemo-summary](https://github.com/leehyon/kohsmemo-summary/blob/main/latest.json) 拉取 `latest.json`，沿用上游顺序并最多选取前 20 条，校验通过后才原子替换工作树中的 `src/bookmarks-data.ts`；请求失败、HTTP 非成功、响应不是有效 JSON、选中记录校验失败或写入失败时会明确报错并以非零状态退出，不会清空或覆盖上次有效快照。该命令需要网络连接。刷新结果只用于本次发布构建，**不提交到仓库**，所以仓库历史里没有书签快照变更；刷新失败时 workflow 记录 warning 并继续发布，改用仓库中已提交的快照。维护者仍可在本地显式运行该命令查看 diff，但仓库里的快照不再随上游自动更新，线上书签可能与仓库快照不一致。
 
-开发和构建时，Playwright 使用上述本地 Chromium 排版 Mermaid 图；构建环境也需要安装配套 Chromium 和中文字体。先在原始内容上完成 `npm run build`，再运行 `npm test`（CI 使用 `npm test -- --workers=1 --reporter=dot`），验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。
+开发和构建时，Playwright 使用上述本地 Chromium 排版 Mermaid 图；构建环境也需要安装配套 Chromium 和中文字体。先在原始内容上完成 `npm run build`，再运行 `npm test`，验证预渲染、频道切换、CRT 电源、昼夜、搜索及不同屏幕宽度下的导航。发布 workflow 只构建和部署，不再运行测试，回归需要在本机执行。
 
 夜间模式的暖炭灰色板仅用于中间内容窗口，交互高亮仍用原来的黄色；顶栏、外侧地图与 CRT 保留原有配色。
 
